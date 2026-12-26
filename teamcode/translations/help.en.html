@@ -34,8 +34,8 @@
 <h3>Messenger</h3>
 <ul><li>Get a link code on the <b>Messenger</b> screen → send it to the bot in a direct chat<li>You can check status, give tasks, search know-how, approve or reject rules, and get notified when tasks finish. Code is never sent, and code changes cannot be approved there</ul>
 <h3>Register a repository (administrator)</h3>
-<pre>{home}/teamcode.sh add-repo &lt;name&gt; &lt;Git address or a folder on the server&gt; &lt;JDK version&gt;</pre>
-<ul><li>For Java with Maven, in a Git repository. The last commit is used<li>If you registered a folder, run the same command again to pick up new commits</ul>
+<ol><li><b>Repositories</b> → <b>Add repository</b> → enter where it is, its address and sign-in details → <b>Check connection</b> → <b>Register</b><li>When the download and indexing finish, you can choose it in New task. You can add several repositories</ol>
+<ul><li>Works with GitHub, GitLab, Bitbucket, in-house Git, the built-in Git and folders on the server<li>Automatic verification in New task is for Java with Maven. Other repositories can be used for questions and in VS Code<li>New commits are picked up every 10 minutes<li>In a terminal: {home}/teamcode.sh repo</ul>
 <h3>Start and stop</h3>
 <ul><li>Server: teamcode.sh up / down / status<li>Windows PC: double-click start-teamcode.cmd / stop-teamcode.cmd<li>Mac: double-click start-teamcode.command / stop-teamcode.command in ~/teamcode/mac</ul>
 <h3>Language</h3>

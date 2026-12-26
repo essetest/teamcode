@@ -131,7 +131,7 @@ def status(u: dict) -> dict:
     head, know = {**_view(main), "trial": _view(trial)}, llm.knowhow_ai()
     curator = {**_view(know or main), "inherits": not know}
     if full:
-        ids = [r["id"] for r in db.rows("SELECT id FROM repos WHERE folder_key IS NULL")]
+        ids = [r["id"] for r in db.rows("SELECT id FROM repos WHERE folder_key IS NULL AND NOT archived")]
         head["blocked"], curator["blocked"] = _blocked(ids, main["provider"]), _blocked(ids, (know or main)["provider"])
     return {"external_enabled": providers.enabled(), "can_edit": u["role"] == "admin", "main": head, "knowhow": curator, "members": team, "connections": out,
             "services": [s for s in SERVICES if "preset" not in s or s["preset"] in conf], "projects": [{"name": p["name"], "repos": p["repos"]} for p in projects]}

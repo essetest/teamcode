@@ -4,13 +4,16 @@
 #   setup --access direct --name <도메인 또는 IP> [--allow 대역] [--bind 주소]      최초 설정: 일반 접속 (VPN 없이 HTTPS)
 #   setup --pc                                                                   최초 설정: 이 PC 안에서만 접속
 #   access [vpn|direct|local] [옵션은 setup 과 동일]                               접속 방식 확인·변경
+#   setup 의 추가 옵션 --git builtin | external | local:<폴더> | later                소스 저장소를 묻지 않고 지정
 #   up | down | status | logs [서비스] | key                                      시작·중지·상태·기록·관리자 키
 #   url | web                                                                    접속 주소 | 웹 화면 주소·포트와 관리자 키 확인 방법
 #   ai [명령...]                                                                 AI 연결: 로컬·클라우드·OpenRouter·OpenAI 호환 API 중 선택하는 메뉴. 명령 목록: ai --help
 #   lang [ko|en|ja]                                                             기본 언어 확인·변경 (명령 출력, 알림, 자동 교훈). 설치 때 지정: setup --lang
+#   git [builtin | external | local <폴더>]                                       소스 저장소: 내장 Git 설치, 외부 Git 연결, 이 장비의 폴더 연결. 옵션이 없으면 현재 상태
+#   repo                                                                         저장소 등록 메뉴 (웹 화면의 저장소 관리와 같은 기능)
 #   external [on|off]                                                            외부 AI 서비스로의 전송 허용 여부 (기본값 off)
 #   admin <명령...>                                                              관리 명령 (user-add, repo-add 등). 목록: admin --help
-#   add-repo <이름> <Git 주소 또는 이 서버의 폴더> [JDK] [브랜치]                  저장소 등록·갱신 + 색인 + 의존성 수집
+#   add-repo <이름> <Git 주소 또는 이 서버의 폴더> [JDK] [브랜치]                  저장소 등록·갱신 + 색인 + 의존성 수집 (자동화용)
 #   git-user <이름>                                                              내부 Git 계정 생성 (프로필 git)
 #   ide-add <사용자> [SSH 공개키 파일] | ide-off <사용자>                           개발서버 VS Code 추가·중지 (홈 폴더 유지)
 #   backup [폴더] | restore <백업 폴더>                                           백업·복구
@@ -115,11 +118,91 @@ access() {
 }
 set_env() { if grep -q "^$1=" "$H/.env"; then edit "s|^$1=.*|$1=$2|" "$H/.env"; else echo "$1=$2" >> "$H/.env"; fi; }
 
+# ── 소스 저장소: 내장 Git 설치 / 외부 Git 연결 / 이 장비의 폴더 ──
+GITWAY="" GITDIR=""      # ask_git, git_way 의 결과
+git_folder() {   # 등록할 수 있는 폴더인지 확인. 결과: GITDIR
+  local d=$1 home=$HOME; [[ -z ${SUDO_USER:-} ]] || home=$(eval echo "~$(printf %q "$SUDO_USER")")
+  [[ $d != "~" && $d != "~/"* ]] || d=$home${d#"~"}
+  [[ -d $d ]] || return 1
+  d=$(cd "$d" && pwd -P); [[ $d != / && ! $d =~ [\"\'\$:\`\|\&#\\] ]] || return 1; GITDIR=$d      # 설정 파일과 Docker 연결에 쓸 수 없는 글자 제외
+}
+ask_git() {
+  local a d
+  case $L in en) cat <<'EOF' ;;
+
+Which Git will hold your source code?
+  1) Install a Git server together with TeamCode (built-in Git)
+  2) Connect to a Git you already use (GitHub, GitLab, Bitbucket, in-house Git)
+  3) Use Git repositories in a folder on this machine
+  Enter) Decide later (Repositories in the web UI, or teamcode.sh git)
+EOF
+    ja) cat <<'EOF' ;;
+
+ソースコードを置くGitはどれにしますか?
+  1) TeamCodeと一緒にGitサーバーをインストール (内蔵Git)
+  2) 既に使っているGitに接続 (GitHub, GitLab, Bitbucket, 社内Git)
+  3) このマシンのフォルダーにあるGitリポジトリを使用
+  Enter) 後で決める (Web画面の「リポジトリ管理」または teamcode.sh git)
+EOF
+    *) cat <<'EOF' ;;
+
+소스 코드를 둘 Git 은 어떻게 할까요?
+  1) TeamCode 와 함께 Git 서버 설치 (내장 Git)
+  2) 이미 사용 중인 Git 에 연결 (GitHub, GitLab, Bitbucket, 사내 Git)
+  3) 이 장비의 폴더에 있는 Git 저장소 사용
+  Enter) 나중에 결정 (웹 화면의 저장소 관리 또는 teamcode.sh git)
+EOF
+  esac
+  while :; do
+    read -rp "$(say "번호" "Number" "番号"): " a || a=""
+    case $a in 1) GITWAY=builtin ;; 2) GITWAY=external ;; "") GITWAY=later ;;
+      3) read -rp "$(say "저장소가 들어 있는 폴더 (예: ~/projects)" "Folder that contains the repositories (e.g. ~/projects)" "リポジトリが入っているフォルダー (例: ~/projects)"): " d || d=""
+        git_folder "$d" || { say "폴더 없음 또는 사용할 수 없는 이름: $d" "No such folder, or the name cannot be used: $d" "フォルダーがないか、使用できない名前です: $d"; continue; }; GITWAY=local ;;
+      *) say "목록의 번호 입력" "Enter a number from the list" "一覧の番号を入力してください"; continue ;; esac
+    return 0
+  done
+}
+git_save() {   # 선택 내용을 .env 에 기록
+  local p; p=$(env_of COMPOSE_PROFILES)
+  set_env TEAMCODE_GIT "$GITWAY"
+  [[ $GITWAY != local ]] || set_env TEAMCODE_LOCAL_GIT "$GITDIR"
+  if [[ $GITWAY == builtin && ,$p, != *,git,* ]]; then set_env COMPOSE_PROFILES "${p:+$p,}git"; fi
+}
+git_next() {   # 서버를 켠 뒤: 고른 방식에 맞춰 저장소 등록까지 안내. 화면이 없으면 안내만 출력
+  local way n; way=$(env_of TEAMCODE_GIT)
+  if [[ $way == builtin ]]; then
+    say "내장 Git 주소: $(url)/git/" "Built-in Git address: $(url)/git/" "内蔵Gitのアドレス: $(url)/git/"
+    if [[ -t 0 && -t 1 ]]; then
+      read -rp "$(say "Git 계정을 만들 이름 (영문, 예: kim. Enter: 나중에)" "Name for a Git account (letters, e.g. kim. Enter: later)" "作成するGitアカウント名 (英字、例: kim。Enter: 後で)"): " n || n=""
+      if [[ $n =~ ^[A-Za-z][A-Za-z0-9_-]{1,38}$ ]]; then git_account "$n" || say "계정 생성 실패. 이미 있거나 사용할 수 없는 이름(예: admin)" "Could not create the account. The name exists or is reserved (e.g. admin)" "アカウントを作成できません。既にあるか、使用できない名前です (例: admin)"
+      elif [[ -n $n ]]; then say "사용할 수 없는 이름: $n" "This name cannot be used: $n" "使用できない名前です: $n"; fi
+    fi
+    say "다음: 위 주소에서 로그인 → 저장소 만들기 → push → 웹 화면의 저장소 관리에서 등록. 계정 추가: $H/teamcode.sh git-user <이름>" "Next: sign in at the address above → create a repository → push → register it under Repositories in the web UI. More accounts: $H/teamcode.sh git-user <name>" "次: 上のアドレスでログイン → リポジトリ作成 → push → Web画面の「リポジトリ管理」で登録。アカウント追加: $H/teamcode.sh git-user <名前>"
+  elif [[ $way == external || $way == local ]]; then
+    if [[ -t 0 && -t 1 ]]; then repo || true; fi
+    say "저장소 추가: 웹 화면 → 저장소 관리, 또는 $H/teamcode.sh repo" "To add repositories: Repositories in the web UI, or $H/teamcode.sh repo" "リポジトリの追加: Web画面の「リポジトリ管理」、または $H/teamcode.sh repo"
+  fi
+}
+git_way() {
+  case ${1:-} in
+    "") say "소스 저장소: 내장 Git $([[ ,$(env_of COMPOSE_PROFILES), == *,git,* ]] && echo "설치됨 $(url)/git/" || echo "없음"), 연결한 폴더 $(local_dir)" "Source repositories: built-in Git $([[ ,$(env_of COMPOSE_PROFILES), == *,git,* ]] && echo "installed $(url)/git/" || echo "not installed"), connected folder $(local_dir)" "ソースのリポジトリ: 内蔵Git $([[ ,$(env_of COMPOSE_PROFILES), == *,git,* ]] && echo "インストール済み $(url)/git/" || echo "なし")、接続したフォルダー $(local_dir)"
+      say "변경: teamcode.sh git builtin | external | local <폴더>" "To change: teamcode.sh git builtin | external | local <folder>" "変更: teamcode.sh git builtin | external | local <フォルダー>"; return ;;
+    builtin|external) GITWAY=$1 ;;
+    local) git_folder "${2:-}" || die "폴더 없음 또는 사용할 수 없는 이름: ${2:-}. 사용: teamcode.sh git local <폴더>" "No such folder, or the name cannot be used: ${2:-}. Usage: teamcode.sh git local <folder>" "フォルダーがないか、使用できない名前です: ${2:-}。使い方: teamcode.sh git local <フォルダー>"; GITWAY=local ;;
+    *) die "사용: teamcode.sh git [builtin | external | local <폴더>]" "Usage: teamcode.sh git [builtin | external | local <folder>]" "使い方: teamcode.sh git [builtin | external | local <フォルダー>]" ;;
+  esac
+  git_save; up; git_next
+}
+local_dir() { local d; d=$(env_of TEAMCODE_LOCAL_GIT); echo "${d:-$H/repos}"; }
+repo() { [[ -t 0 && -t 1 ]] || die "터미널에서 직접 실행 필요" "Run this in a terminal" "ターミナルで直接実行してください"; compose exec -e TEAMCODE_LANG="${L:-ko}" gateway teamcode-admin repo-menu --user "$(user)"; }
+
 setup() {
-  local mode="" lang="" pc=0 nets="" bind="" name="" prof="" netopt="" tls pub
+  local mode="" lang="" pc=0 nets="" bind="" name="" prof="" netopt="" gitopt="" tls pub
   while (($#)); do case $1 in --pc) pc=1; shift; continue;; esac
     [[ $# -ge 2 ]] || die "값 없음: $1" "Missing value: $1" "値なし: $1"
-    case $1 in --access) mode=$2;; --vpn|--allow) [[ -z $netopt ]] || die "--vpn 과 --allow 는 하나만 사용" "Use only one of --vpn and --allow" "--vpn と --allow はどちらか1つだけ使用してください"; netopt=$1 nets=$2;; --bind) bind=$2;; --name) name=$2;; --profiles) prof=$2;; --lang) lang=$2;; *) die "옵션 오류: $1" "Unknown option: $1" "オプションのエラー: $1";; esac; shift 2; done
+    case $1 in --access) mode=$2;; --vpn|--allow) [[ -z $netopt ]] || die "--vpn 과 --allow 는 하나만 사용" "Use only one of --vpn and --allow" "--vpn と --allow はどちらか1つだけ使用してください"; netopt=$1 nets=$2;; --bind) bind=$2;; --name) name=$2;; --profiles) prof=$2;; --lang) lang=$2;; --git) gitopt=$2;; *) die "옵션 오류: $1" "Unknown option: $1" "オプションのエラー: $1";; esac; shift 2; done
+  case $gitopt in ""|builtin|external|later) GITWAY=$gitopt ;; local:*) git_folder "${gitopt#local:}" || die "폴더 없음 또는 사용할 수 없는 이름: ${gitopt#local:}" "No such folder, or the name cannot be used: ${gitopt#local:}" "フォルダーがないか、使用できない名前です: ${gitopt#local:}"; GITWAY=local ;;
+    *) die "--git 값: builtin, external, local:<폴더>, later 중 선택" "--git must be builtin, external, local:<folder> or later" "--git の値: builtin, external, local:<フォルダー>, later から選択" ;; esac
   [[ $netopt != --vpn || $mode != direct ]] || die "--vpn 은 --access direct 와 함께 사용 불가. 대역 제한은 --allow" "--vpn cannot be used with --access direct. To limit the range, use --allow" "--vpn は --access direct と一緒に使えません。アドレス帯の制限は --allow"
   [[ $netopt != --allow || $mode == direct ]] || die "--allow 는 --access direct 와 함께 사용" "Use --allow together with --access direct" "--allow は --access direct と一緒に使用してください"
   if ((pc)); then [[ $mode != direct ]] || die "--pc 는 이 PC 전용. 설치 후 teamcode.sh access direct --name <이름> 으로 변경" "--pc is for this PC only. After installing, change it with teamcode.sh access direct --name <name>" "--pc はこのPC専用です。インストール後に teamcode.sh access direct --name <名前> で変更してください"; mode=local; else mode=${mode:-vpn}; [[ $mode != local ]] || die "이 PC 전용 설치는 --pc 사용" "To install for this PC only, use --pc" "このPC専用のインストールには --pc を使用してください"; fi
@@ -182,6 +265,12 @@ EOF
     if [[ $(id -u) == 0 ]]; then chown -R "$uid:$gid" "$H"; fi
   else say "기존 설정 유지: $H/.env. 접속 방식 변경은 teamcode.sh access 사용" "Existing settings kept: $H/.env. To change how clients connect, use teamcode.sh access" "既存の設定を維持: $H/.env。接続方式の変更は teamcode.sh access を使用してください"
     [[ -z $lang ]] || set_env TEAMCODE_LANG "$lang"; fi
+  # 소스 저장소 선택: 처음 한 번만 질문. 이전 판에서 설치한 경우에도 질문
+  if [[ -z $GITWAY && -z $(env_of TEAMCODE_GIT) ]]; then
+    if [[ ,$(env_of COMPOSE_PROFILES), == *,git,* ]]; then GITWAY=builtin; elif [[ -t 0 && -t 1 ]]; then ask_git; fi
+    if [[ $GITWAY == external || $GITWAY == builtin || $GITWAY == local ]]; then touch "$H/.git-next"; fi
+  elif [[ -n $gitopt && $gitopt != later ]]; then touch "$H/.git-next"; fi
+  [[ -z $GITWAY ]] || git_save
   load_images "$here"
   local f; for f in "$here"/models/*.gguf; do [[ ! -f $f || -e $H/models/${f##*/} ]] || cp "$f" "$H/models/"; done
   place; have_image "$(cat "$(rel)/VERSION")"
@@ -197,11 +286,12 @@ secret_key() {    # 화면에서 등록한 AI 서비스 키를 암호화하는 �
   grep -q '^TEAMCODE_SECRET_KEY=.' "$H/secrets.env" 2>/dev/null || printf '# %s\nTEAMCODE_SECRET_KEY=%s\n' "$(say "AI 서비스 키 보관용 암호화 키. 변경·삭제 금지" "Encryption key for stored AI service keys. Do not change or delete" "AIサービスのキーを保管するための暗号化キー。変更・削除禁止")" "$(openssl rand -hex 32)" >> "$H/secrets.env"
 }
 up() {
-  secret_key
+  secret_key; mkdir -p "$H/repos"
   compose up -d --wait --remove-orphans || { status; return 1; }
   if [[ ! -s $H/key ]]; then (umask 077; admin user-add "$(user)" --role admin | sed 's/.*: //' > "$H/key"); fi
   if [[ -n $(compose ps -q git 2>/dev/null) && ! -s $H/config/git-credentials ]]; then git_account teamcode --admin >/dev/null; fi
   status
+  if [[ -f $H/.git-next && ${TEAMCODE_IN_SETUP:-} != 1 ]]; then rm -f "$H/.git-next"; git_next; fi      # 설치 후 처음 켤 때 1회
 }
 git_account() {  # 내부 Git 계정 생성. teamcode 는 서버가 저장소를 읽는 계정
   local pw i; pw=$(openssl rand -hex 16)
@@ -482,8 +572,9 @@ uninstall() {   # 이 설치의 Docker 자원만 이름표(프로젝트 이름)�
     vols=$(docker volume ls -q --filter "label=com.docker.compose.project=$p")
     for v in $vols; do docker volume rm "$v" >/dev/null || left+=" volume:$v"; done
     cd /      # TeamCode 가 만든 항목만 삭제. 사용자가 넣은 다른 파일은 유지
-    for n in data config models tls downloads backups releases ide mac .env .env.new secrets.env key ide.yaml ide.yaml.new ide.yaml.off previous previous-backup rolled-back current teamcode.sh; do
+    for n in data config models tls downloads backups releases ide mac .git-next .env .env.new secrets.env key ide.yaml ide.yaml.new ide.yaml.off previous previous-backup rolled-back current teamcode.sh; do
       [[ ! -e $real/$n && ! -L $real/$n ]] || rm -rf "${real:?}/$n" || left+=" $real/$n"; done
+    rmdir "$real/repos" 2>/dev/null || true      # 사용자가 넣은 저장소가 있으면 유지
     if rmdir "$real" 2>/dev/null; then say "노하우와 설정 삭제 완료: $H" "Know-how and settings removed: $H" "ノウハウと設定を削除しました: $H"
     else say "설치 폴더에 남은 항목. 확인 후 직접 삭제: $real" "Items left in the install folder. Check them and delete them yourself: $real" "インストール先に残った項目。確認して直接削除してください: $real"; ls -A "$real" | sed 's/^/  /' || true; fi
   else
@@ -503,10 +594,13 @@ usage() {
   setup --access direct --name <domain or IP> [--allow range] [--bind address]    First setup: normal access (HTTPS without VPN)
   setup --pc                                                                    First setup: this PC only
   access [vpn|direct|local] [same options as setup]                             Show or change how clients connect
+  setup also takes --git builtin | external | local:<folder> | later            Choose where the source code is, without being asked
   up | down | status | logs [service] | key                                     Start, stop, status, logs, administrator key
   url | web                                                                     Address | web UI address, port and how to see the administrator key
   ai [command...]                                                               AI connections: menu for local, cloud, OpenRouter and OpenAI-compatible APIs. Commands: ai --help
   lang [ko|en|ja]                                                               Show or change the default language (command output, notifications, lessons). During setup: setup --lang
+  git [builtin | external | local <folder>]                                     Source repositories: install the built-in Git, connect to your Git, or use a folder here. No option: show
+  repo                                                                          Menu to register a repository (same as Repositories in the web UI)
   external [on|off]                                                             Whether sending to external AI services is allowed (default off)
   admin <command...>                                                            Administration (user-add, repo-add and so on). List: admin --help
   add-repo <name> <Git address or folder on this server> [JDK] [branch]         Register or update a repository, index it, collect dependencies
@@ -522,10 +616,13 @@ EOF
   setup --access direct --name <ドメインまたはIP> [--allow 帯域] [--bind アドレス]    初期設定: 一般接続 (VPNなしのHTTPS)
   setup --pc                                                                    初期設定: このPC内からのみ接続
   access [vpn|direct|local] [オプションは setup と同じ]                            接続方式の確認・変更
+  setup の追加オプション --git builtin | external | local:<フォルダー> | later      ソースのGitを質問なしで指定
   up | down | status | logs [サービス] | key                                      起動・停止・状態・ログ・管理者キー
   url | web                                                                     接続アドレス | Web画面のアドレス・ポートと管理者キーの確認方法
   ai [コマンド...]                                                               AI接続: ローカル・クラウド・OpenRouter・OpenAI互換APIのメニュー。一覧: ai --help
   lang [ko|en|ja]                                                               既定の言語の確認・変更 (コマンド出力、通知、教訓)。初期設定時: setup --lang
+  git [builtin | external | local <フォルダー>]                                  ソースのリポジトリ: 内蔵Gitのインストール、外部Gitへの接続、このマシンのフォルダー。省略時は現在の状態
+  repo                                                                          リポジトリ登録メニュー (Web画面の「リポジトリ管理」と同じ機能)
   external [on|off]                                                             外部AIサービスへの送信を許可するか (既定 off)
   admin <コマンド...>                                                            管理コマンド (user-add, repo-add など)。一覧: admin --help
   add-repo <名前> <Gitアドレスまたはこのサーバーのフォルダー> [JDK] [ブランチ]        リポジトリの登録・更新 + 索引 + 依存関係の収集
@@ -541,7 +638,8 @@ EOF
 }
 c=${1:-}; [[ $# -gt 0 ]] && shift
 case $c in
-  setup|access|up|status|backup|restore|upgrade|rollback|admin|url|web|ai|external|lang|uninstall) "$c" "$@" ;;
+  setup|access|up|status|backup|restore|upgrade|rollback|admin|url|web|ai|external|lang|uninstall|repo) "$c" "$@" ;;
+  git) git_way "$@" ;;
   down) compose stop ;;                                 # 컨테이너만 중지. 데이터 유지
   logs) compose logs -f --tail 100 "$@" ;;
   key) cat "$H/key" ;;

@@ -9,8 +9,7 @@ import secrets
 import sys
 from pathlib import Path
 
-from . import db, i18n, members
-from .config import data_path
+from . import db, gitauth, i18n, members
 from .i18n import say, tr
 
 
@@ -85,11 +84,95 @@ def repo_add(a):
     if a.url.startswith("-") or re.match(r"[A-Za-z0-9+.-]+::", a.url):     # Git 옵션, 명령을 실행하는 주소 형식(ext:: 등) 차단
         raise SystemExit("Git 주소 형식 오류")
     # 이미 있는 이름이면 주소·기준 브랜치만 교체. 노하우는 유지, 이전 주소는 별칭으로 보존
+    r = db.row("SELECT git_account_id FROM repos WHERE name=%s", a.name)
+    if r and r["git_account_id"]:               # 다른 서버로 옮기면 화면에서 등록한 접속 정보는 사용하지 않음
+        try:
+            same = gitauth.parse(a.url).origin == gitauth.get(r["git_account_id"])["origin"]
+        except ValueError:
+            same = False
+        if not same:
+            db.run("UPDATE repos SET git_account_id=NULL WHERE name=%s", a.name)
     db.run("""INSERT INTO repos(name,git_url,branch,jdk,train_allowed) VALUES (%s,%s,%s,%s,%s) ON CONFLICT (name) DO UPDATE SET
                 git_aliases = CASE WHEN repos.git_url = EXCLUDED.git_url THEN repos.git_aliases ELSE array_append(repos.git_aliases, repos.git_url) END,
-                git_url = EXCLUDED.git_url, branch = EXCLUDED.branch, jdk = EXCLUDED.jdk""", a.name, a.url, a.branch, a.jdk, a.train)
+                git_url = EXCLUDED.git_url, branch = EXCLUDED.branch, jdk = EXCLUDED.jdk, archived = false""", a.name, a.url, a.branch, a.jdk, a.train)
     db.audit("admin-cli", "repo.add", a.name, url=a.url, train=a.train)
     grant(argparse.Namespace(repo=a.name, users=a.users))
+
+
+def repo_menu(a):
+    """화면 메뉴. 웹의 저장소 등록과 같은 기능. 비밀 값은 화면에 표시하지 않고 명령 이력에도 남기지 않음."""
+    from . import repos
+    from .cli import _choose, secret
+    me = "admin-cli"
+    kinds = [("remote", "외부 또는 사내 Git (GitHub, GitLab, Bitbucket, Gitea, 그 밖의 Git 서버)"), ("builtin", "내장 Git 서버의 저장소"), ("local", "이 서버의 폴더에 있는 Git 저장소")]
+    src = _choose("등록할 저장소의 위치", [k for k in kinds if k[0] == "remote" or k[0] == "builtin" and gitauth.builtin_on() or k[0] == "local" and repos.local_root()])
+    if not src:
+        return
+    acc, auth, trust = None, None, ""
+    if src == "local":
+        found = repos.local_list()
+        if not found:
+            return say(f"Git 저장소 없음: {repos.local_host()}")
+        url = _choose(f"{repos.local_host()} 안의 저장소", [(x, x) for x in found])
+    elif src == "builtin":
+        found = [x for x in repos.builtin_list() if not x["empty"]]
+        if not found:
+            return say("내장 Git 에 커밋이 있는 저장소 없음. 저장소를 만들고 push 한 뒤 다시 실행")
+        url = _choose("내장 Git 의 저장소", [(x["url"], x["name"]) for x in found])
+    else:
+        url = i18n.ask("Git 주소 (예: https://github.com/<소유자>/<저장소>.git): ").strip()
+    if not url:
+        return
+    if src == "remote":
+        at = gitauth.parse(url)
+        saved = [(x["id"], f"저장된 접속 정보: {x['name']}") for x in gitauth.listing() if x["origin"] == at.origin]
+        new = [("gen", "SSH 키 새로 만들기 (권장)"), ("key", "가지고 있는 SSH 개인키 사용")] if at.scheme == "ssh" else [("none", "인증 없음 (공개 저장소)"), ("password", "토큰 또는 비밀번호")]
+        how = _choose("인증 방식", saved + new)
+        if not how:
+            return
+        if isinstance(how, int):
+            acc = how
+        elif how == "password":
+            auth = {"auth": "password", "username": i18n.ask("사용자 이름 (토큰이면 비워도 됨): "), "password": secret("토큰 또는 비밀번호")}
+        elif how == "key":
+            say("개인키 전체를 붙여 넣고 마지막에 빈 줄 입력:")
+            lines = []
+            while line := input():
+                lines.append(line)
+            auth = {"auth": "ssh", "private_key": "\n".join(lines), "passphrase": secret("개인키의 암호. 없으면 Enter")}
+        elif how == "gen":
+            saved = gitauth.save(me, gitauth.draft(at, "ssh", generate=True))
+            acc = saved["id"]
+            say("아래 공개키를 Git 서버에 등록한 뒤 계속 (GitHub: 저장소 → Settings → Deploy keys):")
+            print(f"\n{saved['public_key']}\n")
+            i18n.ask("등록했으면 Enter: ")
+    while True:
+        say("연결 확인 중…")
+        try:
+            r = repos.check(me, src, url, acc, auth, trust)
+        except RuntimeError as e:
+            say(str(e))
+            if i18n.ask("다시 확인할까요? (y/n): ").strip().lower() != "y":
+                return
+            continue
+        if "host_key" not in r:
+            break
+        say(f"SSH 서버 {r['host_key']['host']} 의 키 지문:")
+        print("\n".join("  " + x for x in r["host_key"]["fingerprints"]))
+        if i18n.ask("Git 서버 관리자가 안내한 지문과 같으면 y (y/n): ").strip().lower() != "y":
+            return
+        trust = r["host_key"]["known_hosts"]
+        if auth:
+            auth["known_hosts"] = trust
+    if r["registered"]:
+        return say(f"이미 등록된 저장소: {r['registered']}. 브랜치와 주소는 그 저장소에서 변경")
+    if not r["branches"]:
+        return say("아직 커밋이 없는 저장소. 첫 커밋을 push 한 뒤 등록")
+    branch = i18n.ask(f"기준 브랜치 (Enter: {r['default']}): ").strip()
+    name = i18n.ask(f"TeamCode 에서 쓸 이름 (Enter: {r['name']}): ").strip()
+    jdk = i18n.ask("JDK 버전 21 또는 17. Java 가 아니면 Enter (Enter: 21): ").strip() or "21"
+    out = repos.add(me, src, url, name or r["name"], branch, int(jdk) if jdk.isdecimal() else 0, users=[a.user], account_id=acc, auth=auth)
+    say(f"등록 완료: {out['name']}. 소스 받기와 색인은 서버가 계속 진행. 진행 상태: 웹 화면 → 저장소 관리")
 
 
 def grant(a):
@@ -115,15 +198,8 @@ def repo_alias(a):
 
 def repo_warm(a):
     """격리 실행은 네트워크가 없으므로 Maven 의존성을 미리 수집. 최초 1회와 의존성 변경 시 실행."""
-    from . import gitops, sandbox
-    r = _repo(a.repo)
-    ws = gitops.Workspace(r, gitops.fetch(r), f"warm-{r['name']}")
-    try:
-        data_path("m2", r["name"])
-        sock, limit = os.environ.get("TEAMCODE_RUNNER"), 3600
-        code, out = sandbox.request(sock, {"action": "warm", "repo": r["name"], "jdk": r["jdk"], "timeout": limit}) if sock else sandbox.warm(r["name"], r["jdk"], limit)
-    finally:
-        ws.discard()
+    from . import repos
+    code, out = repos.warm(_repo(a.repo))
     if code:
         raise SystemExit(f"{out[-3000:]}\n의존성 수집 실패. 원인 해결 후 다시 실행: repo-warm {a.repo}")
     say("의존성 수집 완료:", a.repo)
@@ -132,7 +208,7 @@ def repo_warm(a):
 def index_cmd(a):
     from . import index
     bad = []
-    for r in db.rows("SELECT * FROM repos WHERE folder_key IS NULL AND (%s::text IS NULL OR name=%s)", a.repo, a.repo):
+    for r in db.rows("SELECT * FROM repos WHERE folder_key IS NULL AND NOT archived AND (%s::text IS NULL OR name=%s)", a.repo, a.repo):
         try:
             say(f"{r['name']}: {index.index_repo(r, a.full)}조각 저장")
         except RuntimeError as e:               # 접속되지 않는 저장소가 있어도 나머지는 계속
@@ -407,6 +483,8 @@ def _main():
     c.add_argument("--jdk", type=int, default=21)
     c.add_argument("--train", action="store_true", help="학습 허용")
     c.add_argument("--users", nargs="*", default=[])
+    c = cmd("repo-menu", repo_menu, "저장소 등록 메뉴: 주소, 인증, 브랜치를 차례로 입력")
+    c.add_argument("--user", required=True, help="접근 권한을 받을 사용자")
     c = cmd("repo-grant", grant, "저장소 접근권한 부여")
     c.add_argument("repo")
     c.add_argument("users", nargs="+")

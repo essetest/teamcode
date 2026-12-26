@@ -21,6 +21,34 @@ teamcode.sh admin user-off <이름>
 
 ## 2. 저장소와 프로젝트
 
+### 2.1 웹에서 등록
+
+웹 화면 → `저장소 관리` → `저장소 등록` (admin 권한). 저장소가 하나도 없으면 `새 작업`에도 `저장소 등록` 버튼 표시
+
+1. 위치 선택 → 주소와 인증 입력 → `연결 확인`
+2. 이름, 기준 브랜치, JDK, 프로젝트, 사용할 팀원 선택 → `등록`
+3. 서버가 소스 받기, 색인, Maven 의존성 수집을 차례로 진행. 완료 후 `새 작업`에서 선택 가능
+
+| 위치 | 필요한 입력 |
+| --- | --- |
+| GitHub, GitLab, Bitbucket, Gitea, 그 밖의 Git | `https://` 주소 + 토큰 또는 비밀번호, 또는 `ssh://`·`git@` 주소 + SSH 키. 공개 저장소는 인증 없음 |
+| 내장 Git | 목록에서 선택. 설치: `teamcode.sh git builtin` |
+| 이 서버의 폴더 | 목록에서 선택. 폴더 지정: `teamcode.sh git local <폴더>`. 폴더는 한 곳만 지정 가능하며, 바꾸면 이전 폴더에서 등록한 저장소는 갱신 불가 |
+
+- 토큰 권한: 저장소 읽기만 필요. GitHub는 fine-grained token의 `Contents: Read-only`
+- SSH 키: `SSH 키 새로 만들기` → 표시된 공개키를 Git 서버의 Deploy key로 등록. 가지고 있는 개인키도 사용 가능. 첫 접속 때 표시되는 서버 키 지문을 Git 서버의 공식 안내와 비교
+- 사내 인증서, 프록시: `추가 설정`에 입력. `https://` 주소에서만 사용 가능
+- 토큰, 비밀번호, 개인키는 암호화해 보관하고 화면과 기록에 다시 표시하지 않음. 백업에는 암호화 키도 포함되므로 백업 폴더 보호 필요
+- 접속 정보는 같은 Git 서버의 여러 저장소에서 재사용. 토큰 만료 시 `접속 정보`에서 한 번만 교체
+- 새 커밋은 10분마다 자동 반영. 바로 반영하려면 `지금 갱신`
+- TeamCode는 원본 저장소를 읽기만 함
+- 등록 해제: 노하우와 작업 기록은 유지, `다시 사용`으로 복구. 기록이 없는 저장소는 완전히 삭제
+- 새 작업의 자동 검증은 Maven 기반 Java 저장소만 지원. 그 밖의 저장소는 질문과 VS Code 작업에 사용
+- 지원하지 않는 접속: 클라이언트 인증서(mTLS), 프록시를 거치는 SSH, 암호화하지 않은 `git://`
+- 터미널에서 같은 등록: `teamcode.sh repo`
+
+### 2.2 명령으로 등록과 설정
+
 ```bash
 teamcode.sh add-repo <저장소> <Git 주소 또는 서버의 폴더> <JDK 17 또는 21> [브랜치]
 teamcode.sh admin repo-alias <저장소> <개발자가 쓰는 다른 주소>
@@ -29,10 +57,10 @@ teamcode.sh admin module-set <저장소> <모듈> --paths src/main/java/com/exam
 ```
 
 - 등록 → 색인 → Maven 의존성 수집. 이후 10분마다 자동 색인
-- 서버의 폴더로 등록한 경우: 새 커밋 반영 시 `add-repo` 재실행
-- 비공개 Git 서버: `config/git-credentials`에 `https://<계정>:<암호>@<Git 서버>` 추가
+- `add-repo`에 서버의 폴더를 지정한 경우: 새 커밋 반영 시 `add-repo` 재실행
+- `add-repo`로 비공개 Git 서버를 쓰는 경우: `config/git-credentials`에 `https://<계정>:<암호>@<Git 서버>` 추가
 - 사내 Maven 저장소: `data/m2-settings.xml` 작성
-- `pom.xml` 의존성 변경 후: `teamcode.sh admin repo-warm <저장소>`
+- `pom.xml` 의존성 변경 후: 웹 화면의 `지금 갱신` 또는 `teamcode.sh admin repo-warm <저장소>`
 
 ## 3. 개발자 연결
 

@@ -34,8 +34,8 @@
 <h3>メッセンジャー</h3>
 <ul><li><b>メッセンジャー</b>画面で連携コードを発行 → ボットに1対1で送信<li>可能: 状態の確認、タスクの依頼、ノウハウの検索、ルールの承認・却下、完了の通知。コードの送信とコード変更の承認はできません</ul>
 <h3>リポジトリの登録 (管理者)</h3>
-<pre>{home}/teamcode.sh add-repo &lt;名前&gt; &lt;Gitアドレスまたはサーバーのフォルダー&gt; &lt;JDKバージョン&gt;</pre>
-<ul><li>対象: MavenベースのJava、Gitリポジトリ。最後のコミットが基準<li>フォルダーで登録した場合の新しいコミットの反映: 同じコマンドを再実行</ul>
+<ol><li><b>リポジトリ管理</b> → <b>リポジトリを登録</b> → 場所、アドレス、認証情報を入力 → <b>接続を確認</b> → <b>登録</b><li>ソースの取得と索引が終わると、新しいタスクで選べます。複数のリポジトリを登録できます</ol>
+<ul><li>接続できるもの: GitHub、GitLab、Bitbucket、社内Git、内蔵Git、サーバーのフォルダー<li>新しいタスクの自動検証の対象: MavenベースのJava。その他のリポジトリは質問とVS Codeで使えます<li>新しいコミットは10分ごとに自動で反映<li>ターミナルで登録: {home}/teamcode.sh repo</ul>
 <h3>起動と停止</h3>
 <ul><li>サーバー: teamcode.sh up / down / status<li>Windows PC: start-teamcode.cmd / stop-teamcode.cmd をダブルクリック<li>Mac: ~/teamcode/mac の start-teamcode.command / stop-teamcode.command をダブルクリック</ul>
 <h3>言語</h3>

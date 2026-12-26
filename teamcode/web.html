@@ -53,9 +53,9 @@ pre{overflow:auto;background:var(--code);border-radius:12px;padding:14px 16px;ma
 .out #side,.out #menu,.out #refresh,.out #tHelp,.out #me{display:none}.out #body{grid-column:1/-1;padding:0 16px}.out #view{display:grid;align-content:center;justify-content:center;grid-template-columns:minmax(0,480px)}.out #view>*{width:100%}.out .card{padding:28px 32px}.out .head{text-align:center}.out .btn.main{width:100%;height:40px;margin:8px 0}
 dialog{border:0;border-radius:24px;padding:24px;width:min(420px,calc(100vw - 32px));background:var(--card);color:var(--text);box-shadow:var(--shadow)}dialog::backdrop{background:#0006}dialog p{margin:0 0 16px;font-size:15px;white-space:pre-wrap}dialog div{display:flex;justify-content:flex-end;gap:4px;margin-top:8px}
 #toast{position:fixed;z-index:10;left:24px;bottom:24px;max-width:min(480px,calc(100vw - 48px));background:#303030;color:#f2f2f2;border-radius:8px;padding:12px 18px;box-shadow:var(--shadow)}
-@media(max-width:900px){body{height:auto;min-height:100vh;grid-template-columns:minmax(0,1fr)}#top{position:sticky;top:0;background:var(--bg);z-index:5}#brand span{font-size:18px}
+@media(max-width:900px){body{height:auto;min-height:100vh;grid-template-columns:minmax(0,1fr)}#top{position:sticky;top:0;background:var(--bg);z-index:5}#brand span{font-size:18px}#brand{gap:6px;margin-left:0}#lang{max-width:88px}td{word-break:normal;overflow-wrap:anywhere;padding-right:10px}
 #side{position:fixed;z-index:6;top:64px;bottom:0;left:0;background:var(--bg);box-shadow:var(--shadow);width:240px;display:none}.open #side{display:block}#body,.wide #body{grid-template-columns:minmax(0,1fr);padding:0 12px 16px;align-content:start}#list{max-height:45vh}.card{padding:16px}}
-</style>
+@media(max-width:480px){#top{gap:0;padding:0 8px}#top .icon{flex:none}#view table{display:block;overflow-x:auto}#view td{min-width:64px}}</style>
 <svg hidden><symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
 <symbol id="i-logo" viewBox="0 0 24 24"><path d="M4 5h16v11H11l-5 4v-4H4z"/><path d="M10 8.5 8 10.5l2 2M14 8.5l2 2-2 2"/></symbol>
 <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
@@ -69,6 +69,7 @@ dialog{border:0;border-radius:24px;padding:24px;width:min(420px,calc(100vw - 32p
 <symbol id="i-ai" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2.500"/><path d="M10 10h4v4h-4zM9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3"/></symbol>
 <symbol id="i-ext" viewBox="0 0 24 24"><path d="M7 18a4.500 4.500 0 0 1-.500-8.970 6 6 0 0 1 11.500 1.470A3.800 3.800 0 0 1 17.500 18"/><path d="M12 20v-8M9 14.500l3-3 3 3"/></symbol>
 <symbol id="i-msg" viewBox="0 0 24 24"><path d="M21 4L3 11l6 2.500L21 4zM21 4l-5 16-7-6.500"/></symbol>
+<symbol id="i-repo" viewBox="0 0 24 24"><circle cx="7" cy="5.500" r="2.200"/><circle cx="7" cy="18.500" r="2.200"/><circle cx="17" cy="8.500" r="2.200"/><path d="M7 7.700v8.600M17 10.700c0 3.300-4 3.300-7 4.100-1.500.4-2.500.9-3 1.500"/></symbol>
 <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.500-5.800M20 3v5h-5"/></symbol>
 <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.500 9.500a2.500 2.500 0 1 1 3.700 2.200c-.8.400-1.200 1-1.200 1.800M12 16.800v.100"/></symbol>
 <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 5.500V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h.5"/></symbol></svg>
@@ -77,7 +78,7 @@ dialog{border:0;border-radius:24px;padding:24px;width:min(420px,calc(100vw - 32p
 <div id="account" hidden><b></b><small></small><button id="logout" class="btn"><span>키 변경</span></button></div>
 <nav id="side"><button id="tNew"><svg><use href="#i-plus"/></svg><span>새 작업</span></button><button id="tHome"><svg><use href="#i-home"/></svg><span>홈</span></button><button id="tTasks"><svg><use href="#i-task"/></svg><span>작업</span></button><button id="tAsk"><svg><use href="#i-ask"/></svg><span>질문</span></button>
 <h6>지식</h6><button id="tKnow"><svg><use href="#i-know"/></svg><span>노하우</span></button><button id="tTeam"><svg><use href="#i-team"/></svg><span>프로젝트</span></button><button id="tSkills"><svg><use href="#i-skill"/></svg><span>스킬</span></button>
-<h6>관리</h6><button id="tMem"><svg><use href="#i-mem"/></svg><span>팀원</span></button><button id="tAi"><svg><use href="#i-ai"/></svg><span>AI 연결</span></button><button id="tExt"><svg><use href="#i-ext"/></svg><span>외부 전송</span></button><button id="tMsg"><svg><use href="#i-msg"/></svg><span>메신저</span></button></nav>
+<h6>관리</h6><button id="tRepo"><svg><use href="#i-repo"/></svg><span>저장소 관리</span></button><button id="tMem"><svg><use href="#i-mem"/></svg><span>팀원</span></button><button id="tAi"><svg><use href="#i-ai"/></svg><span>AI 연결</span></button><button id="tExt"><svg><use href="#i-ext"/></svg><span>외부 전송</span></button><button id="tMsg"><svg><use href="#i-msg"/></svg><span>메신저</span></button></nav>
 <div id="body"><aside id="list"></aside><main id="view"></main></div>
 <dialog id="ask"></dialog><div id="toast" role="status" hidden></div>
 <template id="help"></template>
@@ -88,7 +89,7 @@ const $=id=>document.getElementById(id),LANG=document.documentElement.lang,L10N=
 const T=(s,...v)=>{if(typeof s==="string")return L10N[s]??s;const k=s.reduce((a,x,i)=>a+"{"+(i-1)+"}"+x);return (L10N[k]??k).replace(/\{(\d+)\}/g,(m,i)=>+i<v.length?String(v[+i]):m)};
 const MARK={pass:T("통과"),fail:T("실패"),warn:T("확인"),skip:T("생략")};
 const STATUS={open:T("작성 중"),queued:T("대기"),running:T("수정 중"),verifying:T("검증 중"),review:T("검토 대기"),approved:T("승인됨"),rejected:T("반려됨"),failed:T("실패")};
-const TONE={open:"idle",queued:"idle",running:"run",verifying:"run",review:"mid",approved:"ok",rejected:"bad",failed:"bad"},ROLE={user:T("개발자"),reviewer:T("검토자"),admin:T("관리자"),auditor:T("감사자")},NAV={tasks:"tTasks",skills:"tSkills",know:"tKnow",team:"tTeam",mem:"tMem",ai:"tAi"};
+const TONE={open:"idle",queued:"idle",running:"run",verifying:"run",review:"mid",approved:"ok",rejected:"bad",failed:"bad"},ROLE={user:T("개발자"),reviewer:T("검토자"),admin:T("관리자"),auditor:T("감사자")},NAV={tasks:"tTasks",skills:"tSkills",know:"tKnow",team:"tTeam",mem:"tMem",ai:"tAi",repo:"tRepo"};
 let tab="tasks",cur=null,busy=false,at="";
 // 서버 값은 모두 textContent 로만 표시 (스크립트 삽입 차단)
 function el(tag,text,cls){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e}
@@ -142,7 +143,7 @@ async function run(f){try{await f()}catch(e){if(!(e instanceof Login))$("view").
 function button(text,fn,kind){const b=el("button",text,"btn "+(kind||""));b.onclick=()=>run(fn);return b}
 async function list(){
   page(NAV[tab],true);
-  if(tab==="know")return knowList();if(tab==="team")return teamList();if(tab==="mem")return memList();if(tab==="ai")return aiList();
+  if(tab==="know")return knowList();if(tab==="team")return teamList();if(tab==="mem")return memList();if(tab==="ai")return aiList();if(tab==="repo")return repoList();
   const rows=await api(tab==="tasks"?"/api/tasks":"/api/skills");
   $("list").replaceChildren(...rows.map(r=>{const b=el("button",null,"item");
     if(tab==="tasks")b.append(el("b",state(r)+(r.grade?" · "+r.grade:""),TONE[r.status]),el("span",r.instruction),el("small",[r.repo,r.user+(r.assignee?" → "+r.assignee:""),r.id].join(" · ")));
@@ -171,15 +172,17 @@ function field(name,e){const l=el("label",name);l.append(e);return l}
 function select(items){const s=el("select");for(const [v,t] of items){const o=el("option",t);o.value=v;s.append(o)}return s}
 async function newTask(old){
   page("tNew",false);cur=null;const repos=await api("/api/repos"),mem=(await api("/api/members")).filter(m=>m.kind==="ai"&&m.active),v=$("view");
-  if(!repos.length)return v.replaceChildren(el("p",T("접근 가능한 저장소 없음. 저장소 등록 필요")));
-  const repo=select(repos.map(r=>[r.name,r.name])),kind=select([["fix",T("결함 수정")],["feature",T("기능 추가")],["testgen",T("단위 테스트 생성")]]);
+  if(!repos.length)return noRepo();
+  const repo=select(repos.map(r=>[r.name,r.name+(r.ready?"":T(" · 준비 중"))])),rn=el("p",null,"warn"),kind=select([["fix",T("결함 수정")],["feature",T("기능 추가")],["testgen",T("단위 테스트 생성")]]);
   const text=el("textarea");text.rows=6;text.placeholder=T("예: 주문 금액이 정확히 100,000원일 때 10% 할인 미적용. README 규칙에 맞게 수정");
   const target=el("input");target.placeholder=T("예: com.example.order.OrderPeriod");const tf=field(T("대상 클래스"),target);
   const who=select([]),pick=()=>{const p=who.value;who.replaceChildren(...select([["",T("서버 AI (기본 모델)")],...mem.filter(m=>m.repos.includes(repo.value)).map(m=>[m.name,`${m.name} · ${m.runner_name}${m.external?T(" · 외부 전송"):""}`])]).childNodes);who.value=[...who.options].some(o=>o.value===p)?p:""};
   if(old){repo.value=old.repo;kind.value=old.kind;text.value=old.instruction;target.value=old.target||""}
-  repo.onchange=pick;pick();if(old&&[...who.options].some(o=>o.value===old.assignee))who.value=old.assignee;
+  for(const o of repo.options)o.disabled=!repos.find(r=>r.name===o.value).ready;if(!old)repo.value=(repos.find(r=>r.ready)||{}).name;
+  const about=()=>{const r=repos.find(r=>r.name===repo.value);rn.textContent=!r||!r.ready?T("소스를 받는 중인 저장소는 준비가 끝난 뒤 선택 가능. 진행 상태: 저장소 관리"):r.deps==="none"?T("Maven 을 쓰는 Java 저장소가 아님. 서버의 자동 검증을 통과할 수 없으므로 VS Code 의 AI 대화 사용 권장"):r.deps==="failed"?T("Maven 의존성을 받지 못한 저장소. 검증이 실패할 수 있음. 원인: 저장소 관리"):"";rn.hidden=!rn.textContent};
+  repo.onchange=()=>{pick();about()};pick();about();if(old&&[...who.options].some(o=>o.value===old.assignee))who.value=old.assignee;
   tf.hidden=kind.value!=="testgen";kind.onchange=()=>tf.hidden=kind.value!=="testgen";
-  v.replaceChildren(el("h2",T("새 작업")),field(T("저장소"),repo),field(T("담당"),who),field(T("종류"),kind),tf,field(T("지시"),text),el("br"),
+  v.replaceChildren(el("h2",T("새 작업")),field(T("저장소"),repo),rn,field(T("담당"),who),field(T("종류"),kind),tf,field(T("지시"),text),el("br"),
     button(T("AI에게 맡기기"),async()=>{
       if(text.value.trim().length<5)return toast(T("지시 5자 이상 입력"));
       if(kind.value==="testgen"&&!target.value.trim())return toast(T("대상 클래스 입력"));
@@ -300,6 +303,98 @@ async function aiView(name,done){const s=await api("/api/ai"),c=s.connections.fi
   const key=aiKey(c.external),url=el("input",null);url.value=c.base_url;const fixed=s.services.some(x=>x.preset&&(x.preset===name||c.title===x.title));
   v.append(el("h3",T("키")+(fixed?"":T("·주소"))+T(" 변경")),...(fixed?[]:[field(T("AI 서버 주소"),url)]),field(T("새 API 키 (비우면 유지)"),key),el("br"),button(T("저장"),()=>save({...(fixed||url.value.trim()===c.base_url?{}:{base_url:url.value.trim()}),...(key.value?{api_key:key.value}:{})}),"main"));
   if(c.source==="screen")v.append(el("h3",T("삭제")),button(T("연결 삭제"),async()=>{if(!await sure(T("저장된 키와 전송 허용도 함께 삭제됩니다. 삭제할까요?")))return;try{await api(aiBase(name),null,"DELETE");cur="ai";await list();await aiHome()}catch(e){out.textContent=e.message;out.className="fail"}},"risk"))}
+// ── 저장소 관리 ──
+const RSRC={remote:T("원격 Git"),builtin:T("내장 Git"),local:T("서버의 폴더"),copy:T("서버의 폴더 (사본)")},AUTH={none:T("인증 없음"),password:T("토큰·비밀번호"),ssh:T("SSH 키")};
+const rBusy=r=>!r.archived&&["queued","running"].includes(r.sync),rTone=r=>r.archived?"idle":rBusy(r)?"run":r.sync==="failed"?"bad":"ok";
+const rState=r=>r.archived?T("등록 해제됨"):r.sync==="queued"?T("대기 중"):r.sync==="running"?r.step||T("준비 중"):r.sync==="failed"?T("갱신 실패"):T("사용 가능");
+const rBase=n=>"/api/manage/repos/"+encodeURIComponent(n),goRepo=f=>{tab="repo";cur=null;return f()};let live=null,wait=false;
+async function repoList(){const s=await api("/api/manage/repos");
+  $("list").replaceChildren(item("repo",T("한눈에 보기"),T("등록한 저장소와 상태"),T`저장소 ${s.repos.filter(r=>!r.archived).length}개`,()=>run(repoHome)),...(s.can_edit?[item("repo+",T("저장소 등록"),T("GitHub, GitLab, 사내 Git, 내장 Git, 서버의 폴더"),T("관리자"),()=>run(repoAdd))]:[]),
+    ...s.repos.map(r=>item("repo:"+r.name,r.name,rState(r),[RSRC[r.source],r.branch,r.project].filter(Boolean).join(" · "),()=>run(()=>repoView(r.name)),rTone(r))),
+    ...(s.accounts||[]).map(a=>item("git:"+a.id,T("접속 정보 · ")+a.name,a.origin,AUTH[a.auth]+" · "+T`저장소 ${a.repos.length}개`,()=>run(()=>gitView(a.id)))));
+  wait=s.repos.some(rBusy);return s}
+async function repoHome(done){const s=await api("/api/manage/repos"),v=$("view"),t=el("table"),tr=rowTo(t);live=null;
+  v.replaceChildren(el("h2",T("저장소 관리")),el("p",T("AI 에게 작업을 맡기고 노하우를 쌓을 소스 코드의 위치. 새 커밋은 10분마다 자동 반영")),...(done?[el("p",done,"pass")]:[]));
+  if(s.can_edit)v.append(button(T("+ 저장소 등록"),()=>repoAdd(),"main"));
+  if(!s.repos.length)return v.append(el("h3",T("등록한 저장소")),el("p",s.can_edit?T("아직 없음. 저장소를 등록하면 새 작업에서 선택 가능"):T("접근할 수 있는 저장소 없음. 관리자에게 등록 요청")));
+  tr.head(T("상태"),T("이름"),T("위치"),T("브랜치"),T("노하우"),T("작업"));
+  for(const r of s.repos){tr(chip(rState(r),rTone(r)),r.name,r.url||RSRC[r.source],r.branch,r.memories,r.tasks);const row=t.lastChild;row.className="row";row.onclick=()=>run(async()=>{cur="repo:"+r.name;await repoView(r.name);await list()})}
+  v.append(el("h3",T("등록한 저장소")),t)}
+// 저장소가 없을 때의 새 작업 화면
+async function noRepo(){const s=await api("/api/manage/repos"),v=$("view"),some=s.repos.some(r=>!r.archived);
+  v.replaceChildren(el("h2",T("새 작업")),el("h3",some?T("사용할 수 있는 저장소 없음"):T("저장소를 먼저 등록해 주세요")),el("p",some?T("등록된 저장소는 있지만 이 계정에 접근 권한이 없음. 저장소 관리에서 사용할 팀원 추가 필요"):T("AI 는 등록된 저장소의 소스 코드를 받아 작업. GitHub, GitLab, 사내 Git, 내장 Git, 서버의 폴더 중 어디에 있는 저장소든 등록 가능")));
+  if(!s.can_edit)return v.append(el("p",T("등록과 권한 변경은 관리자만 가능. 관리자에게 요청"),"warn"));
+  if(some)v.append(button(T("저장소 관리"),()=>goRepo(async()=>{cur="repo";await list();await repoHome()}),"main"));
+  v.append(button(T("저장소 등록"),()=>goRepo(repoAdd),some?"":"main"))}
+const area=(rows,ph)=>{const t=el("textarea");t.rows=rows;t.placeholder=ph;t.spellcheck=false;t.autocomplete="off";return t},pass=ph=>{const i=el("input");i.type="password";i.autocomplete="new-password";i.placeholder=ph||"";return i};
+const checks=(names,on)=>{const box=el("div"),bs=names.map(n=>{const l=el("label",null,"check"),b=el("input");b.type="checkbox";b.checked=on.includes(n);b.value=n;l.append(b,n);box.append(l);return b});return [box,()=>bs.filter(b=>b.checked).map(b=>b.value)]};
+const projects=(names,now)=>{const s=select([["",T("프로젝트 없음")],...names.map(n=>[n,n]),["+",T("새 프로젝트…")]]),i=el("input"),d=el("div");s.value=now||"";i.placeholder=T("새 프로젝트 이름");i.hidden=true;s.onchange=()=>i.hidden=s.value!=="+";d.className="pick";d.append(s,i);return [d,()=>s.value==="+"?i.value.trim():s.value]};
+// SSH 서버 키 확인. 확인하면 저장할 값, 아니면 null
+const hostOk=async h=>await dialog(T`SSH 서버 ${h.host} 에 처음 접속합니다. 아래 지문이 Git 서버 관리자나 서비스의 공식 안내와 같은지 확인해 주세요.`+"\n\n"+h.fingerprints.join("\n")+"\n\n"+T("같으면 확인을 누르세요."))?h.known_hosts:null;
+async function repoAdd(){cur="repo+";live=null;const s=await list2(),v=$("view"),me=await api("/api/me");
+  const sv=select([...s.services.map(x=>[x.id,x.title]),["builtin",T("내장 Git (TeamCode 와 함께 설치한 Git 서버)")],["local",T("이 서버의 폴더에 있는 Git 저장소")]]),note=el("p"),hint=el("div"),url=el("input"),uf=field(T("Git 주소"),url),found=el("select"),ff=field(T("저장소 선택"),found),
+    how=select([]),hf=field(T("인증"),how),user=el("input"),usf=field(T("사용자 이름"),user),pw=pass(),pf=field(T("토큰 또는 비밀번호 (서버에 암호화해 저장)"),pw),key=area(5,"-----BEGIN OPENSSH PRIVATE KEY-----"),kf=field(T("SSH 개인키 (서버에 암호화해 저장)"),key),phrase=pass(T("없으면 비워 둠")),phf=field(T("개인키의 암호"),phrase),
+    make=el("div"),ca=area(4,"-----BEGIN CERTIFICATE-----"),proxy=el("input"),adv=el("details"),out=el("div"),next=el("div");
+  proxy.placeholder="http://proxy.example.com:8080";found.size=8;user.autocomplete="off";adv.append(el("summary",T("추가 설정: 사내 인증서, 프록시")),field(T("사내 인증서 (PEM). 공인 인증서가 아닌 서버에 필요"),ca),field(T("프록시 주소. 이 서버가 프록시를 거쳐야 접속되는 경우"),proxy));
+  let accounts=s.accounts,trust="",ok=null;
+  const src=()=>["builtin","local"].includes(sv.value)?sv.value:"remote",ssh=()=>/^ssh:\/\//.test(url.value.trim())||!/:\/\//.test(url.value)&&/^[^/]+:/.test(url.value.trim());
+  // 주소가 가리키는 서버. 저장된 접속 정보 중 같은 서버의 것만 표시
+  const origin=()=>{let u=url.value.trim();if(!u)return "";if(ssh()&&!/:\/\//.test(u))return "ssh://"+u.replace(/^[^@/]*@/,"").split(":")[0].toLowerCase()+":22";if(!/:\/\//.test(u))u="https://"+u;const m=u.match(/^(\w+):\/\/(?:[^@/]*@)?([^/]+)/);if(!m)return "";const h=m[2].toLowerCase();return m[1]+"://"+(m[1]==="ssh"&&!/:\d+$/.test(h)?h+":22":h.replace(m[1]==="https"?/:443$/:/:80$/,""))};
+  const reset=()=>{ok=null;next.replaceChildren();out.replaceChildren()};
+  const show=()=>{const h=how.value,r=src()==="remote";usf.hidden=pf.hidden=!r||h!=="password";kf.hidden=phf.hidden=!r||h!=="key";make.hidden=!r||h!=="gen";adv.hidden=!r||!["none","password"].includes(h);hf.hidden=!r};
+  let kind="";const auths=want=>{const o=origin(),mine=accounts.filter(a=>a.origin===o),k=o+"|"+ssh()+"|"+accounts.length;if(k===kind&&!want)return;kind=k;const p=how.value;
+    how.replaceChildren(...select([...mine.map(a=>[String(a.id),T("저장된 접속 정보: ")+a.name]),...(ssh()?[["gen",T("SSH 키 새로 만들기 (권장)")],["key",T("가지고 있는 SSH 개인키 사용")]]:[["none",T("인증 없음 (공개 저장소)")],["password",T("토큰 또는 비밀번호")]])]).childNodes);
+    how.value=want||([...how.options].some(x=>x.value===p)&&!/^\d+$/.test(p)&&!mine.length?p:how.options[0].value);show()};
+  const sw=async()=>{reset();hint.replaceChildren();const x=s.services.find(x=>x.id===sv.value),r=src();uf.hidden=r!=="remote";ff.hidden=r==="remote";note.className="";note.textContent=x?x.note:"";check.disabled=false;
+    if(x){url.value=x.url;url.placeholder=x.url?x.url+T("<소유자>/<저장소>.git"):"https://git.example.com/team/app.git";auths()}show();if(r==="remote")return;
+    const off=r==="builtin"?!s.builtin:!s.local,cmd=HOME+(r==="builtin"?"/teamcode.sh git builtin":"/teamcode.sh git local <"+T("폴더")+">");found.replaceChildren();
+    if(off){check.disabled=ff.hidden=true;note.className="warn";note.textContent=r==="builtin"?T("내장 Git 서버가 설치되지 않음. 서버를 설치한 장비에서 아래 명령 실행 후 새로고침"):T("저장소 폴더가 지정되지 않음. 서버를 설치한 장비에서 아래 명령 실행 후 새로고침");return hint.replaceChildren(command(cmd))}
+    note.textContent=r==="local"?T`읽을 수 있는 폴더: ${s.local}. 이 폴더 아래의 Git 저장소만 표시. 다른 폴더로 바꾸려면 서버에서 아래 명령 실행`:T("저장소 만들기: 내장 Git 화면 (/git/). 커밋이 없는 저장소는 선택 불가");if(r==="local")hint.replaceChildren(command(cmd));
+    try{const f=await api("/api/manage/found?source="+r);if(src()!==r)return;found.replaceChildren(...select(f.map(x=>[x.url,x.name+(x.empty?T(" · 커밋 없음"):"")])).childNodes);f.forEach((x,i)=>found.options[i].disabled=x.empty);found.size=Math.min(8,Math.max(3,f.length));if(!f.length){ff.hidden=true;note.className="warn";note.textContent+=" · "+T("찾은 저장소 없음")}}catch(e){out.replaceChildren(el("p",e.message,"fail"))}};
+  const body=()=>{const r=src(),h=how.value,b={source:r,url:r==="remote"?url.value.trim():found.value};if(r!=="remote")return b;const extra={ca_cert:ca.value,proxy:proxy.value.trim()};
+    if(/^\d+$/.test(h))b.account_id=+h;else if(h==="password")b.auth={auth:"password",service:sv.value,username:user.value.trim(),password:pw.value,...extra};else if(h==="key")b.auth={auth:"ssh",service:sv.value,private_key:key.value,passphrase:phrase.value,known_hosts:trust};else if(h==="none"&&(ca.value.trim()||proxy.value.trim()))b.auth={auth:"none",service:sv.value,...extra};return b};
+  const probe=async()=>{reset();const b=body();if(!b.url)return out.replaceChildren(el("p",T("저장소 주소 입력 또는 선택 필요"),"fail"));if(b.source==="remote"&&how.value==="gen")return out.replaceChildren(el("p",T("먼저 SSH 키 만들기를 누르고 공개키를 Git 서버에 등록"),"fail"));
+    out.replaceChildren(el("p",T("연결 확인 중…")));check.disabled=true;
+    try{let r=await api("/api/manage/check",{...b,trust});if(r.host_key){const k=await hostOk(r.host_key);if(!k)return out.replaceChildren(el("p",T("서버 키를 확인하지 않아 중단"),"warn"));trust=k;r=await api("/api/manage/check",{...body(),trust})}
+      if(r.registered)return out.replaceChildren(el("p",T`이미 등록된 저장소: ${r.registered}`,"warn"),button(T("그 저장소 보기"),async()=>{cur="repo:"+r.registered;await repoView(r.registered);await list()}));
+      if(!r.branches.length)return out.replaceChildren(el("p",T("연결됨. 아직 커밋이 없는 저장소이므로 첫 커밋을 push 한 뒤 등록"),"warn"));
+      ok=r;out.replaceChildren(el("p",T`연결됨. 브랜치 ${r.branches.length}개`,"pass"));details_(r)}catch(e){out.replaceChildren(el("p",e.message,"fail"))}finally{check.disabled=false}};
+  const details_=r=>{const name=el("input"),br=select(r.branches.map(x=>[x,x])),jdk=select([["21","JDK 21"],["17","JDK 17"]]),[pd,pv]=projects(s.projects,""),[ub,uv]=checks(s.users,[me.name]),msg=el("div");name.value=r.name;br.value=r.default;
+    const save=button(T("등록"),async()=>{save.disabled=true;msg.replaceChildren(el("p",T("등록 중…")));try{const n=await api("/api/manage/repos",{...body(),name:name.value.trim(),branch:br.value,jdk:+jdk.value,project:pv()||null,users:uv()});pw.value=key.value=phrase.value="";cur="repo:"+n.name;await list();await repoView(n.name,T("등록 완료. 소스 받기와 색인은 서버가 계속 진행하며, 이 화면을 닫아도 됨"))}catch(e){msg.replaceChildren(el("p",e.message,"fail"));save.disabled=false}},"main");
+    next.replaceChildren(el("h3",T("등록 내용")),field(T("TeamCode 에서 쓸 이름"),name),field(T("기준 브랜치"),br),field(T("JDK 버전 (Java 저장소의 자동 검증용. 그 밖의 언어는 그대로 둠)"),jdk),field(T("프로젝트 (같은 프로젝트의 저장소는 규칙과 외부 AI 전송 범위 공유)"),pd),el("p",T("사용할 팀원")),ub,save,msg)};
+  const gen=button(T("SSH 키 만들기"),async()=>{reset();try{const k=await api("/api/manage/git/keys",{url:url.value.trim()});accounts=(await list2()).accounts;auths(String(k.id));make.hidden=false;gen.hidden=true;
+      make.append(el("p",T("아래 공개키를 Git 서버에 등록한 뒤 연결 확인. GitHub: 저장소 → Settings → Deploy keys (읽기 전용이면 충분). GitLab: 저장소 → Settings → Repository → Deploy keys")),command(k.public_key))}catch(e){out.replaceChildren(el("p",e.message,"fail"))}});
+  make.append(el("p",T("개인키는 서버 안에서만 만들고 보관. 공개키만 Git 서버에 등록")),gen);
+  const check=button(T("연결 확인"),probe,"main");
+  sv.onchange=()=>run(sw);url.oninput=()=>{reset();trust="";auths()};how.onchange=()=>{reset();show()};found.onchange=reset;for(const x of [user,pw,key,phrase,ca,proxy])x.oninput=reset;
+  v.replaceChildren(el("h2",T("저장소 등록")),el("p",T("TeamCode 는 저장소를 읽기만 함. 원본에 커밋하거나 push 하지 않음")),el("h3",T("저장소 연결")),field(T("어디에 있는 저장소인가요?"),sv),note,hint,uf,ff,hf,usf,pf,kf,phf,make,adv,check,out,next);await sw()}
+// 목록을 새로 그리고 최신 자료 반환
+async function list2(){page("tRepo",true);tab="repo";return repoList()}
+async function repoView(name,done){const s=await api("/api/manage/repos"),r=s.repos.find(r=>r.name===name),v=$("view"),st=el("div"),out=el("p");live=null;if(!r)return repoHome();
+  const draw=r=>{const parts=[withChip(chip(rState(r),rTone(r)),[r.commit&&T("커밋 ")+r.commit,r.sync_at&&T("마지막 갱신 ")+new Date(r.sync_at).toLocaleString(LANG),T`노하우 ${r.memories}건 · 작업 ${r.tasks}건`].filter(Boolean).join(" · "))];
+    if(r.error)parts.push(el("p",r.error,"fail"));if(r.deps==="none")parts.push(el("p",T("Maven 을 쓰는 Java 저장소가 아님. 코드 질문과 VS Code 작업은 가능, 새 작업의 자동 검증은 불가"),"warn"));
+    if(r.deps==="failed")parts.push(el("p",T("Maven 의존성을 받지 못함. 새 작업의 자동 검증이 실패할 수 있음"),"warn"));if(r.deps_error)parts.push(el("pre",r.deps_error));
+    if(r.ready&&!r.archived)parts.push(button(T("이 저장소로 새 작업"),()=>newTask({repo:r.name,kind:"fix",instruction:""}),"main"));
+    if(s.can_edit)parts.push(r.archived?button(T("다시 사용"),act(rBase(name)+"/restore",{}),"main"):button(T("지금 갱신"),act(rBase(name)+"/sync",{})));st.replaceChildren(...parts)};
+  const act=(p,b,text)=>async()=>{try{await api(p,b);await list();await repoView(name,text)}catch(e){out.textContent=e.message;out.className="fail"}};
+  draw(r);live=rows=>{const x=rows.find(x=>x.name===name);if(x&&st.isConnected)draw(x)};
+  v.replaceChildren(el("h2",r.name),el("p",[RSRC[r.source],r.url,T("브랜치 ")+r.branch,r.project&&T("프로젝트 ")+r.project,r.account&&T("접속 정보 ")+r.account].filter(Boolean).join(" · ")),...(done?[el("p",done,"pass")]:[]),el("h3",T("상태")),st,out);
+  if(!s.can_edit)return;
+  const ai=await api("/api/ai").catch(()=>null);if(ai&&ai.main&&ai.main.external&&!r.archived&&(ai.main.blocked||[]).includes(name))st.after(el("p",T("지금 메인 AI 는 외부 서비스이고 이 저장소의 전송이 허용되지 않음. 새 작업 전에 허용 필요"),"warn"),button(T("외부 전송 허용 설정"),async()=>{tab="ai";cur="ai:"+ai.main.connection;await list();await aiView(ai.main.connection)}));
+  if(r.archived)return;const url=el("input"),remote=r.source==="remote",br=el("input"),dl=el("datalist"),jdk=select([["21","JDK 21"],["17","JDK 17"]]),[pd,pv]=projects(s.projects,r.project),[ub,uv]=checks(s.users,r.users),
+    acc=select([["0",T("접속 정보 없음")],...s.accounts.map(a=>[String(a.id),a.name+" · "+a.origin])]);url.value=r.url;br.value=r.branch;jdk.value=String(r.jdk);acc.value=String(r.account_id||0);
+  v.append(el("h3",T("변경")),...(remote?[field(T("Git 주소"),url),field(T("접속 정보"),acc)]:[]),field(T("기준 브랜치"),br),field(T("JDK 버전"),jdk),field(T("프로젝트"),pd),el("p",T("사용할 팀원")),ub,
+    button(T("저장"),()=>act(rBase(name),{...(remote?{url:url.value.trim(),account_id:+acc.value}:{}),branch:br.value.trim(),jdk:+jdk.value,project:pv(),users:uv()},T("저장 완료"))(),"main"),
+    el("h3",T("등록 해제")),el("p",T("원본 저장소는 그대로 유지. 쌓인 노하우와 작업 기록도 남으며 다시 사용 가능. 기록이 없는 저장소는 완전히 삭제")),button(T("등록 해제"),async()=>{if(!await sure(T`${name} 저장소를 목록에서 뺄까요?`))return;try{const x=await api(rBase(name),null,"DELETE");cur="repo";await list();await repoHome(x.kept?T("등록 해제 완료. 노하우와 기록은 유지"):T("삭제 완료"))}catch(e){out.textContent=e.message;out.className="fail"}},"risk"))}
+async function gitView(id,done){const s=await api("/api/manage/repos"),a=(s.accounts||[]).find(a=>a.id===id),v=$("view"),out=el("p");live=null;if(!a)return repoHome();const base="/api/manage/git/"+id;
+  const save=async(b,t)=>{try{await api(base,b);await list();await gitView(id,t||T("저장 완료"))}catch(e){out.textContent=e.message;out.className="fail"}};
+  v.replaceChildren(el("h2",a.name),el("p",[a.origin,AUTH[a.auth],a.username&&T("사용자 ")+a.username,a.key_hint&&T("키 …")+a.key_hint,a.has_ca&&T("사내 인증서 사용"),a.proxy&&T("프록시 ")+a.proxy].filter(Boolean).join(" · ")),...(done?[el("p",done,"pass")]:[]),el("h3",T("사용하는 저장소")),el("p",a.repos.join(", ")||T("없음")),out);
+  if(a.public_key)v.append(el("h3",T("공개키")),el("p",T("Git 서버에 등록할 값")),command(a.public_key));if(!s.can_edit)return;
+  if(a.auth==="ssh")v.append(el("h3",T("SSH 서버 키")),el("pre",a.fingerprints.join("\n")||T("아직 확인하지 않음")),button(T("서버 키 다시 확인"),async()=>{try{const h=await api(base+"/host-key"),k=await hostOk(h);if(k)await save({known_hosts:k})}catch(e){out.textContent=e.message;out.className="fail"}}));
+  const user=el("input"),pw=pass(T("비우면 유지")),key=area(5,T("비우면 유지")),ph=pass(T("없으면 비워 둠")),ca=area(4,a.has_ca?T("비우면 유지"):"-----BEGIN CERTIFICATE-----"),px=el("input"),noCa=el("input"),nl=el("label",null,"check");user.value=a.username;px.placeholder=a.proxy?T("비우면 유지"):"http://proxy.example.com:8080";noCa.type="checkbox";nl.append(noCa,T("저장된 인증서와 프록시 삭제"));
+  v.append(el("h3",T("변경")),el("p",T("서버 주소는 변경 불가. 다른 서버는 저장소를 등록할 때 새로 입력")),...(a.auth==="password"?[field(T("사용자 이름"),user),field(T("새 토큰 또는 비밀번호"),pw)]:a.auth==="ssh"?[field(T("새 SSH 개인키"),key),field(T("개인키의 암호"),ph)]:[]),...(a.auth==="ssh"?[]:[field(T("사내 인증서 (PEM)"),ca),field(T("프록시 주소"),px),...(a.has_ca||a.proxy?[nl]:[])]),
+    button(T("저장"),()=>save({...(a.auth==="password"?{username:user.value.trim(),...(pw.value?{password:pw.value}:{})}:{}),...(key.value.trim()?{private_key:key.value,passphrase:ph.value}:{}),...(noCa.checked?{ca_cert:"",proxy:""}:{...(ca.value.trim()?{ca_cert:ca.value}:{}),...(px.value.trim()?{proxy:px.value.trim()}:{})})}),"main"));
+  if(!a.repos.length)v.append(el("h3",T("삭제")),button(T("접속 정보 삭제"),async()=>{if(!await sure(T("저장된 접속 정보를 삭제할까요?")))return;try{await api(base,null,"DELETE");cur="repo";await list();await repoHome(T("삭제 완료"))}catch(e){out.textContent=e.message;out.className="fail"}},"risk"))}
 // ── 팀원 ──
 async function memList(){const rows=await api("/api/members"),me=await api("/api/me"),n=t=>T`대기 ${t.waiting} · 진행 ${t.working} · 검토 ${t.review} · 승인 ${t.approved} · 실패 ${t.failed}`;
   $("list").replaceChildren(...(me.role==="admin"?[item("add",T("AI 팀원 등록"),T("모델 또는 외부 AI 프로그램을 팀원으로 추가"),T("관리자"),()=>run(addView))]:[]),
@@ -352,7 +447,7 @@ async function msgView(){page("tMsg",false);cur=null;const m=await api("/api/mes
     ...m.links.map(l=>{const p=el("p",T`${l.platform} · ${new Date(l.created_at).toLocaleString(LANG)} 연결 `);p.append(button(T("해제"),async()=>{await fetch("/api/messenger/"+l.id,{method:"DELETE",headers:{Authorization:"Bearer "+sessionStorage.getItem("key_")}});await msgView()},"risk"));return p}))}
 const help=()=>{page("",false);cur=null;$("view").replaceChildren($("help").content.cloneNode(true))};$("tHelp").onclick=help;
 $("tNew").onclick=()=>run(()=>newTask());$("tAsk").onclick=()=>run(askView);
-const open_=(b,t)=>$(b).onclick=()=>{tab=t;cur=null;$("list").replaceChildren();nothing(T("왼쪽 목록에서 선택"),{tSkills:"skill",tKnow:"know",tTeam:"team",tMem:"mem"}[b]);run(list)};open_("tTasks","tasks");open_("tSkills","skills");open_("tKnow","know");open_("tTeam","team");open_("tMem","mem");$("tAi").onclick=()=>{tab="ai";cur="ai";$("list").replaceChildren();run(async()=>{await list();await aiHome(true)})};
+const open_=(b,t)=>$(b).onclick=()=>{tab=t;cur=null;$("list").replaceChildren();nothing(T("왼쪽 목록에서 선택"),{tSkills:"skill",tKnow:"know",tTeam:"team",tMem:"mem"}[b]);run(list)};open_("tTasks","tasks");open_("tSkills","skills");open_("tKnow","know");open_("tTeam","team");open_("tMem","mem");$("tRepo").onclick=()=>{tab="repo";cur="repo";$("list").replaceChildren();run(async()=>{await list();await repoHome()})};$("tAi").onclick=()=>{tab="ai";cur="ai";$("list").replaceChildren();run(async()=>{await list();await aiHome(true)})};
 $("tExt").onclick=()=>run(extView);$("tMsg").onclick=()=>run(msgView);
 $("tHome").onclick=()=>run(home);
 // 입력 중인 화면(새 작업, 질문)은 새로고침하지 않음
@@ -367,4 +462,6 @@ $("lang").value=LANG;$("lang").onchange=()=>{document.cookie="teamcode_lang="+$(
 run(start);
 // 진행 중인 작업을 보고 있을 때만 3초마다 갱신
 setInterval(()=>{if(cur&&tab==="tasks"&&busy)run(async()=>{const id=cur;await task(id);if(!busy)await list()})},3000);
+// 준비 중인 저장소가 있을 때만 상태 갱신. 입력 중인 내용은 유지
+setInterval(async()=>{if(at!=="tRepo"||!wait||$("ask").open)return;try{const s=await list();if(!s)return;if(live)live(s.repos);else if(cur==="repo")await repoHome()}catch{}},3000);
 </script></html>

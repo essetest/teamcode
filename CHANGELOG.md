@@ -4,6 +4,15 @@
 
 ## English
 
+### 0.2.1.2 (2026-12-26)
+
+- You can register repositories in the web interface: GitHub, GitLab, Bitbucket, any other Git over HTTPS or SSH, the built-in Git server, and folders on the server
+- Sign-in with a token or password, a new or existing SSH key, an in-house certificate and a proxy. Secrets are stored encrypted and never shown again
+- `New task` shows an `Add repository` button when there is no repository, and lets you choose among the registered ones
+- The new `Repositories` menu shows the state of each repository, and lets you change, update and remove it. Know-how is kept after removal
+- The installer asks where your source code is: install a Git server, connect to a Git you already use, or use a folder. Options: `--git`, `teamcode.sh git`, `teamcode.sh repo`
+- The database gets one new table and new columns. The VS Code extension (0.2.1) is unchanged
+
 ### 0.2.1.1 (2026-12-26)
 
 - You can uninstall TeamCode: `scripts/pc-setup.sh --uninstall` on a PC, `teamcode.sh uninstall` on a server. Know-how and settings are kept
@@ -126,6 +135,15 @@ Security release. Upgrade from 0.1.1 is recommended.
 
 ## 日本語
 
+### 0.2.1.2 (2026-12-26)
+
+- Web 画面でリポジトリを登録できます。GitHub、GitLab、Bitbucket、その他の Git（HTTPS、SSH）、内蔵 Git サーバー、サーバーのフォルダーに対応します
+- トークンまたはパスワード、新規または既存の SSH 鍵、社内の証明書、プロキシを使えます。秘密の値は暗号化して保管し、再表示しません
+- リポジトリがない場合、`新しいタスク` に登録ボタンを表示します。複数登録した場合は選択できます
+- 新しい `リポジトリ管理` メニューで、状態の確認、変更、更新、登録解除ができます。解除してもノウハウは残ります
+- インストール時に、Git サーバーをインストールするか、既存の Git に接続するか、フォルダーを使うかを質問します。オプション: `--git`、`teamcode.sh git`、`teamcode.sh repo`
+- データベースにテーブル 1 つと列を追加しました。VS Code 拡張機能（0.2.1）は変更ありません
+
 ### 0.2.1.1 (2026-12-26)
 
 - アンインストール機能を追加しました。PC では `scripts/pc-setup.sh --uninstall`、サーバーでは `teamcode.sh uninstall` を実行します。ノウハウと設定は残ります
@@ -247,6 +265,15 @@ Security release. Upgrade from 0.1.1 is recommended.
 - AI メンバー: サーバー、VS Code、MCP 経由
 
 ## 한국어
+
+### 0.2.1.2 (2026-12-26)
+
+- 웹 화면에서 저장소 등록: GitHub, GitLab, Bitbucket, 그 밖의 모든 Git(HTTPS, SSH), 내장 Git 서버, 서버의 폴더
+- 인증: 토큰 또는 비밀번호, 새로 만들거나 가지고 있는 SSH 키, 사내 인증서, 프록시. 비밀 값은 암호화해 보관하고 다시 표시하지 않음
+- 저장소가 없으면 `새 작업`에 `저장소 등록` 버튼 표시. 여러 저장소를 등록하면 선택 가능
+- `저장소 관리` 메뉴 추가: 상태 확인, 변경, 갱신, 등록 해제. 해제해도 노하우 유지
+- 설치할 때 소스 저장소 질문: Git 서버 설치, 외부 Git 연결, 이 장비의 폴더 사용. 옵션: `--git`, `teamcode.sh git`, `teamcode.sh repo`
+- 데이터베이스에 표 1개와 항목 추가. VS Code 확장(0.2.1)은 변경 없음
 
 ### 0.2.1.1 (2026-12-26)
 

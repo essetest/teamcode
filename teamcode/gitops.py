@@ -12,22 +12,29 @@ import subprocess
 import time
 from pathlib import Path
 
+from . import gitauth
 from .config import data_path
 
 EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 _IGNORE = "target/\nbuild/\n.gradle/\n.teamcode/\n*.class\n.idea/\n.vscode/\n"
 _SKIP_DIRS = {"target", "build", ".git", ".teamcode", ".gradle", "node_modules"}
 MAX_NEW = 200_000_000       # 작업 중 새로 생기거나 바뀐 파일의 합계 상한. 샌드박스 안 코드가 worker 의 메모리를 소진하는 상황 방지
+CLONE_TIMEOUT = 7200        # 대형 저장소의 최초 내려받기
 MAX_READ = 5_000_000        # 도구가 읽는 파일 1개의 상한
 
 
-def _git(args: list[str], env: dict | None = None, data: str | None = None, cwd: str | None = None) -> str:
+def _git(args: list[str], env: dict | None = None, data: str | None = None, cwd: str | None = None, timeout: int = 600) -> str:
+    env = env or {}
     base = {"PATH": os.environ["PATH"], "HOME": os.environ.get("HOME", "/tmp"), "GIT_TERMINAL_PROMPT": "0",
+            "GIT_ALLOW_PROTOCOL": "file:git:http:https:ssh",             # 명령을 실행하는 주소 형식(ext:: 등) 차단
             "LC_ALL": "C.UTF-8", **{k: v for k, v in os.environ.items() if k in ("GIT_SSH_COMMAND", "GIT_SSL_CAINFO")}}
-    cred = os.environ.get("TEAMCODE_GIT_CREDENTIALS")          # 내부 Git 서버 읽기 계정. 주소에 암호를 넣지 않기 위함
+    cred = env.get("TEAMCODE_GIT_CREDENTIALS", os.environ.get("TEAMCODE_GIT_CREDENTIALS"))     # 접속 계정 파일. 주소에 암호를 넣지 않기 위함. 저장소별 접속 정보(gitauth)가 우선
     helper = ["-c", f"credential.helper=!f() {{ test \"$1\" != get || git credential-store --file={cred} get; }}; f"] if cred else []
-    p = subprocess.run(["git", "-c", "core.quotePath=false", *helper, *args], env={**base, **(env or {})}, cwd=cwd,
-                       input=data.encode() if data is not None else None, capture_output=True, timeout=600)
+    try:
+        p = subprocess.run(["git", "-c", "core.quotePath=false", *helper, *args], env={**base, **env}, cwd=cwd,
+                           input=data.encode() if data is not None else None, capture_output=True, timeout=timeout)
+    except subprocess.TimeoutExpired as e:
+        raise RuntimeError(f"git {args[0]} 실패: {timeout}초 안에 끝나지 않음 (timed out)") from e
     if p.returncode:
         raise RuntimeError(f"git {args[0]} 실패: {p.stderr.decode(errors='replace')[:800]}")
     return p.stdout.decode(errors="replace")
@@ -42,12 +49,25 @@ def fetch(repo: dict) -> str:
     path = mirror_path(repo)
     with open(path.with_name(path.name + ".lock"), "w") as lock:       # Git 은 설정 파일이 잠겨 있으면 기다리지 않고 실패
         fcntl.flock(lock, fcntl.LOCK_EX)
-        if not path.exists():
-            _git(["clone", "--mirror", "--", repo["git_url"], str(path)])
-        else:
-            _git(["--git-dir", str(path), "remote", "set-url", "origin", repo["git_url"]])     # 등록 주소 변경 반영
-            _git(["--git-dir", str(path), "fetch", "--prune", "--quiet", "origin"])
+        with gitauth.session(repo["git_url"], gitauth.account_of(repo)) as env:
+            if not path.exists():
+                part = path.with_name(path.name + ".part")              # 중간에 끊긴 사본이 남아 다음 갱신이 실패하는 상황 방지
+                shutil.rmtree(part, ignore_errors=True)
+                _git(["clone", "--mirror", "--", repo["git_url"], str(part)], env, timeout=CLONE_TIMEOUT)
+                part.rename(path)
+            else:
+                _git(["--git-dir", str(path), "remote", "set-url", "origin", repo["git_url"]])     # 등록 주소 변경 반영
+                _git(["--git-dir", str(path), "fetch", "--prune", "--quiet", "origin"], env, timeout=CLONE_TIMEOUT)
     return rev(repo, repo["branch"])
+
+
+def forget(repo: dict) -> None:
+    """등록을 완전히 삭제한 저장소의 사본 제거."""
+    path = mirror_path(repo)
+    with open(path.with_name(path.name + ".lock"), "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        shutil.rmtree(path, ignore_errors=True)
+    path.with_name(path.name + ".lock").unlink(missing_ok=True)
 
 
 def rev(repo: dict, ref: str) -> str:

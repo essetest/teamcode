@@ -75,12 +75,28 @@ scripts/pc-setup.sh --embed
 - `--embed` downloads the semantic search model (635 MB) and turns it on. You can add it later with the same command
 - The script builds the images, creates the settings, starts TeamCode and checks the connection. Running it again keeps your settings and know-how
 - The installer first asks for the language: Korean, English or Japanese. To set it directly, use `scripts/pc-setup.sh --lang en`. To change it later: `~/teamcode/teamcode.sh lang en`
+- Next it asks `Which Git will hold your source code?`. You can install a Git server with TeamCode, connect to a Git you already use, or use a folder on this PC. See [2.1.1](#211-choose-where-your-source-code-is)
 - At the end it asks `Which AI do you want to connect to?`. Choose one as described in [section 6](#6-connect-an-ai-required)
 - When it finishes, it shows the address and port of the web interface and how to see the administrator key. To see them again: `~/teamcode/teamcode.sh web`
 - If you use the model server in 2.2 or 2.3, press Enter to skip the menu and then start the model server. Until then, `Main AI: not connected` is normal
 - If you only use Ollama, LM Studio, cloud AI or OpenRouter, skip 2.2 to 2.4
 - To apply source changes: `scripts/pc-setup.sh --rebuild`
 - If port 18000 is in use: `TEAMCODE_PORT=<other port> scripts/pc-setup.sh`
+
+### 2.1.1 Choose where your source code is
+
+| Choice | What it does | Option to set it in advance |
+| --- | --- | --- |
+| 1 | Installs the built-in Git server with TeamCode. Its address is `<web address>/git/` | `--git builtin` |
+| 2 | Connects to a Git you already use: GitHub, GitLab, Bitbucket or in-house Git | `--git external` |
+| 3 | Uses Git repositories in a folder on this machine | `--git local:<folder>` |
+| Enter | Decide later. Use the option if you do not want to be asked again | `--git later` |
+
+- The question appears once. It also appears once when you update from 0.2.1.1 or earlier
+- If you choose 2 or 3, a menu for registering repositories appears after the server starts. You can press Enter and register them later under `Repositories` in the web interface
+- To change it later: `~/teamcode/teamcode.sh git builtin`, `git external` or `git local <folder>`. `teamcode.sh git` shows the current state
+- You can use all three together. To register repositories, see the [administration manual, section 2](admin.md#2-repositories-and-projects)
+- `teamcode.sh setup` on a server asks the same question and accepts the same option
 
 ### 2.2 Start with the model server: Windows
 
@@ -177,6 +193,7 @@ Start and check
 | `--bind` | The address of this server that accepts connections. Required for VPN only. For direct access the default is all addresses (0.0.0.0) |
 | `--name` | The domain developers connect to. Direct access also accepts an IP address |
 | `--profiles` | Extra services: `gpu` (model server), `embed` (semantic search), `rerank` (reranking), `git` (built-in Git) |
+| `--git` | Where the source code is, without being asked. See [2.1.1](#211-choose-where-your-source-code-is) |
 
 - With `gpu`, `embed` or `rerank`, put the model files in `/srv/teamcode/models`. Their names must match `CODE_MODEL`, `EMBED_MODEL` and `RERANK_MODEL` in `.env`
 - Leave out `git` if you already have a Git server
@@ -235,7 +252,7 @@ teamcode.sh access local                                                        
 - The change restarts the services at once and keeps know-how and settings
 - Without `--name`, the current name is kept. It is required when you change from `local`
 - Changing a PC installation to direct access changes its address to `https://<name>:18000`. Connect again from VS Code
-- If the address changed and you use the built-in Git server, update the remote address on each developer's PC and run `add-repo` again for each repository
+- If the address changed and you use the built-in Git server, update the remote address on each developer's PC and run `add-repo` again for each repository that you registered with `add-repo`
 
 ### 4.3 Before you use direct access
 

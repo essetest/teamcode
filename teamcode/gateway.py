@@ -24,7 +24,7 @@ from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import client, connect, curate, db, duty, gitops, harvest, i18n, index, knowhow, llm, mcp, members, providers, secure, sessions, talk, team
+from . import client, connect, curate, db, duty, gitauth, gitops, harvest, i18n, index, knowhow, llm, mcp, members, providers, repos, secure, sessions, talk, team
 from . import __version__
 from .config import data_path, load, vpn_first
 from .i18n import record, tr, tr_keys
@@ -120,7 +120,7 @@ def repo_ids(u: dict) -> list[int]:
 
 
 def repo_for(u: dict, name: str) -> dict:
-    r = db.row("SELECT * FROM repos WHERE name=%s AND id = ANY(%s) AND folder_key IS NULL", name, repo_ids(u))
+    r = db.row("SELECT * FROM repos WHERE name=%s AND id = ANY(%s) AND folder_key IS NULL AND NOT archived", name, repo_ids(u))
     if not r:
         raise HTTPException(404, "저장소 없음 또는 접근 권한 없음")
     return r
@@ -387,13 +387,15 @@ def create_task(b: TaskIn, u: dict = Depends(need("user", "reviewer", "admin")))
 
 @app.get("/api/repos")
 def list_repos(u: dict = Depends(user_of)):
-    return db.rows("SELECT name, branch FROM repos WHERE id = ANY(%s) AND folder_key IS NULL ORDER BY name", repo_ids(u))
+    """새 작업에서 고르는 저장소. ready: 소스 받기와 색인 완료, deps: 자동 검증 준비 상태."""
+    return db.rows("""SELECT name, branch, indexed_commit IS NOT NULL OR sync='ready' AS ready, sync, sync_info->>'deps' AS deps
+                      FROM repos WHERE id = ANY(%s) AND folder_key IS NULL AND NOT archived ORDER BY name""", repo_ids(u))
 
 
 @app.get("/api/repos/stores")
 def list_stores(u: dict = Depends(user_of)):
     """노하우를 직접 쓸 때 고르는 저장 공간. 본인 개인 폴더 포함."""
-    return db.rows("SELECT id, coalesce(label, name) AS name FROM repos WHERE id = ANY(%s) ORDER BY folder_key IS NOT NULL, name", repo_ids(u))
+    return db.rows("SELECT id, coalesce(label, name) AS name FROM repos WHERE id = ANY(%s) AND NOT archived ORDER BY folder_key IS NOT NULL, name", repo_ids(u))
 
 
 @app.get("/api/tasks")
@@ -1121,6 +1123,131 @@ def ai_test(name: str, b: TestIn, u: dict = Depends(need("admin"))):
 @app.post("/api/ai/assign")
 def ai_assign(b: AssignIn, u: dict = Depends(need("admin"))):
     return _guard(connect.assign, u["name"], b.target, b.connection, b.model, b.context, b.effort, b.offer, b.price_in, b.price_out)
+
+
+# ── 저장소 관리 ────────────────────────────────────────
+class GitAuth(BaseModel):
+    """새 접속 정보. 비밀 값은 응답과 기록에 남기지 않음."""
+    auth: Literal["none", "password", "ssh"]
+    service: str | None = Field(None, max_length=20)
+    username: str = Field("", max_length=200)
+    password: str = Field("", max_length=5000)
+    private_key: str = Field("", max_length=20_000)
+    passphrase: str = Field("", max_length=1000)
+    known_hosts: str = Field("", max_length=20_000)
+    ca_cert: str = Field("", max_length=200_000)
+    proxy: str = Field("", max_length=500)
+
+
+class RepoSource(BaseModel):
+    source: Literal["remote", "builtin", "local"] = "remote"
+    url: str = Field(min_length=1, max_length=1000)
+    account_id: int | None = None
+    auth: GitAuth | None = None
+
+    def values(self) -> tuple:
+        return self.source, self.url, self.account_id, self.auth and self.auth.model_dump()
+
+
+class RepoCheck(RepoSource):
+    trust: str = Field("", max_length=20_000)
+
+
+class RepoIn(RepoSource):
+    name: str = Field("", max_length=100)
+    branch: str = Field("", max_length=300)
+    jdk: int = 21
+    project: str | None = Field(None, max_length=100)
+    users: list[str] = Field(default_factory=list, max_length=1000)
+
+
+class RepoEdit(BaseModel):
+    url: str | None = Field(None, max_length=1000)
+    account_id: int | None = None
+    branch: str | None = Field(None, max_length=300)
+    jdk: int | None = None
+    project: str | None = Field(None, max_length=100)
+    users: list[str] | None = Field(None, max_length=1000)
+
+
+class KeyIn(BaseModel):
+    url: str = Field(min_length=1, max_length=1000)
+    name: str = Field("", max_length=60)
+
+
+class AccountEdit(BaseModel):
+    username: str | None = Field(None, max_length=200)
+    password: str | None = Field(None, max_length=5000)
+    private_key: str | None = Field(None, max_length=20_000)
+    passphrase: str = Field("", max_length=1000)
+    known_hosts: str | None = Field(None, max_length=20_000)
+    ca_cert: str | None = Field(None, max_length=200_000)
+    proxy: str | None = Field(None, max_length=500)
+
+
+@app.get("/api/manage/repos")
+def repo_status(u: dict = Depends(user_of)):
+    full = u["role"] in ("admin", "auditor")
+    out = {"can_edit": u["role"] == "admin", "repos": tr_keys(repos.listing(repo_ids(u), full), "step", "error", "deps_error")}
+    if full:
+        out |= {"accounts": gitauth.listing(), "services": tr_keys(gitauth.SERVICES, "title", "note"), "builtin": gitauth.builtin_on(),
+                "local": repos.local_host() if repos.local_root() else None, "projects": [p["name"] for p in db.rows("SELECT name FROM projects ORDER BY name")],
+                "users": [x["name"] for x in db.rows("SELECT name FROM users WHERE kind='human' AND active ORDER BY name")]}
+    return out
+
+
+@app.get("/api/manage/found")
+def repo_found(source: Literal["builtin", "local"], u: dict = Depends(need("admin"))):
+    """고를 수 있는 저장소: 내장 Git 또는 지정한 폴더."""
+    return _guard(repos.builtin_list) if source == "builtin" else [{"name": x, "url": x, "empty": False} for x in repos.local_list()]
+
+
+@app.post("/api/manage/check")
+def repo_check(b: RepoCheck, u: dict = Depends(need("admin"))):
+    return _guard(repos.check, u["name"], *b.values(), b.trust)
+
+
+@app.post("/api/manage/repos", status_code=201)
+def repo_add(b: RepoIn, u: dict = Depends(need("admin"))):
+    source, url, account, auth = b.values()
+    return _guard(repos.add, u["name"], source, url, b.name, b.branch, b.jdk, b.project, b.users, account, auth)
+
+
+@app.post("/api/manage/repos/{name}")
+def repo_edit(name: str, b: RepoEdit, u: dict = Depends(need("admin"))):
+    return _guard(repos.edit, u["name"], name, b.url, b.account_id, b.branch, b.jdk, b.project, b.users)
+
+
+@app.post("/api/manage/repos/{name}/{action}")
+def repo_action(name: str, action: Literal["sync", "restore"], u: dict = Depends(need("admin"))):
+    return _guard(repos.refresh if action == "sync" else repos.restore, u["name"], name)
+
+
+@app.delete("/api/manage/repos/{name}")
+def repo_remove(name: str, u: dict = Depends(need("admin"))):
+    return _guard(repos.remove, u["name"], name)
+
+
+@app.post("/api/manage/git/keys", status_code=201)
+def git_key(b: KeyIn, u: dict = Depends(need("admin"))):
+    """SSH 키 생성. 개인키는 서버에만 보관하고 공개키만 반환."""
+    acc = _guard(lambda: gitauth.save(u["name"], gitauth.draft(gitauth.parse(b.url), "ssh", generate=True), b.name))
+    return {"id": acc["id"], "name": acc["name"], "public_key": acc["public_key"]}
+
+
+@app.post("/api/manage/git/{account}")
+def git_edit(account: int, b: AccountEdit, u: dict = Depends(need("admin"))):
+    return {"name": _guard(gitauth.edit, u["name"], account, **b.model_dump())["name"]}
+
+
+@app.get("/api/manage/git/{account}/host-key")
+def git_host_key(account: int, u: dict = Depends(need("admin"))):
+    return _guard(lambda: gitauth.scan(gitauth.origin_address(gitauth.get(account)["origin"])))
+
+
+@app.delete("/api/manage/git/{account}")
+def git_remove(account: int, u: dict = Depends(need("admin"))):
+    return _guard(gitauth.remove, u["name"], account)
 
 
 # ── 관리 ───────────────────────────────────────────────

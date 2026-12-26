@@ -30,6 +30,10 @@ x-app: &app
     TEAMCODE_RUNNER: /run/runner/runner.sock
     TEAMCODE_HOST: 0.0.0.0
     TEAMCODE_INSTALL_DIR: ${TEAMCODE_HOME}                # 웹 화면의 안내 명령에 표시
+    TEAMCODE_PUBLIC_URL: ${TEAMCODE_PUBLIC_URL}
+    TEAMCODE_PROFILES: ${COMPOSE_PROFILES:-}              # 내장 Git 사용 여부 확인
+    TEAMCODE_LOCAL_GIT: /local-git                        # 이 서버의 저장소 폴더. 변경은 teamcode.sh git local <폴더>
+    TEAMCODE_LOCAL_GIT_HOST: ${TEAMCODE_LOCAL_GIT:-${TEAMCODE_HOME}/repos}
     TEAMCODE_LANG: ${TEAMCODE_LANG:-ko}                   # 기본 언어. 변경은 teamcode.sh lang
     TZ: ${TEAMCODE_TZ:-Asia/Seoul}
     TEAMCODE_ACCESS: ${TEAMCODE_ACCESS:-vpn}              # 안내 문구용. 실제 제한은 허용 대역으로 적용
@@ -38,6 +42,7 @@ x-app: &app
   volumes: &vols
     - ${TEAMCODE_HOME}/data:/data
     - ${TEAMCODE_HOME}/config:/etc/teamcode:ro
+    - ${TEAMCODE_LOCAL_GIT:-${TEAMCODE_HOME}/repos}:/local-git:ro
     - runner:/run/runner
   networks: [front, back]
 

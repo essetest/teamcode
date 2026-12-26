@@ -1,10 +1,10 @@
-"""주기 작업: 10분마다 색인, 매일 01시 야간 작업. 실행: python -m teamcode.scheduler"""
+"""주기 작업: 10분마다 색인, 매일 01시 야간 작업, 화면에서 등록한 저장소 준비. 실행: python -m teamcode.scheduler"""
 import logging
 import signal
 import threading
 from datetime import datetime, timedelta
 
-from . import db, duty, harvest, index, nightly
+from . import db, duty, harvest, index, nightly, repos
 from .config import data_path, load
 
 log = logging.getLogger("teamcode.scheduler")
@@ -18,6 +18,18 @@ def due(last: datetime | None, now: datetime, hour: int) -> bool:
     return last is None or last < at
 
 
+def _prepare() -> None:
+    """등록·갱신을 요청한 저장소를 바로 처리. 10분 색인이나 야간 작업이 길어져도 기다리지 않음."""
+    while not _stop.is_set():
+        try:
+            busy = repos.next_one()
+        except Exception as e:                  # DB 중단 시 재시도
+            log.warning("저장소 준비 확인 실패: %s", e)
+            busy = False
+        if not busy:
+            _stop.wait(2)
+
+
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
     for s in (signal.SIGTERM, signal.SIGINT):
@@ -25,6 +37,8 @@ def main() -> None:
     c, mark = load().get("schedule") or {}, data_path("run") / "nightly.last"
     if not mark.exists():                       # 설치 직후에는 다음 01시부터
         mark.write_text(datetime.now().isoformat())
+    repos.recover()                             # 서버를 다시 시작하면서 중단된 준비를 처음부터 다시
+    threading.Thread(target=_prepare, name="repos", daemon=True).start()
     while not _stop.is_set():
         try:
             duty.expire()                       # 응답이 끊긴 AI 팀원의 작업을 다시 대기로
@@ -32,11 +46,8 @@ def main() -> None:
                 mark.write_text(datetime.now().isoformat())
                 nightly.main()
             else:
-                for r in db.rows("SELECT * FROM repos WHERE folder_key IS NULL ORDER BY id"):
-                    try:
-                        index.index_repo(r)
-                    except Exception as e:      # 저장소 1개의 오류가 나머지 색인을 막지 않도록 처리
-                        log.warning("색인 실패 %s: %s", r["name"], e)
+                for r in db.rows("SELECT * FROM repos WHERE folder_key IS NULL AND NOT archived AND sync IN ('ready','failed') ORDER BY id"):
+                    repos.tick(r)               # 저장소 1개의 오류가 나머지 색인을 막지 않음
                 index.fill_embeddings()
             harvest.run()                       # 대화의 중요한 내용을 노하우로
         except Exception:

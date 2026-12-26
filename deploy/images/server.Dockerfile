@@ -1,7 +1,7 @@
 # TeamCode 서버 이미지: gateway, worker, scheduler, runner, 관리 명령 공용. 생성: scripts/build-images.sh
 FROM docker:29-cli AS docker
 FROM ubuntu:24.04
-RUN apt-get update -q && apt-get install -y -q --no-install-recommends python3-venv git ca-certificates tzdata && rm -rf /var/lib/apt/lists/*
+RUN apt-get update -q && apt-get install -y -q --no-install-recommends python3-venv git openssh-client libnss-wrapper ca-certificates tzdata && rm -rf /var/lib/apt/lists/*
 ENV TZ=Asia/Seoul LC_ALL=C.UTF-8 HOME=/tmp PYTHONUNBUFFERED=1 PATH=/opt/venv/bin:$PATH \
     TEAMCODE_DEFAULTS=/app/config/teamcode.yaml TEAMCODE_DB_DIR=/app/db
 COPY --from=docker /usr/local/bin/docker /usr/local/bin/docker

@@ -1,4 +1,5 @@
 """지식 검색: 분할 → 색인 → 키워드·의미 혼합 검색."""
+import fcntl
 import re
 from pathlib import PurePosixPath
 
@@ -6,7 +7,7 @@ import tree_sitter_java
 from tree_sitter import Language, Node, Parser
 
 from . import db, gitops, llm
-from .config import load
+from .config import data_path, load
 from .mask import mask
 
 _JAVA = Parser(Language(tree_sitter_java.language()))
@@ -102,9 +103,15 @@ def chunk_file(path: str, source: str) -> list[dict]:
 
 
 def index_repo(repo: dict, full: bool = False) -> int:
-    """마지막 색인 커밋 이후 변경 파일만 갱신. 반환: 저장한 조각 수."""
+    """마지막 색인 커밋 이후 변경 파일만 갱신. 반환: 저장한 조각 수. 화면의 갱신과 10분 색인이 겹치면 하나씩 처리."""
+    with open(data_path("repos") / f"{repo['name']}.index.lock", "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        now = db.row("SELECT indexed_commit FROM repos WHERE id=%s", repo["id"])
+        return _index(repo, None if full or not now else now["indexed_commit"])
+
+
+def _index(repo: dict, old: str | None) -> int:
     head = gitops.fetch(repo)
-    old = None if full else repo["indexed_commit"]
     if old == head:
         return 0
     if old:

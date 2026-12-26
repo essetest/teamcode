@@ -34,8 +34,8 @@
 <h3>메신저</h3>
 <ul><li><b>메신저</b> 화면에서 연결 코드 발급 → 메신저의 봇에게 1:1로 전송<li>가능: 상태 확인, 작업 맡기기, 노하우 검색, 규칙 승인·거절, 완료 알림. 코드 전송과 코드 변경 승인은 제외</ul>
 <h3>저장소 등록 (관리자)</h3>
-<pre>{home}/teamcode.sh add-repo &lt;이름&gt; &lt;Git 주소 또는 서버의 폴더&gt; &lt;JDK 버전&gt;</pre>
-<ul><li>대상: Maven 기반 Java, Git 저장소. 마지막 커밋 기준<li>폴더로 등록한 경우 새 커밋 반영: 같은 명령 재실행</ul>
+<ol><li><b>저장소 관리</b> → <b>저장소 등록</b> → 위치와 주소, 인증 입력 → <b>연결 확인</b> → <b>등록</b><li>소스 받기와 색인이 끝나면 새 작업에서 선택 가능. 여러 저장소 등록 가능</ol>
+<ul><li>연결 가능: GitHub, GitLab, Bitbucket, 사내 Git, 내장 Git, 서버의 폴더<li>새 작업의 자동 검증 대상: Maven 기반 Java 저장소. 그 밖의 저장소는 질문과 VS Code 작업에 사용<li>새 커밋은 10분마다 자동 반영<li>터미널에서 등록: {home}/teamcode.sh repo</ul>
 <h3>켜기·끄기</h3>
 <ul><li>서버: teamcode.sh up / down / status<li>Windows PC: start-teamcode.cmd / stop-teamcode.cmd 더블클릭<li>Mac: ~/teamcode/mac 폴더의 start-teamcode.command / stop-teamcode.command 더블클릭</ul>
 <h3>언어</h3>

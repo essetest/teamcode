@@ -49,6 +49,8 @@ None of this is stored in this repository. The build and setup scripts download 
 | nginx | Reverse proxy | BSD-2-Clause |
 | PostgreSQL, pgvector | Database | PostgreSQL License |
 | Docker CLI | Starts sandbox containers | Apache-2.0 |
+| OpenSSH client | Git over SSH | BSD-style (OpenSSH license) |
+| nss_wrapper | Gives the container user a name for the SSH client | BSD-3-Clause |
 | Maven | Java builds | Apache-2.0 |
 | Eclipse Temurin (OpenJDK) | Java runtime | GPL-2.0 with Classpath Exception |
 | JaCoCo | Test coverage | EPL-2.0 |
@@ -63,7 +65,7 @@ Python packages (`requirements.lock`, `requirements-cloud.lock`)
 |---|---|
 | LGPL-3.0-only | psycopg, psycopg-binary, psycopg-pool |
 | MPL-2.0 | certifi |
-| Apache-2.0 | anthropic, opentelemetry-api |
+| Apache-2.0 | anthropic, bcrypt, opentelemetry-api |
 | Apache-2.0 or BSD-3-Clause | cryptography (its wheels include OpenSSL, Apache-2.0) |
 | PSF-2.0 | typing_extensions |
 | BSD-3-Clause | click, httpcore, httpcore2, httpx, httpx2, idna, pycparser, starlette, uvicorn, websockets |

@@ -150,7 +150,7 @@ def retire_skills() -> int:
 def main() -> None:
     log.info("대화 기록 재등록 %d건", flush_spool())
     log.info("미마감 대화형 작업 정리 %d건", sessions.close_stale())
-    for repo in db.rows("SELECT * FROM repos WHERE folder_key IS NULL ORDER BY id"):
+    for repo in db.rows("SELECT * FROM repos WHERE folder_key IS NULL AND NOT archived ORDER BY id"):
         try:
             log.info("[%s] 색인 %d조각, 최종 코드 %d건, A등급 %d건, 기억 %d건, 대화형 A등급 %d건", repo["name"], index.index_repo(repo),
                      collect_final(repo), confirm_grades(repo), make_memories(repo), sessions.confirm(repo))

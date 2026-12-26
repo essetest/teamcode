@@ -126,6 +126,7 @@ You need to open a repository that is registered on the server. The members are 
 | `Ask` | Questions answered from the registered repositories |
 | `Know-how` | Search cases, correct lessons, handle entries that need review, add and approve rules |
 | `Members` | People and AI teammates. Register or stop an AI teammate, reissue its key |
+| `Repositories` | Add, change and remove repositories, see their update status, manage Git sign-in details |
 | `AI connections` | Register local AI, cloud AI, OpenRouter or an OpenAI-compatible API, choose the AI for the main AI, the know-how AI and each teammate, and set allowed transfers |
 | `Projects` | Modules and owners, know-how flow, effect of know-how, Secure Coding results |
 | `Skills` | Approve automatically drafted procedures |
@@ -137,7 +138,7 @@ You need to open a repository that is registered on the server. The members are 
 
 ## 3. Assign work
 
-This works for Java repositories that use Maven and are registered on the server.
+This works for Java repositories that use Maven and are registered on the server. To register one, see the [administration manual, section 2](admin.md#2-repositories-and-projects).
 
 1. `New task` → choose the repository, the type (fix a defect, add a feature, create unit tests) and the assignee → enter the instruction
 2. The status goes from `Waiting` to `Editing`, `Verifying` and `Waiting for review`

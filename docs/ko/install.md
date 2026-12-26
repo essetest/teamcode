@@ -74,12 +74,28 @@ scripts/pc-setup.sh --embed
 - `--embed`: 의미 검색 모델(635MB)을 내려받아 사용 설정. 나중에 같은 명령으로 추가 가능
 - 자동 처리: 이미지 생성 → 설정 → 시작 → 접속 확인. 여러 번 실행해도 기존 설정과 노하우 유지
 - 처음에 언어 선택: 한국어, 영어, 일본어. 지정하려면 `scripts/pc-setup.sh --lang ko`. 나중에 변경: `~/teamcode/teamcode.sh lang en`
+- 이어서 `소스 코드를 둘 Git 은 어떻게 할까요?` 표시: Git 서버 함께 설치, 외부 Git 연결, 이 PC의 폴더 중 선택. 상세는 [2.1.1](#211-소스-저장소-선택)
 - 마지막에 `어떤 AI 에 연결할까요?` 표시: 사용할 AI 선택. 상세는 [6장 AI 연결](#6-ai-연결-필수)
 - 설치가 끝나면 웹 화면 주소, 포트, 관리자 키 확인 명령 표시. 다시 보기: `~/teamcode/teamcode.sh web`
 - 2.2, 2.3의 모델 서버를 쓰는 경우: Enter로 넘긴 뒤 모델 서버 켜기. 그 전까지 `메인 AI: 연결 안 됨` 표시는 정상
 - 로컬 모델 없이 Ollama, LM Studio, 클라우드 AI, OpenRouter만 쓰는 경우: 2.2~2.4 생략
 - 소스 변경 후 다시 적용: `scripts/pc-setup.sh --rebuild`
 - 18000 포트 사용 중: `TEAMCODE_PORT=<다른 번호> scripts/pc-setup.sh`
+
+### 2.1.1 소스 저장소 선택
+
+| 선택 | 내용 | 미리 지정하는 옵션 |
+| --- | --- | --- |
+| 1 | 내장 Git 서버를 TeamCode와 함께 설치. 주소는 `<웹 주소>/git/` | `--git builtin` |
+| 2 | 이미 쓰는 Git에 연결: GitHub, GitLab, Bitbucket, 사내 Git | `--git external` |
+| 3 | 이 장비의 폴더에 있는 Git 저장소 사용 | `--git local:<폴더>` |
+| Enter | 나중에 결정. 다시 묻지 않게 하려면 옵션 사용 | `--git later` |
+
+- 질문은 한 번만 표시. 0.2.1.1 이하에서 업데이트한 경우에도 한 번 표시
+- 2, 3을 고르면 서버를 켠 뒤 저장소 등록 메뉴 표시. Enter로 넘기고 웹 화면의 `저장소 관리`에서 등록 가능
+- 나중에 변경: `~/teamcode/teamcode.sh git builtin`, `git external`, `git local <폴더>`. 현재 상태는 `teamcode.sh git`
+- 세 방식을 함께 사용 가능. 등록 방법은 [관리 매뉴얼 2장](admin.md#2-저장소와-프로젝트)
+- 서버의 `teamcode.sh setup`도 같은 질문과 옵션 사용
 
 ### 2.2 모델 서버와 함께 켜기: Windows
 
@@ -176,6 +192,7 @@ sudo deploy/teamcode.sh setup --access direct --name teamcode.example.com --allo
 | `--bind` | 접속을 받을 이 서버의 주소. VPN 전용은 필수, 일반 접속은 생략 시 모든 주소(0.0.0.0) |
 | `--name` | 개발자가 접속할 도메인. 일반 접속은 IP도 가능 |
 | `--profiles` | 추가 실행: `gpu`(모델 서버), `embed`(의미 검색), `rerank`(순위 조정), `git`(내부 Git) |
+| `--git` | 소스 저장소를 묻지 않고 지정. [2.1.1](#211-소스-저장소-선택) |
 
 - `gpu`, `embed`, `rerank` 사용 시 모델 파일을 `/srv/teamcode/models`에 저장. 파일 이름은 `.env`의 `CODE_MODEL`, `EMBED_MODEL`, `RERANK_MODEL`과 일치
 - 기존 Git 서버 사용 시 `git` 제외
@@ -234,7 +251,7 @@ teamcode.sh access local                                                        
 - 변경 즉시 다시 시작. 노하우와 설정 유지
 - `--name` 생략 시 지금 이름 유지. PC 전용에서 바꿀 때는 필수
 - PC 전용 설치를 일반 접속으로 바꾸면 주소가 `https://<이름>:18000`으로 변경. VS Code에서 `서버 연결` 다시 실행
-- 주소가 바뀐 경우: 내부 Git은 개발자 PC의 remote 주소 수정, 저장소마다 `add-repo` 재실행
+- 주소가 바뀐 경우: 내부 Git은 개발자 PC의 remote 주소 수정, `add-repo`로 등록한 저장소마다 `add-repo` 재실행
 
 ### 4.3 일반 접속 사용 시 확인 사항
 

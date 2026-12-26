@@ -21,6 +21,34 @@ An API key is shown only once, when you add the user. If it is lost, run `user-o
 
 ## 2. Repositories and projects
 
+### 2.1 Register in the web interface
+
+Open `Repositories` → `Add repository` in the web interface (admin role). If there is no repository yet, `New task` shows the same button.
+
+1. Choose where the repository is, enter its address and sign-in details, and select `Check connection`
+2. Choose the name, base branch, JDK, project and the people who can use it, then select `Register`
+3. The server downloads the source, indexes it and collects Maven dependencies. After that you can choose it in `New task`
+
+| Where it is | What you enter |
+| --- | --- |
+| GitHub, GitLab, Bitbucket, Gitea or any other Git | An `https://` address with a token or password, or an `ssh://` or `git@` address with an SSH key. Public repositories need no sign-in |
+| Built-in Git | Choose from the list. To install it: `teamcode.sh git builtin` |
+| A folder on this server | Choose from the list. To set the folder: `teamcode.sh git local <folder>`. Only one folder can be set. If you change it, repositories registered from the old folder can no longer be updated |
+
+- A token only needs to read the repository. On GitHub, use a fine-grained token with `Contents: Read-only`
+- For SSH, let TeamCode create a key and add the public key to the Git server as a deploy key, or use a private key you have. On the first connection, compare the fingerprint shown with the one your Git server publishes
+- An in-house certificate or a proxy goes under `More settings`. Both work only with `https://` addresses
+- Tokens, passwords and private keys are stored encrypted. They are never shown again on screen or in logs. Backups also contain the encryption key, so protect the backup folder
+- Sign-in details can be reused for other repositories on the same Git server. When a token expires, replace it once
+- New commits are picked up every 10 minutes. To do it now, open the repository and select `Update now`
+- TeamCode only reads the original repository
+- Removing a repository keeps its know-how and tasks. `Enable again` brings it back. A repository without any records is deleted completely
+- Automatic verification in `New task` supports only Java repositories that use Maven. Other repositories can be used for questions and in VS Code
+- Not supported: client certificates (mTLS), SSH through a proxy, and unencrypted `git://`
+- The same registration in a terminal: `teamcode.sh repo`
+
+### 2.2 Register and configure with commands
+
 ```bash
 teamcode.sh add-repo <repository> <Git address or folder on the server> <JDK 17 or 21> [branch]
 teamcode.sh admin repo-alias <repository> <another address developers use>
@@ -29,10 +57,10 @@ teamcode.sh admin module-set <repository> <module> --paths src/main/java/com/exa
 ```
 
 - `add-repo` registers the repository, indexes it and collects its Maven dependencies. After that it is indexed every 10 minutes
-- If you registered a folder on the server, run `add-repo` again to pick up new commits
-- For a private Git server, add `https://<account>:<password>@<Git server>` to `config/git-credentials`
+- If you gave `add-repo` a folder on the server, run `add-repo` again to pick up new commits
+- To use a private Git server with `add-repo`, add `https://<account>:<password>@<Git server>` to `config/git-credentials`
 - For an internal Maven repository, create `data/m2-settings.xml`
-- After you change dependencies in `pom.xml`, run `teamcode.sh admin repo-warm <repository>`
+- After you change dependencies in `pom.xml`, select `Update now` in the web interface or run `teamcode.sh admin repo-warm <repository>`
 
 ## 3. Connect developers
 
