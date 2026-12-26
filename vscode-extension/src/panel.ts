@@ -2,19 +2,20 @@
 import { randomBytes } from "node:crypto";
 import * as vscode from "vscode";
 import { Agent, Mode, MODES } from "./agent";
-import { attach, commandPrompt, COMMANDS, ownCommands } from "./attach";
+import { ALIAS, attach, commandPrompt, COMMANDS, ownCommands } from "./attach";
 import { SCHEME } from "./edits";
 import { Gateway, Memory, Rule } from "./gateway";
-import { Talk } from "./talk";
+import { KNOW, Talk } from "./talk";
 import { fuzzy, pathMark } from "./text";
 
+type Tab = "ai" | "know" | "team";
 export class ChatPanel implements vscode.WebviewViewProvider {
   private view?: vscode.WebviewView;
   private ready = false;
   /** 연결 상태 등 대화와 무관한 표시. 화면을 다시 열 때 마지막 값 전달. */
   private last = new Map<string, unknown>();
   private room = "";
-  private tab: "ai" | "team" = "ai";
+  private tab: Tab = "ai";
   /** 열어 둔 파일과 선택 영역을 함께 전달할지. */
   private useHere = true;
   constructor(private readonly ext: vscode.Uri, private readonly agent: Agent, private readonly talk: Talk) {
@@ -35,11 +36,11 @@ export class ChatPanel implements vscode.WebviewViewProvider {
     v.webview.html = `<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${v.webview.cspSource}; script-src 'nonce-${nonce}'">
 <meta name="viewport" content="width=device-width"><link rel="stylesheet" href="${at("chat.css")}"></head><body>
-<header><nav role="tablist"><button role="tab" id="tabAi">AI 대화</button><button role="tab" id="tabTeam">팀 대화<span id="unread" hidden></span></button><span class="gap"></span><button id="usage" hidden></button></nav>
+<header><nav role="tablist"><button role="tab" id="tabAi">AI</button><button role="tab" id="tabKnow">노하우<span id="unreadKnow" class="count" hidden></span></button><button role="tab" id="tabTeam">팀<span id="unread" class="count" hidden></span></button><span class="gap"></span><button id="usage" hidden></button></nav>
 <span id="duty" role="status" hidden></span><span id="status" role="status"></span><span id="ai" role="status" hidden></span></header>
-<main id="log" aria-live="polite"></main><section id="team" hidden><div id="rooms" role="tablist"></div><div id="msgs" aria-live="polite"></div></section>
+<div id="models" role="group" aria-label="대화할 AI" hidden></div><main id="log" aria-live="polite"></main><section id="team" hidden><div id="rooms" role="tablist"></div><div id="msgs" aria-live="polite"></div></section>
 <footer><div id="queue"></div><div id="replying" hidden></div><div id="popup" role="listbox" hidden></div><div class="box"><textarea id="input" rows="3" aria-label="지시 입력"></textarea>
-<div class="tools"><button id="mode" title="작업 방식 변경 (Shift+Tab)"></button><button id="model" title="모델 선택" hidden></button><button id="at" title="파일·팀원 넣기 (@)">@</button><button id="slash" title="명령 (/)">/</button><span class="gap"></span><button id="send">보내기</button></div></div>
+<div class="tools"><button id="mode" title="작업 방식 변경 (Shift+Tab)"></button><button id="model" title="모델 선택" hidden></button><button id="at" title="파일·팀원 넣기 (@)">@</button><button id="slash" title="명령 (/)">/</button><button id="harvest" title="전체 대화방의 새 글에서 결정, 해결 방법, 주의할 점을 찾아 노하우로 저장. 대화가 잠잠해지면 서버가 자동으로도 정리" hidden>중요 내용 정리</button><span class="gap"></span><button id="send">보내기</button></div></div>
 <button id="context" title="누르면 함께 전달 여부 변경"></button></footer>
 <script nonce="${nonce}" src="${at("chat.js")}"></script></body></html>`;
     v.webview.onDidReceiveMessage(m => this.handle(m).catch(e => vscode.window.showErrorMessage(`Team Code: ${(e as Error).message}`)));
@@ -47,7 +48,7 @@ export class ChatPanel implements vscode.WebviewViewProvider {
     v.onDidChangeVisibility(() => this.watch());
     this.badge();
   }
-  private watch(): void { this.talk.watch(this.view?.visible && this.tab === "team" ? this.room : undefined); }
+  private watch(): void { this.talk.watch(!this.view?.visible || this.tab === "ai" ? undefined : this.tab === "know" ? KNOW : this.room); }
   private badge(): void {
     const n = this.talk.count;
     if (this.view) this.view.badge = n ? { value: n, tooltip: `읽지 않은 팀 대화 ${n}건` } : undefined;
@@ -57,8 +58,9 @@ export class ChatPanel implements vscode.WebviewViewProvider {
     if (this.ready) void this.view?.webview.postMessage(m);                  // 화면이 없으면 다시 열 때 전체 내용 전달
   }
   context(): void { this.post({ type: "context", text: here().label, on: this.useHere }); }
-  async openTab(tab: "ai" | "team", room?: string, show = true): Promise<void> {
+  async openTab(tab: Tab, room?: string, show = true): Promise<void> {
     if (show) await this.show();
+    if (room === KNOW) { tab = "know"; room = undefined; }
     this.tab = tab;
     if (room !== undefined) this.room = room;
     this.post({ type: "tab", tab, room: this.room });
@@ -75,15 +77,19 @@ export class ChatPanel implements vscode.WebviewViewProvider {
   /** 화면에서 입력한 지시: @파일 내용 첨부 후 실행. */
   async typed(text: string, extra = "", shown = text): Promise<void> {
     const at = await attach(this.agent, text);
+    if (this.tab !== "ai") await this.openTab("ai", undefined, false);
     await this.agent.input(text, [this.useHere ? here().prompt : "", at.prompt, extra].filter(Boolean).join("\n\n"), shown);
   }
 
   async command(name: string, args = ""): Promise<void> {
     const run = (id: string) => vscode.commands.executeCommand(`teamcode.${id}`);
-    switch (name) {
+    switch (ALIAS[name] ?? name) {
       case "new": await run("newChat"); return;
-      case "history": case "model": case "ai": case "compact": await run(name); return;
-      case "ask": case "auto": this.agent.setMode(name); return;
+      case "history": case "ai": case "compact": await run(name); return;
+      case "models": await run("model"); return;
+      case "connect": await run("ai.connect"); return;
+      case "know": if (args) await this.know(args); else await this.openTab("know"); return;
+      case "ask": case "auto": this.agent.setMode(name as Mode); return;
       case "plan": this.agent.setMode("plan"); if (!args) return; break;
       case "team": await this.openTab("team", args.replace(/^@/, "") || undefined); return;
       case "share": await this.share(); return;
@@ -94,6 +100,12 @@ export class ChatPanel implements vscode.WebviewViewProvider {
     const p = await commandPrompt(this.agent, name, args);
     if (!p) throw new Error(`없는 명령: /${name}. / 를 입력하면 목록 표시`);
     await this.typed(p.text, p.extra, `/${name}${args ? ` ${args}` : ""}`);
+  }
+
+  /** 노하우에 질문. 답은 지금 고른 AI 가 정리. */
+  async know(text: string): Promise<void> {
+    if (this.tab !== "know") await this.openTab("know");
+    await this.talk.ask(text, this.agent.model?.name).catch(e => { this.post({ type: "insert", text }); throw e; });
   }
 
   /** AI 답변 1건을 팀원에게 전달. */
@@ -130,11 +142,11 @@ export class ChatPanel implements vscode.WebviewViewProvider {
       case "ask": {
         const text = String(m.text), c = /^\/([\w가-힣-]+)(?:\s+([\s\S]*))?$/.exec(text);
         // 명령 목록에 없는 /경로 등은 일반 지시로 처리
-        if (c && [...COMMANDS, ...await ownCommands(this.agent)].some(x => x.name === c[1])) await this.command(c[1], (c[2] ?? "").trim());
+        if (c && [...COMMANDS, ...await ownCommands(this.agent)].some(x => x.name === (ALIAS[c[1]] ?? c[1]))) await this.command(c[1], (c[2] ?? "").trim());
         else await this.typed(text);
         return;
       }
-      case "tab": this.tab = m.tab === "team" ? "team" : "ai"; this.room = String(m.room ?? ""); this.watch(); return;
+      case "tab": this.tab = m.tab === "team" || m.tab === "know" ? m.tab : "ai"; this.room = String(m.room ?? ""); this.watch(); return;
       case "complete": await this.complete(String(m.q), Number(m.n)); return;
       case "commands": this.post({ type: "commands", items: [...COMMANDS, ...(await ownCommands(this.agent)).map(({ body: _, ...c }) => c)] }); return;
       case "mode": if (String(m.mode) in MODES) this.agent.setMode(m.mode as Mode); return;
@@ -160,8 +172,16 @@ export class ChatPanel implements vscode.WebviewViewProvider {
         if (this.tab !== "team" || this.room !== room) await this.openTab("team", room);
         return;
       }
+      case "know": await this.know(String(m.text)); return;
+      case "case": await vscode.commands.executeCommand("teamcode.knowledge.find", Number(m.id), String(m.title)); return;
+      case "harvest": {
+        const n = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: "Team Code: 대화에서 중요한 내용 찾는 중" }, () => this.talk.harvest());
+        void vscode.window.showInformationMessage(n ? `Team Code: 노하우 ${n}건 저장. 노하우 목록의 '확인 필요'에서 확인` : "Team Code: 새로 저장할 중요한 내용 없음");
+        if (n) await this.agent.refresh();
+        return;
+      }
       case "talkRemove":
-        if (await vscode.window.showWarningMessage("이 글을 모두에게서 삭제", { modal: true }, "삭제") === "삭제") await this.talk.remove(Number(m.id));
+        if (await vscode.window.showWarningMessage(this.talk.get(Number(m.id))?.bot ? "질문과 답 삭제" : "이 글을 모두에게서 삭제", { modal: true }, "삭제") === "삭제") await this.talk.remove(Number(m.id));
         return;
       case "talkNote": await vscode.commands.executeCommand("teamcode.knowledge.add", this.talk.note(Number(m.id))); return;
       case "talkTask": await vscode.commands.executeCommand("teamcode.task.new", undefined, this.talk.get(Number(m.id))?.text); return;
@@ -175,7 +195,8 @@ export class ChatPanel implements vscode.WebviewViewProvider {
       case "stop": this.agent.stop(); return;
       case "connect": await vscode.commands.executeCommand("teamcode.connect"); return;
       case "ai": await vscode.commands.executeCommand("teamcode.ai"); return;
-      case "model": await vscode.commands.executeCommand("teamcode.model"); return;
+      case "model": await vscode.commands.executeCommand("teamcode.model", m.name === undefined ? undefined : this.agent.store?.models.find(x => x.name === m.name)); return;
+      case "aiConnect": await vscode.commands.executeCommand("teamcode.ai.connect"); return;
       case "impact": await this.agent.impact(sid); return;
       case "diff": await this.agent.edits.open(id); return;
       case "accept": await this.agent.accept(id); return;

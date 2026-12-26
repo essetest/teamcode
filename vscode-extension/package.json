@@ -3,7 +3,7 @@
   "displayName": "Team Code",
   "description": "조직의 노하우가 사라지지 않고, 모델을 바꿔도 이어지는 AI 개발 도구. 내부 TeamCode 서버 필요",
   "publisher": "teamcode",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "private": true,
   "engines": {
     "vscode": "^1.106.0"
@@ -71,6 +71,18 @@
         "title": "AI 연결 설정",
         "category": "Team Code",
         "icon": "$(settings-gear)"
+      },
+      {
+        "command": "teamcode.ai.connect",
+        "title": "새 AI 서비스 연결",
+        "category": "Team Code",
+        "icon": "$(plug)"
+      },
+      {
+        "command": "teamcode.know",
+        "title": "노하우에 질문",
+        "category": "Team Code",
+        "icon": "$(lightbulb)"
       },
       {
         "command": "teamcode.newChat",
@@ -545,6 +557,14 @@
         {
           "command": "teamcode.secure.ignore",
           "when": "false"
+        },
+        {
+          "command": "teamcode.ai.connect",
+          "when": "teamcode.kind != ai"
+        },
+        {
+          "command": "teamcode.know",
+          "when": "teamcode.kind != ai"
         },
         {
           "command": "teamcode.ai",

@@ -20,7 +20,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
-from . import client, connect, curate, db, duty, gitops, index, llm, mcp, members, providers, secure, sessions, talk, team
+from . import client, connect, curate, db, duty, gitops, harvest, index, knowhow, llm, mcp, members, providers, secure, sessions, talk, team
 from . import __version__
 from .config import data_path, load, vpn_first
 from .mask import mask, mask_obj
@@ -660,12 +660,12 @@ def list_memories(store_id: int | None = None, q: str = "", flagged: bool = Fals
         store_check(u, store_id)
         ids = [store_id]
     words = " & ".join(index.tokens(q)[:10]) if q.strip() else None
-    out = db.rows("""SELECT m.id, m.repo_id, coalesce(r.label, r.name) AS store, m.title, m.outcome, m.lesson, m.lesson_by, m.content, m.source_model, m.used,
-        m.kind, m.ref, m.paths, m.flags, m.retired, m.merged_into, m.reviewed_by, m.created_at, m.author_kind, coalesce(coalesce(s.user_id, t.user_id) = %s OR m.author = %s, false) AS mine,
+    out = db.rows(f"""SELECT m.id, m.repo_id, coalesce(r.label, r.name) AS store, m.title, m.outcome, m.lesson, m.lesson_by, m.content, m.source_model, m.used,
+        m.kind, m.ref, m.paths, CASE WHEN m.{harvest.AUTO} THEN m.flags || '{{chat}}'::text[] ELSE m.flags END AS flags, m.retired, m.merged_into, m.reviewed_by, m.created_at, m.author_kind, coalesce(coalesce(s.user_id, t.user_id) = %s OR m.author = %s, false) AS mine,
         -- 사람의 실패 사례는 이름을 표시하지 않음
         CASE WHEN m.author_kind='ai' OR m.outcome='success' OR m.author=%s THEN m.author END AS author
         FROM memories m JOIN repos r ON r.id=m.repo_id LEFT JOIN sessions s ON s.id=m.session_id LEFT JOIN tasks t ON t.id=m.task_id
-        WHERE m.repo_id = ANY(%s) AND CASE WHEN 'ai_note' = ANY(m.flags) THEN %s ELSE m.retired=%s END AND (NOT %s OR m.flags <> '{}')
+        WHERE m.repo_id = ANY(%s) AND CASE WHEN 'ai_note' = ANY(m.flags) THEN %s ELSE m.retired=%s END AND (NOT %s OR m.flags <> '{{}}' OR m.{harvest.AUTO})
           AND (%s::text IS NULL OR m.tsv @@ to_tsquery('simple', %s))
         ORDER BY m.id DESC LIMIT 200""", u["id"], u["name"], u["name"], ids, flagged, retired, flagged, words, words)
     help_ = {r["id"]: r for r in db.rows(curate.HELP, [m["id"] for m in out if m["used"]])}
@@ -849,16 +849,29 @@ class TalkRead(BaseModel):
     last_id: int = Field(ge=0)
 
 
-def talk_store(u: dict, store_id: int) -> None:
+class AskIn(BaseModel):
+    store_id: int
+    text: str = Field(min_length=1, max_length=4000)
+    model: str | None = Field(None, max_length=200)         # 생략 시 메인 AI
+
+
+class StoreIn(BaseModel):
+    store_id: int
+
+
+def talk_store(u: dict, store_id: int, own: bool = False) -> None:
+    """own: 본인만 보는 노하우 대화. 개인 폴더에서도 허용."""
     store_check(u, store_id)
+    if own:
+        return
     if not db.row("SELECT 1 FROM repos WHERE id=%s AND folder_key IS NULL", store_id):
         raise HTTPException(409, "팀 대화는 서버에 등록한 저장소에서만 사용 가능")
 
 
 @app.get("/api/talk")
-def talk_list(store_id: int, after: int = 0, u: dict = Depends(user_of)):
-    talk_store(u, store_id)
-    return talk.listing(u, store_id, max(0, after))
+def talk_list(store_id: int, after: int = 0, bots: bool = False, u: dict = Depends(user_of)):
+    talk_store(u, store_id, bots)
+    return talk.listing(u, store_id, max(0, after), bots)
 
 
 @app.get("/api/talk/people")
@@ -876,9 +889,27 @@ def talk_send(b: TalkIn, u: dict = Depends(need("user", "reviewer", "admin"))):
 
 @app.post("/api/talk/read")
 def talk_read(b: TalkRead, u: dict = Depends(user_of)):
-    talk_store(u, b.store_id)
+    talk_store(u, b.store_id, b.room == knowhow.ROOM)
     _guard(talk.read, u, b.store_id, b.room or None, b.last_id)
     return {"ok": True}
+
+
+@app.post("/api/talk/ask", status_code=201)
+def talk_ask(b: AskIn, u: dict = Depends(need("user", "reviewer", "admin"))):
+    """노하우에 질문. 답은 대화 목록으로 전달."""
+    store_check(u, b.store_id)
+    return _guard(knowhow.ask, u, b.store_id, b.text, b.model)
+
+
+@app.post("/api/talk/harvest")
+def talk_harvest(b: StoreIn, u: dict = Depends(need("user", "reviewer", "admin"))):
+    """전체 대화방의 새 글을 지금 정리. 자동 정리를 끈 서버에서도 사용 가능."""
+    talk_store(u, b.store_id)
+    db.audit(u["name"], "talk.harvest", str(b.store_id))
+    try:
+        return {"saved": _guard(harvest.room, b.store_id, True)}
+    except (RuntimeError, httpx.HTTPError) as e:
+        raise HTTPException(502, f"AI 가 정리하지 못함: {mask(str(e))[:300]}") from e
 
 
 @app.delete("/api/talk/{mid}")

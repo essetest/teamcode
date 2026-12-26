@@ -5,7 +5,7 @@ import { TESTS } from "./attach";
 import { Ai } from "./ai";
 import { Duty } from "./duty";
 import { SCHEME } from "./edits";
-import { Finding, Gateway, Memory, Recorder, Rule } from "./gateway";
+import { Finding, Gateway, Memory, Model, Recorder, Rule } from "./gateway";
 import { History } from "./history";
 import { ChatPanel, KnowledgeTree, setGuard } from "./panel";
 import { Secure } from "./secure";
@@ -81,6 +81,11 @@ export async function activate(ctx: vscode.ExtensionContext) {
     else void vscode.window.showInformationMessage("Team Code: 서버 연결 완료");
   });
   on("teamcode.ai", () => ai.open());
+  on("teamcode.ai.connect", () => ai.start());
+  on("teamcode.know", async () => {
+    const ed = vscode.window.activeTextEditor, text = await vscode.window.showInputBox({ title: "노하우에 질문", placeHolder: "예: 정산 배치 잠금 오류를 어떻게 해결했지?", value: ed && !ed.selection.isEmpty && ed.selection.isSingleLine ? ed.document.getText(ed.selection).slice(0, 200) : "" });
+    if (text?.trim()) await panel.know(text.trim());
+  });
   on("teamcode.newChat", async () => { agent.newChat(); await panel.openTab("ai"); });
   on("teamcode.compact", () => agent.compactNow());
   on("teamcode.mode", async () => {
@@ -115,15 +120,24 @@ export async function activate(ctx: vscode.ExtensionContext) {
     const s = ed.selection, { rel } = agent.guard().resolve(ed.document.uri.fsPath);
     return panel.insert(`${s.isEmpty ? pathMark(rel) : pathMark(rel, s.start.line + 1, s.end.line + (s.end.character || s.end.line === s.start.line ? 1 : 0))} `);
   });
-  on("teamcode.model", async () => {
+  on("teamcode.model", async (want?: Model) => {
     if (agent.busy) throw new Error("진행 중인 작업이 끝난 뒤 변경");
-    await agent.refresh();
-    const m = await vscode.window.showQuickPick(agent.store!.models.map((m, i) => ({ label: m.model, description: [m.name, m.external ? `외부 전송: ${m.provider}` : "내부", i ? "" : "기본"].filter(Boolean).join(" · "), m })),
-      { title: "이 프로젝트에서 사용할 수 있는 모델", placeHolder: "제공 서비스가 다른 모델로 바꾸면 새 대화 시작" });
-    if (!m) return;
-    if (m.m.external && !agent.model?.external && await vscode.window.showWarningMessage(`${m.m.provider} 로 지시, 읽은 코드, 노하우가 전송됩니다.`,
+    let m = want?.name ? want : undefined;
+    if (!m) {
+      await agent.refresh();
+      const admin = agent.me?.role === "admin", go = (label: string, run: () => Promise<void>) => ({ label, run, m: undefined });
+      const list = agent.store!.models.map((m, i) => ({ label: `${m.name === agent.model?.name ? "$(check) " : ""}${m.model}`, description: [m.name, m.external ? `외부 전송: ${m.provider}` : "내부", i ? "" : "기본"].filter(Boolean).join(" · "), m, run: undefined }));
+      if (!list.length && !admin) throw new Error("이 저장소에서 사용할 수 있는 AI 없음. 관리자에게 AI 연결 요청");
+      const x = await vscode.window.showQuickPick([...list, ...(admin ? [go("$(add) 연결된 서비스의 다른 모델 추가", () => ai.add()), go("$(plug) 새 AI 서비스 연결", () => ai.start())] : [])],
+        { title: "대화할 AI 모델", placeHolder: "제공 서비스가 다른 모델로 바꾸면 새 대화 시작", matchOnDescription: true });
+      if (!x) return;
+      if (x.run) return x.run();
+      m = x.m;
+    }
+    if (!m || m.name === agent.model?.name) return;
+    if (m.external && (!agent.model?.external || agent.model.provider !== m.provider) && await vscode.window.showWarningMessage(`${m.provider} 로 지시, 읽은 코드, 노하우가 전송됩니다.`,
       { modal: true, detail: "전송 내용은 서버에 기록. 이 프로젝트에 허용된 서비스만 표시" }, "사용") !== "사용") return;
-    agent.pick(m.m);
+    agent.pick(m);
   });
   const need = () => {
     const ed = vscode.window.activeTextEditor;
@@ -145,6 +159,11 @@ export async function activate(ctx: vscode.ExtensionContext) {
     const m = n.memory;
     const doc = await vscode.workspace.openTextDocument({ language: "markdown", content: `# ${m.title}\n\n- 결과: ${m.outcome === "success" ? "성공" : "실패"}\n- 당시 모델: ${m.source_model ?? "기록 없음"}\n- 작성: ${m.author_kind === "ai" ? "AI " : ""}${m.author ?? "비공개"}\n- 참고 횟수: ${m.used}\n\n## 교훈${m.lesson_by ? ` (${m.lesson_by} 작성)` : ""}\n${m.lesson ?? "요약 대기"}\n\n## 기록\n\n~~~\n${m.content}\n~~~\n` });
     await vscode.window.showTextDocument(doc, { preview: true });
+  });
+  on("teamcode.knowledge.find", async (id: number, title: string) => {
+    const m = (await gw.call<Memory[]>("GET", `/api/memories?q=${encodeURIComponent(title)}`)).find(m => m.id === id);
+    if (!m) throw new Error(`노하우 #${id}: 삭제했거나 참고에서 제외한 노하우`);
+    await vscode.commands.executeCommand("teamcode.knowledge.open", { memory: m });
   });
   on("teamcode.knowledge.delete", async (n: { memory: Memory }) => {
     if (await vscode.window.showWarningMessage(`노하우 삭제: ${n.memory.title}`, { modal: true, detail: "이후 작업에 참고하지 않음. 원본 작업 기록은 서버에 유지" }, "삭제") !== "삭제") return;

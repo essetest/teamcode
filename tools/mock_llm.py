@@ -143,6 +143,12 @@ async def chat(req: Request):
         msg = {"role": "assistant", "content": "상황: 가짜 요약\n시도: 기록 확인\n결과: 기록과 동일\n교훈: 경계값은 >= 비교 사용"}
     elif "요약하는 담당" in str(b["messages"][0]["content"]):
         msg = {"role": "assistant", "content": "목표: 가짜 요약. " + " ".join(re.findall(r"암호는 \w+", _plain(b["messages"])))}
+    elif "노하우를 찾아 주는 담당" in str(b["messages"][0]["content"]):
+        ids = re.findall(r"^\[[^\]]*#(\d+)\]", b["messages"][-1]["content"], re.M)
+        msg = {"role": "assistant", "content": "**결론**: 저장된 노하우를 확인했습니다. " + " ".join(f"#{i}" for i in ids[:2]) + " #99999999"}
+    elif "중요한 내용만 골라" in str(b["messages"][0]["content"]):       # '정하자' 가 있는 글은 결정, '금지' 가 있는 글은 주의
+        found = re.findall(r"^\[(\d+)\] [^:(]+: (.*(?:정하자|금지).*)$", b["messages"][-1]["content"], re.M)
+        msg = {"role": "assistant", "content": "```json\n" + json.dumps([{"kind": "주의" if "금지" in t else "결정", "title": t[:60], "text": t, "from": [int(n)]} for n, t in found], ensure_ascii=False) + "\n```"}
     elif b.get("tools"):
         plan = GEN if "단위 테스트 생성" in json.dumps(b["messages"][1], ensure_ascii=False) else FIX
         k = min(sum(m["role"] == "tool" for m in b["messages"]), len(plan) - 1)

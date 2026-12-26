@@ -19,12 +19,14 @@ The interface is in Korean. This manual shows each Korean label with its meaning
 | Undo an accepted edit | `반영한 수정 되돌리기` (Revert applied edits) under the proposal |
 | See what a change affects | `변경 영향` (Change impact) under the proposal |
 | Connect AI services and change the AI of the main AI or a teammate (administrators) | The gear above the chat, `AI 연결 설정` (AI connection settings), or F1 → `Team Code: AI 연결 설정` |
-| Change the model of this chat | Click the model name under the input box. Choosing another service starts a new chat |
+| Connect a new AI service (administrators) | Type `/connect` in the input box, or click `+ AI 추가` (Add AI) above the chat |
+| Change the AI you talk to | Click a model name at the top of the `AI` tab, or type `/models`. Choosing another service starts a new chat |
+| Ask the know-how | The `노하우` (Know-how) tab, or `/know question`. See [Who you talk to](#who-you-talk-to) |
 | Propose a team rule | Know-how list → `규칙 등록·제안` (Add or propose a rule) |
 | Share personal know-how | Right-click the entry → `팀 저장소로 공유` (Share to the team repository) |
 | Write down something you know | F1 → `Team Code: 노하우 직접 쓰기` (Write know-how) |
 | Start a new topic | `+` above the chat |
-| Talk with people and AI teammates | `팀 대화` (Team chat) tab above the chat. See [Team chat](#team-chat) |
+| Talk with people and AI teammates | `팀` (Team) tab above the chat. See [Team chat](#team-chat) |
 | Check a whole folder for security weaknesses | Right-click it in the Explorer → `폴더 보안 점검` (Security check for this folder) → see the Problems list |
 | Assign work to an AI teammate | Team list → `AI 팀원에게 맡기기` (Assign to an AI teammate) → review → approve or reject → `변경분을 이 폴더에 적용` (Apply to this folder) |
 
@@ -32,6 +34,20 @@ The interface is in Korean. This manual shows each Korean label with its meaning
 - The AI cannot read files outside the open folder or secret files such as `.env` and private keys. Add more patterns with the `teamcode.blockedFiles` setting
 - The OpenCode engine uses the repository's `AGENTS.md` as instructions
 - Choose the engine with the `teamcode.engine` setting: `auto` (default), `opencode` or `builtin`
+
+### Who you talk to
+
+Choose a tab above the chat. Messages and know-how are kept on the same TeamCode server.
+
+| Tab | You talk to | Notes |
+| --- | --- | --- |
+| `AI` | The connected AI: local AI, cloud AI, OpenRouter or an OpenAI-compatible API | Analyzes and edits code. Switch models at the top of the tab |
+| `노하우` (Know-how) | Saved cases and approved rules | The answer lists the cases it is based on. Click a case to open the full record. Only you can see these questions |
+| `팀` (Team) | People and AI teammates | Everyone, or one to one |
+
+- The AI selected under the input box writes the know-how answer. If no AI is connected or it has stopped, you still get the matching cases
+- An external AI receives know-how only from repositories that you allowed for it
+- `AI` and `노하우` also work in personal folders. `팀` needs a registered repository
 
 ### Work modes
 
@@ -51,7 +67,7 @@ Change the mode with the button under the input box or Shift+Tab.
 | Input | Result |
 | --- | --- |
 | `@file`, `@folder`, `@file#10-20` | Sends that content with your message. Secret files are refused |
-| `/` | List of commands, for example `/plan`, `/review` (review uncommitted changes), `/tests`, `/init` (write AGENTS.md), `/history` and `/compact` |
+| `/` | List of commands, for example `/plan`, `/review` (review uncommitted changes), `/tests`, `/init` (write AGENTS.md), `/history`, `/compact`, `/models`, `/connect` and `/know` |
 | A new instruction while the AI works | It waits and runs in order. You can cancel it before it starts |
 | Ctrl+Alt+J | Go to the input box (Mac: Cmd+Alt+J) |
 | Select code, then Ctrl+Alt+K | Add the selected location to the input box (Mac: Cmd+Alt+K) |
@@ -73,12 +89,13 @@ You need to open a repository that is registered on the server. The members are 
 
 | Goal | How |
 | --- | --- |
-| Write to the whole team | `팀 대화` (Team chat) tab → `전체` (Everyone) |
-| Write to one person | `팀 대화` tab → choose the name, or type `@name message` in the AI chat |
+| Write to the whole team | `팀` (Team) tab → `전체` (Everyone) |
+| Write to one person | `팀` tab → choose the name, or type `@name message` in the AI chat |
 | Ask an AI teammate | Write to it directly, or use `@name` in `전체` |
 | Ask the server AI | `@AI` in `전체` |
 | Share a code location | Type `@file#line`. The code is sent with the message |
 | Share an AI answer | `팀에 공유` (Share with team) under the answer. It sends the question, the answer and the changes |
+| Turn the chat into know-how now | `중요 내용 정리` (Save key points) under the input box in `전체`. It also happens automatically |
 | Use a message | Point at it → `답장` (Reply), `AI 검토` (Draft a reply with AI), `노하우` (Save as know-how) or `작업` (Assign to an AI teammate) |
 
 - AI answers are based on the code, rules and know-how of the repository. AI teammates do not answer each other
@@ -152,6 +169,18 @@ git commit -m "<title>" --trailer "AI-Task: <task number>"
 - Up to five cases are supplied, and only when they are relevant. Cases from the same file or module come first
 - Just before the AI edits a file, it receives that file's past failures and rules. This happens once per file in each task
 
+### Chats: key points are saved automatically
+
+| Source | When | What is saved |
+| --- | --- | --- |
+| The team's `전체` room | 10 minutes after the last message | Decisions, causes and fixes, things to avoid |
+| AI chats without a rating | 10 minutes after the chat ends | Only what the developer said or confirmed |
+
+- The main AI picks the key points. The source messages are saved with them, and content that is not in the chat is not saved
+- The room shows what was saved as `자동 정리` (Automatic summary). It is used right away but listed for review, so correct or delete anything that is wrong
+- If you delete the source message, know-how that nobody has reviewed is deleted too
+- Direct messages and questions in the `노하우` tab are never collected. To keep one, use its `노하우` button
+
 ### Rules: approved by people
 
 | Scope | Applies to | Approved by |
@@ -168,6 +197,7 @@ git commit -m "<title>" --trailer "AI-Task: <task number>"
 | `대상 파일 없음` (file missing) | The related file was deleted or moved | Correct or exclude the lesson |
 | `참고 후 실패 많음` (often fails) | Used five times or more with a success rate below 40% | Correct or exclude the lesson |
 | `장기 미사용` (unused) | Not used for 365 days | Keep or exclude it |
+| `대화에서 자동 정리` (from a chat) | The AI collected it from a chat and nobody has reviewed it | Check it, then keep or delete it |
 | `규칙 후보` (rule candidate) | It helped several people | Consider making it a rule |
 
 ## 5. AI teammates

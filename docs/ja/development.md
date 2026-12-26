@@ -36,7 +36,7 @@
 ```bash
 scripts/build-images.sh sandbox     # 検証用のイメージ
 scripts/dev.sh setup                # 仮想環境、テスト用 DB、サンプルリポジトリ
-scripts/dev.sh test                 # サーバーのテスト 272 件、約 4 分。モデルは不要
+scripts/dev.sh test                 # サーバーのテスト 279 件、約 4 分。モデルは不要
 scripts/dev.sh test tests/test_team.py
 scripts/dev.sh gateway              # テスト用サーバー http://127.0.0.1:8000
 scripts/dev.sh stop
@@ -77,6 +77,7 @@ TEAMCODE_TEST_ENGINE=builtin node test/run.mjs <VS Code の実行ファイル> c
 | VS Code チャットの指示文とツール | `client.py` の `SYSTEM` と `TOOLS`。新しいツールは拡張機能の `tools.ts` にも追加 | `test_sessions.py` |
 | 依頼された作業の指示文とツール | `agent.py` | `test_flow.py` |
 | チームチャットと AI の返信 | `talk.py`。画面は拡張機能の `talk.ts`、`media/chat.js` | `test_talk.py`、拡張機能の `talk` |
+| ノウハウとの会話、会話の自動整理 | `knowhow.py`、`harvest.py` | `test_knowhow.py`、拡張機能の `chat` と `talk` |
 | 拡張機能の作業モード、添付、過去のチャット | `agent.ts`、`attach.ts`、`history.ts` | 拡張機能の `chat` |
 | 成功と失敗の判定 | `sessions.py` の `judge` | `test_sessions.py` |
 | ルールの承認権限 | `team.py` の `can_approve` | `test_team.py` |

@@ -48,14 +48,18 @@ export const COMMANDS: Command[] = [
   { name: "tests", description: "현재 파일의 단위 테스트 만들기", args: "조건" },
   { name: "init", description: "저장소를 조사해 AI 작업 지침(AGENTS.md) 작성" },
   { name: "compact", description: "대화를 요약해 문맥 길이 줄이기" },
-  { name: "model", description: "모델 선택" },
-  { name: "ai", description: "AI 연결 설정 (관리자)" },
+  { name: "models", description: "대화할 AI 모델 선택" },
+  { name: "connect", description: "새 AI 서비스 연결: 로컬 AI, Claude, OpenAI, Gemini, OpenRouter (관리자)" },
+  { name: "ai", description: "AI 연결 상태와 설정 (관리자)" },
+  { name: "know", description: "노하우에 질문. 뒤에 질문을 적으면 바로 전송", args: "질문" },
   { name: "team", description: "팀 대화 열기" },
   { name: "share", description: "마지막 AI 답변을 팀에 공유" },
   { name: "task", description: "AI 팀원에게 별도 작업 맡기기" },
   { name: "note", description: "노하우 직접 쓰기" },
   { name: "security", description: "폴더 전체 보안 점검" },
 ];
+/** 목록에는 없지만 받아 주는 이름. */
+export const ALIAS: Record<string, string> = { model: "models", knowhow: "know" };
 export const TESTS = "현재 파일의 단위 테스트 작성. 기존 테스트의 도구와 형식을 확인해 같은 방식 사용. 경계값, 예외, 분기 확인";
 const INIT = "이 저장소를 조사해 최상위에 AGENTS.md 작성(이미 있으면 보완). AI 가 작업할 때 필요한 내용만 짧게: 구조와 주요 폴더, 빌드·테스트 명령, 코드 관례, 주의할 점. 코드에서 확인한 사실만 기재";
 

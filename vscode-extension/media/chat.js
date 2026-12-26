@@ -3,7 +3,7 @@ const api = acquireVsCodeApi(), $ = id => document.getElementById(id), log = $("
 const turns = new Map();
 let busy = false, connected = false, registered = false;
 let tab = "ai", room = "", mode = "ask", talk = { on: false, why: "서버 연결 필요" }, replying = null, commands = [];
-const msgs = new Map(), drafts = { ai: "", team: "" }, sent = [];
+const KNOW = "#knowhow", msgs = new Map(), drafts = { ai: "", know: "", team: "" }, sent = [];
 let sentAt = -1;
 const MODES = { ask: ["수정 전 확인", "수정안을 보고 수락한 것만 반영"], auto: ["수정 자동 반영", "수정은 바로 반영, 명령은 확인"], plan: ["계획만", "파일을 바꾸지 않고 조사와 계획만"] };
 
@@ -130,7 +130,7 @@ function showEdits(t, edits, old) {
 function showResult(t, c, task, old) {
   t.foot.replaceChildren();
   if (task) return t.foot.append(el("div", "note", `작업 ${task} 의 기록 저장. 성공·실패는 서버 검증과 사람의 검토로 판정`));
-  const text = !c ? "기록 전송 대기. 서버 연결 후 자동 전송" : c.outcome === "success" ? `성공 노하우로 저장: ${c.reason}` : c.outcome === "failure" ? `실패 노하우로 저장: ${c.reason}` : "기록 저장. 평가하면 노하우로 남음";
+  const text = !c ? "기록 전송 대기. 서버 연결 후 자동 전송" : c.outcome === "success" ? `성공 노하우로 저장: ${c.reason}` : c.outcome === "failure" ? `실패 노하우로 저장: ${c.reason}` : "기록 저장. 평가하면 바로 노하우로 저장, 평가하지 않아도 결정과 해결 방법은 자동 정리";
   t.foot.append(el("div", "note", text));
   if (old) return;
   if (c) t.foot.append(el("div", "row", null, ...(talk.on ? [btn("팀에 공유", () => send({ type: "share", sid: t.sid }))] : []), btn("도움됨", () => send({ type: "feedback", sid: t.sid, good: true })), btn("잘못됨", () => send({ type: "feedback", sid: t.sid, good: false }))));
@@ -150,7 +150,7 @@ function handle(e) {
     case "input": if (e.text) { setTab("ai"); input.value = [e.text, input.value].filter(Boolean).join("\n"); grow(); input.focus(); } return;
     case "insert": input.value += (input.value && !/\s$/.test(input.value) && e.text ? " " : "") + e.text; grow(); input.focus(); return;
     case "tab": setTab(e.tab, e.room); return;
-    case "talk": talk = e; showRooms(); return;
+    case "talk": talk = e; showRooms(); if (!talk.on || !talk.know) showMsgs(); return;
     case "talkMsgs": if (e.reset) msgs.clear(); for (const m of e.messages) msgs.set(m.id, m); showMsgs(); showRooms(); return;
     case "found": if (popup.kind === "@" && e.n === popup.n) showPopup(e.items.map(x => ({ ...x, pick: () => putMark(x.text) }))); return;
     case "commands": commands = e.items; if (popup.kind === "/") suggest(); return;
@@ -167,9 +167,10 @@ function handle(e) {
       return;
     }
     case "model": {
+      showModels(e.models ?? [], e.model, e.admin);
       const b = $("model"), m = e.model;
       b.hidden = !m;
-      if (m) { b.title = `모델 선택${e.engine ? ` · 엔진 ${e.engine === "opencode" ? "OpenCode" : "내장"}` : ""}`; b.textContent = m.external ? `${m.model} · 외부 전송` : m.model; b.className = m.external ? "ext" : ""; }
+      if (m) { b.title = `답을 정리할 AI 선택${e.engine ? ` · 엔진 ${e.engine === "opencode" ? "OpenCode" : "내장"}` : ""}`; b.textContent = m.external ? `${m.model} · 외부 전송` : m.model; b.className = `${m.external ? "ext" : ""}${tab === "know" ? "" : " away"}`; }
       return;
     }
     case "turn": for (const x of turns.values()) x.next.replaceChildren(); turn(e.sid, e.text); setBusy(true); break;
@@ -242,8 +243,19 @@ function empty() {
 function setBusy(b) { busy = b; showSend(); }
 function showSend() {
   const to = tab === "ai" && person(input.value), text = input.value.trim();
-  $("send").textContent = to ? `${to} 에게 보내기` : tab === "team" ? "보내기" : busy ? (text ? "이어서 지시" : "중지") : "보내기";
+  $("send").textContent = to ? `${to} 에게 보내기` : tab !== "ai" ? "보내기" : busy ? (text ? "이어서 지시" : "중지") : "보내기";
   $("send").className = tab === "ai" && busy && !text ? "" : "main";
+}
+/** 대화할 AI 목록. 누르면 바로 전환. */
+function showModels(list, now, admin) {
+  const box = $("models");
+  box.hidden = !list.length && !admin;
+  box.replaceChildren(...list.map(m => {
+    const b = btn(m.model, () => m.name !== now?.name && send({ type: "model", name: m.name }), m.external ? "ext" : "");
+    b.setAttribute("aria-pressed", m.name === now?.name);
+    b.title = `${m.name} · ${m.external ? `외부 전송: ${m.provider}` : "내부"}`;
+    return b;
+  }), ...(admin ? [btn("+ AI 추가", () => send({ type: "aiConnect" }), "plus")] : []));
 }
 function showMode() { $("mode").textContent = MODES[mode][0]; $("mode").title = `${MODES[mode][1]}. 변경: Shift+Tab`; $("mode").className = `mode-${mode}`; }
 
@@ -251,23 +263,24 @@ function showMode() { $("mode").textContent = MODES[mode][0]; $("mode").title = 
 function setTab(t, r) {
   if (r !== undefined) { if (r !== room) replying = null; room = r; }
   if (t !== tab) { drafts[tab] = input.value; tab = t; input.value = drafts[t]; }
-  $("tabAi").setAttribute("aria-selected", tab === "ai"); $("tabTeam").setAttribute("aria-selected", tab === "team");
-  log.hidden = tab !== "ai"; $("team").hidden = tab !== "team";
-  for (const id of ["mode", "slash", "context", "queue"]) $(id).hidden = tab !== "ai";
+  $("tabAi").setAttribute("aria-selected", tab === "ai"); $("tabTeam").setAttribute("aria-selected", tab === "team"); $("tabKnow").setAttribute("aria-selected", tab === "know");
+  log.hidden = tab !== "ai"; $("team").hidden = tab === "ai"; $("at").hidden = tab === "know";
+  for (const id of ["mode", "context", "queue"]) $(id).hidden = tab !== "ai";
   $("usage").classList.toggle("away", tab !== "ai");
-  $("model").classList.toggle("away", tab !== "ai");
-  $("input").placeholder = tab === "ai" ? "질문 또는 수정할 내용. @ 파일·팀원, / 명령" : room ? `${room} 에게 1:1 보내기` : "팀 전체에 보내기. @이름 으로 부르기, @AI 는 서버 AI";
+  $("model").classList.toggle("away", tab !== "know"); $("models").classList.toggle("away", tab !== "ai");
+  $("input").placeholder = tab === "ai" ? "질문 또는 수정할 내용. @ 파일·팀원, / 명령" : tab === "know" ? "저장된 노하우에 질문. 예: 이 오류를 전에 어떻게 해결했지?" : room ? `${room} 에게 1:1 보내기` : "팀 전체에 보내기. @이름 으로 부르기, @AI 는 서버 AI";
   closePopup(); grow(); showReply(); showRooms(); showMsgs(true);
 }
 const tell = (t, r) => { setTab(t, r); send({ type: "tab", tab: t, room }); input.focus(); };
 
 // ── 팀 대화 ───────────────────────────────────────────
-const roomOf = m => (m.to === null ? "" : m.mine ? m.to : m.from);
+const roomOf = m => (m.bot === "knowhow" ? KNOW : m.to === null ? "" : m.mine ? m.to : m.from);
 function showRooms() {
-  const n = talk.on ? Object.values(talk.unread).reduce((a, b) => a + b, 0) : 0;
+  const all = talk.unread ?? {}, k = all[KNOW] ?? 0, n = Object.values(all).reduce((a, b) => a + b, 0) - k;
+  $("unreadKnow").hidden = !k; $("unreadKnow").textContent = k; $("harvest").hidden = tab !== "team" || !!room || !talk.on || !talk.know;
   $("unread").hidden = !n; $("unread").textContent = n;
   const box = $("rooms");
-  box.hidden = !talk.on;
+  box.hidden = !talk.on || tab !== "team";
   if (!talk.on) return;
   const last = {};
   for (const m of msgs.values()) last[roomOf(m)] = m.id;
@@ -281,22 +294,40 @@ function showRooms() {
   }));
 }
 function showMsgs(end) {
-  if (tab !== "team") return;
+  if (tab === "ai") return;
   const box = $("msgs"), near = end === true || box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+  if (tab === "know") return showKnow(box, near);
   if (!talk.on) return box.replaceChildren(el("div", "empty", talk.why));
   const list = [...msgs.values()].filter(m => roomOf(m) === room).sort((a, b) => a.id - b.id), p = talk.people.find(x => x.name === room);
   box.replaceChildren(...(list.length ? list.map(msgRow) : [el("div", "empty", room ? (p?.kind === "ai" ? `${room} (AI 팀원)에게 질문하면 저장소의 코드와 노하우를 근거로 답합니다.` : `${room} 와의 1:1 대화. 두 사람만 볼 수 있습니다.`) : "이 저장소의 팀 전체 대화방. @이름 으로 사람이나 AI 팀원을, @AI 로 서버 AI 를 부를 수 있습니다.")]));
   if (near) box.scrollTop = box.scrollHeight;
 }
+/** 노하우 대화: 질문과 근거가 붙은 답. */
+function showKnow(box, near) {
+  if (!talk.know) return box.replaceChildren(el("div", "empty", connected ? talk.why && !registered ? talk.why : "이 서버는 노하우 대화를 지원하지 않습니다. 서버를 0.1.8 이상으로 업그레이드하세요." : "서버 연결 필요"));
+  const list = [...msgs.values()].filter(m => roomOf(m) === KNOW && m.state !== "deleted").sort((a, b) => a.id - b.id), eg = ["최근에 어떤 노하우가 저장됐어?", "이 프로젝트에서 실패했던 방법과 이유", "배포할 때 주의할 점"];
+  box.replaceChildren(...(list.length ? list.map(msgRow) : [el("div", "empty", null, el("div", "", "성공하거나 실패한 작업, 팀이 정한 규칙과 결정을 바로 물어보세요. 답에는 근거로 쓴 노하우를 함께 표시합니다. 질문과 답은 본인만 볼 수 있습니다."), ...eg.map(x => btn(x, () => { input.value = x; grow(); input.focus(); })))]));
+  if (near) box.scrollTop = box.scrollHeight;
+}
+/** 근거로 쓴 노하우. 누르면 전체 기록 열기. */
+function caseList(m) {
+  const cited = m.cases.filter(c => new RegExp(`#${c.id}(?!\\d)`).test(m.text)), rest = m.cases.filter(c => !cited.includes(c));
+  const row = c => { const b = btn("", () => send({ type: "case", id: c.id, title: c.title }), "case"); b.append(el("span", c.outcome === "failure" ? "del" : "add", c.outcome === "failure" ? "실패" : "성공"), ` ${c.title} #${c.id}`); b.title = c.lesson || c.title; return b; };
+  if (m.bot === "note") return [el("div", "cases", null, ...m.cases.map(row))];
+  return [...(cited.length ? [el("div", "cases", null, el("div", "note", "근거로 쓴 노하우"), ...cited.map(row))] : []),
+    ...(rest.length ? [el("details", "", null, el("summary", "", `${cited.length ? "함께 찾은" : "찾은"} 노하우 ${rest.length}건`), el("div", "cases", null, ...rest.map(row)))] : [])];
+}
 function msgRow(m) {
   const time = new Date(m.created_at), today = time.toDateString() === new Date().toDateString();
   const row = el("article", `msg ${m.mine ? "mine" : ""} ${m.called ? "called" : ""}`), body = el("div", "answer"), q = m.reply_to && msgs.get(m.reply_to);
-  row.append(el("div", "by", null, el("b", "", m.from), ...(m.kind === "ai" ? [el("span", "tag", "AI")] : []), ...(m.via_ai ? [el("span", "tag", "AI 가 대신 작성")] : []), el("span", "time", today ? time.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : time.toLocaleString([], { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }))));
-  if (q && q.state !== "deleted") row.append(el("div", "quote", `${q.from}: ${q.text.replace(/\s+/g, " ").slice(0, 80)}`));
+  row.append(el("div", "by", null, el("b", "", m.bot === "knowhow" && !m.mine ? "노하우" : m.bot === "note" ? "자동 정리" : m.from), ...(m.kind === "ai" && !m.bot ? [el("span", "tag", "AI")] : []), ...(m.via_ai ? [el("span", "tag", "AI 가 대신 작성")] : []), el("span", "time", today ? time.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : time.toLocaleString([], { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }))));
+  if (q && q.state !== "deleted" && m.bot !== "knowhow") row.append(el("div", "quote", `${q.from}: ${q.text.replace(/\s+/g, " ").slice(0, 80)}`));
   if (m.state === "deleted") { row.append(el("div", "note", "삭제한 글")); return row; }
   if (m.state === "writing") { row.append(el("div", "note", "답변 작성 중…")); return row; }
-  if (m.state === "failed") body.append(el("p", "bad", m.text || "답하지 못함: 서버가 도중에 중단됨. 다시 질문")); else render(body, m.text);
+  if (m.state === "failed") body.append(el("p", "bad", m.text || "답하지 못함: 서버가 도중에 중단됨. 다시 질문")); else render(body, m.bot === "note" ? m.text.split("\n")[0] : m.text);
   row.append(body);
+  if (m.cases?.length) row.append(...caseList(m));
+  if (m.bot) { row.append(...(m.mine ? [el("div", "acts", null, btn("다시 질문", () => { input.value = m.text; grow(); input.focus(); }), btn("삭제", () => send({ type: "talkRemove", id: m.id })))] : [])); return row; }
   for (const r of m.refs) row.append(el("details", "", null, el("summary", "", r.path.endsWith(".diff") ? "바꾼 내용" : `${r.path}:${r.start}-${r.end}`), ...(r.path.endsWith(".diff") ? [] : [link(r.path, r.start, "내 폴더에서 열기")]), el("pre", "", null, el("code", "", r.code))));
   const go = (text, title, fn) => { const x = btn(text, fn); x.title = title; return x; };
   const act = [go("답장", "이 글에 답장", () => { replying = m; showReply(); input.focus(); }), go("AI 검토", "이 글을 AI 대화로 가져가 답변 초안 만들기", () => send({ type: "talkAsk", id: m.id })), go("노하우", "노하우로 저장", () => send({ type: "talkNote", id: m.id })), go("작업", "AI 팀원에게 작업으로 맡기기", () => send({ type: "talkTask", id: m.id }))];
@@ -315,8 +346,8 @@ const popup = { kind: "", n: 0, items: [], at: 0 };
 function closePopup() { popup.kind = ""; popup.items = []; $("popup").hidden = true; }
 /** 커서 바로 앞에 입력 중인 @글자 또는 맨 앞의 /글자. */
 function typing() {
-  const before = input.value.slice(0, input.selectionStart), a = before.match(/(?:^|\s)@"?([^\s"@]*)$/), c = tab === "ai" && before.match(/^\/([\w가-힣-]*)$/);
-  return a ? { kind: "@", q: a[1], from: before.length - a[0].trimStart().length } : c ? { kind: "/", q: c[1], from: 0 } : null;
+  const before = input.value.slice(0, input.selectionStart), a = before.match(/(?:^|\s)@"?([^\s"@]*)$/), c = before.match(/^\/([\w가-힣-]*)$/);
+  return a && tab !== "know" ? { kind: "@", q: a[1], from: before.length - a[0].trimStart().length } : c ? { kind: "/", q: c[1], from: 0 } : null;
 }
 function suggest() {
   const t = typing();
@@ -366,11 +397,16 @@ function submit() {
   if (!text) return;
   if (!connected) return send({ type: "connect" });
   const to = tab === "ai" && person(text);
-  if (tab === "team" && !talk.on) return;
+  if (tab !== "ai" && /^\/[\w가-힣-]+(\s|$)/.test(text)) {                       // 명령은 어느 화면에서나 사용
+    input.value = ""; closePopup(); grow();
+    return send({ type: "ask", text });
+  }
+  if (tab === "team" && !talk.on || tab === "know" && !talk.know) return;
   if (to && !text.slice(to.length + 1).trim()) return;                      // 이름만 적은 상태
   input.value = ""; sent.push(text); sentAt = -1;
   closePopup();
-  if (tab === "team") { send({ type: "talkSend", room, text, replyTo: replying?.id }); replying = null; showReply(); }
+  if (tab === "know") send({ type: "know", text });
+  else if (tab === "team") { send({ type: "talkSend", room, text, replyTo: replying?.id }); replying = null; showReply(); }
   else if (to) send({ type: "talkSend", room: to, text: text.slice(to.length + 1).trim() });
   else send({ type: "ask", text });
   grow();
@@ -381,6 +417,8 @@ $("mode").addEventListener("click", nextMode);
 $("usage").addEventListener("click", () => send({ type: "compact" }));
 $("context").addEventListener("click", () => send({ type: "here" }));
 $("tabAi").addEventListener("click", () => tell("ai"));
+$("tabKnow").addEventListener("click", () => tell("know"));
+$("harvest").addEventListener("click", () => send({ type: "harvest" }));
 $("tabTeam").addEventListener("click", () => tell("team"));
 const type = c => { const at = input.selectionStart, v = input.value; if (c === "/" && v) return input.focus(); input.value = v.slice(0, at) + (c === "@" && at && !/\s/.test(v[at - 1]) ? " " : "") + c + v.slice(at); input.selectionStart = input.selectionEnd = input.value.length - (v.length - at); input.focus(); grow(); suggest(); };
 $("at").addEventListener("click", () => type("@"));

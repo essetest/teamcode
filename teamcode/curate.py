@@ -5,7 +5,8 @@ from . import db, gitops, index
 from .config import load
 
 FLAG = {"conflict": "충돌", "stale": "대상 파일 없음", "unused": "장기 미사용", "weak": "참고 후 실패 많음", "candidate": "규칙 후보",
-        "ai_note": "AI가 쓴 노하우"}       # 확인 완료를 눌러야 참고 시작
+        "ai_note": "AI가 쓴 노하우",       # 확인 완료를 눌러야 참고 시작
+        "chat": "대화에서 자동 정리"}      # 저장하지 않고 조회할 때 계산(harvest.AUTO). 이전 버전으로 되돌려도 오류가 없도록
 
 
 def cfg(key: str, default):

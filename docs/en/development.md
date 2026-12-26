@@ -36,7 +36,7 @@ You need Linux, WSL or a Mac, Python 3.12 or later, Docker, Git and internet acc
 ```bash
 scripts/build-images.sh sandbox     # images for verification
 scripts/dev.sh setup                # virtual environment, test database, sample repository
-scripts/dev.sh test                 # 272 server tests, about 4 minutes, no model needed
+scripts/dev.sh test                 # 279 server tests, about 4 minutes, no model needed
 scripts/dev.sh test tests/test_team.py
 scripts/dev.sh gateway              # test server at http://127.0.0.1:8000
 scripts/dev.sh stop
@@ -77,6 +77,7 @@ TEAMCODE_TEST_ENGINE=builtin node test/run.mjs <VS Code program> chat
 | VS Code chat prompt and tools | `SYSTEM` and `TOOLS` in `client.py`. New tools also need `tools.ts` in the extension | `test_sessions.py` |
 | Assigned task prompt and tools | `agent.py` | `test_flow.py` |
 | Team chat and AI replies | `talk.py`. The screen is `talk.ts` and `media/chat.js` in the extension | `test_talk.py`, extension `talk` |
+| Know-how chat, automatic key points from chats | `knowhow.py`, `harvest.py` | `test_knowhow.py`, extension `chat` and `talk` |
 | Work modes, attachments and past chats in the extension | `agent.ts`, `attach.ts`, `history.ts` | Extension `chat` |
 | Success and failure rules | `judge` in `sessions.py` | `test_sessions.py` |
 | Who can approve rules | `can_approve` in `team.py` | `test_team.py` |

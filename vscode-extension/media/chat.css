@@ -43,7 +43,7 @@ textarea { display: block; width: 100%; resize: none; min-height: 56px; font: in
 nav, .tools { display: flex; align-items: center; gap: 4px; width: 100% } .gap { flex: 1 }
 nav button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--vscode-descriptionForeground); padding: 3px 6px } nav button:hover { background: none; color: var(--vscode-foreground) }
 nav [aria-selected=true] { color: var(--vscode-foreground); border-bottom-color: var(--vscode-focusBorder); font-weight: 600 }
-#unread, .count { display: inline-block; margin-left: 5px; min-width: 16px; padding: 0 4px; border-radius: 8px; text-align: center; font-size: .82em; font-weight: 400; color: var(--vscode-badge-foreground); background: var(--vscode-badge-background) }
+.count { display: inline-block; margin-left: 5px; min-width: 16px; padding: 0 4px; border-radius: 8px; text-align: center; font-size: .82em; font-weight: 400; color: var(--vscode-badge-foreground); background: var(--vscode-badge-background) }
 #usage { font-size: .9em } #usage.bad { color: var(--vscode-editorWarning-foreground) }
 .tools { padding: 4px 6px 6px; min-width: 0; flex-wrap: wrap } .tools button { white-space: nowrap; padding: 2px 8px; font-size: .92em }
 #model { min-width: 48px; overflow: hidden; text-overflow: ellipsis } .away { display: none } #send { flex: none; margin-left: auto; max-width: 60%; overflow: hidden; text-overflow: ellipsis }
@@ -66,3 +66,8 @@ button.icon { border: 0; background: none; color: var(--vscode-descriptionForegr
 .quote { font-size: .9em; color: var(--vscode-descriptionForeground); border-left: 2px solid var(--vscode-panel-border); padding-left: 6px; margin: 2px 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .acts { display: flex; gap: 6px; opacity: 0 } .msg:hover .acts, .acts:focus-within { opacity: 1 } .acts button { border: 0; background: none; color: var(--vscode-textLink-foreground); font-size: .88em; padding: 0 6px 0 0 }
 summary { overflow-wrap: anywhere }
+/* 대화할 AI 와 노하우 */
+#models { display: flex; gap: 4px; overflow-x: auto; padding: 6px 12px; border-bottom: 1px solid var(--vscode-panel-border) } #models.away { display: none }
+#models button { flex: none; max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-radius: 12px; padding: 2px 10px } #models [aria-pressed=true] { color: var(--vscode-button-foreground); background: var(--vscode-button-background) }
+#models .plus { border-style: dashed; background: none; color: var(--vscode-descriptionForeground) }
+.cases { margin: 6px 0 } button.case { display: block; width: 100%; margin-top: 4px; text-align: left; white-space: normal; overflow-wrap: anywhere }

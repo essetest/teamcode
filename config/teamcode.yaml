@@ -103,6 +103,10 @@ schedule:
   index_minutes: 10
   nightly_hour: 1                    # 서버 시간대 기준
 
+chat_notes:                          # 대화의 결정, 원인과 해결, 주의할 점을 노하우로 자동 정리. 1:1 대화는 제외
+  enabled: true
+  quiet_minutes: 10                  # 마지막 글 이후 이 시간이 지나면 정리
+
 search:
   candidates: 50
   top_k: 8

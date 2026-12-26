@@ -145,6 +145,16 @@ teamcode.sh admin curate                                              # 정리 �
 - CSV 첫 줄: `번호,제목,증상,원인,조치,파일,일자`. 번호·제목·조치 필수, 파일은 `;`로 구분
 - 정리 기준: `site.yaml`의 `knowledge`
 
+### 대화 자동 정리 설정
+
+`config/site.yaml`에 추가 → `teamcode.sh up`. 정리에는 메인 AI 사용
+
+```yaml
+chat_notes:
+  enabled: true        # false: 자동 정리 중지. `중요 내용 정리` 단추는 계속 사용 가능
+  quiet_minutes: 10    # 마지막 글 이후 기다리는 시간(분)
+```
+
 ## 6. 효과 측정
 
 방법 A (권장): 같은 과제를 노하우 유무로 각각 실행해 비교. 30~50개 권장

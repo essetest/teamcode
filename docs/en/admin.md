@@ -145,6 +145,16 @@ teamcode.sh admin curate                                                # clean 
 - The first line of the CSV must be `번호,제목,증상,원인,조치,파일,일자` (number, title, symptom, cause, action, files, date). Number, title and action are required. Separate several files with `;`
 - Change the clean-up criteria under `knowledge` in `site.yaml`
 
+### Automatic key points from chats
+
+Add this to `config/site.yaml`, then run `teamcode.sh up`. The main AI does the work.
+
+```yaml
+chat_notes:
+  enabled: true        # false stops it. The `중요 내용 정리` button still works
+  quiet_minutes: 10    # minutes to wait after the last message
+```
+
 ## 6. Measuring the effect
 
 Method A (recommended): run the same tasks with and without know-how. Use 30 to 50 tasks.

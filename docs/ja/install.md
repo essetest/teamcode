@@ -87,7 +87,7 @@ TEAMCODE_LLM_URL=http://<アドレス>:<ポート> TEAMCODE_LLM_KEY=<キー> scr
 
 ### 2.5 VS Code を接続する
 
-1. 拡張機能ビュー → `...` → VSIX からのインストール → `vscode-extension/team-code-0.1.7.vsix`
+1. 拡張機能ビュー → `...` → VSIX からのインストール → `vscode-extension/team-code-0.1.8.vsix`
 2. F1 → `Team Code: 서버 연결`（サーバー接続） → `http://127.0.0.1:18000` → API キーを入力
 3. API キーは `~/teamcode/teamcode.sh key` で確認できます。AI サービスのキーではなく、TeamCode に接続するためのキーです
 4. メイン AI が接続されていないと表示されたら、`AI 연결 설정`（AI 接続の設定）を選びます
@@ -233,6 +233,16 @@ docker restart teamcode-proxy-1
 - 接続はサーバーに一度だけ登録します。Web 画面、VS Code、コマンドライン、AI メンバーのすべてで使われます
 - 確認するには `teamcode.sh status` を実行し、`메인 AI: 연결됨`（メイン AI: 接続済み）と表示されることを確かめます
 
+> **クラウド AI（Claude、OpenAI、Gemini）、OpenRouter、外部の OpenAI 互換 API を使う場合は、次の順に進めてください**
+>
+> 1. サーバーをインストールしたマシンで、外部への送信を許可します。既定ではすべて遮断されています
+>    - PC にインストールした場合: `~/teamcode/teamcode.sh external on`
+>    - サーバーにインストールした場合: `/srv/teamcode/teamcode.sh external on`
+> 2. AI を接続します。`teamcode.sh ai`、Web 画面の `AI 연결`（AI 接続）、VS Code の入力欄の `/connect` のどれでもかまいません
+> 3. 接続するときに、**コードを送信してもよいプロジェクトを許可**します。許可していないプロジェクトでは、その AI は一覧に表示されません
+>
+> ローカル AI だけを使う場合、1 と 3 は不要です。詳しくは [6.3](#63-クラウド-aiopenrouteropenai-互換-api) を参照してください
+
 ### 6.1 接続するサービスを選ぶ
 
 サーバーをインストールしたマシンで実行します。PC へのインストールでは、最後に同じメニューが自動で表示されます。
@@ -320,7 +330,7 @@ teamcode.sh external off      # 再び遮断。登録した接続は残ります
 | 画面 | 場所 |
 | --- | --- |
 | Web | `AI 연결` → メイン AI またはメンバーの横の `변경`（変更） |
-| VS Code | F1 → `Team Code: AI 연결 설정`（AI 接続の設定） |
+| VS Code | 入力欄で `/ai`（状態と変更）、`/connect`（新しい接続）、`/models`（チャットのモデルの選択）。F1 → `Team Code: AI 연결 설정` も使えます |
 | コマンドライン | 次のコマンド |
 
 ```bash

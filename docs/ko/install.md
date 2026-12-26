@@ -86,7 +86,7 @@ TEAMCODE_LLM_URL=http://<주소>:<포트> TEAMCODE_LLM_KEY=<키> scripts/pc-setu
 
 ### 2.5 VS Code 연결
 
-1. 확장 화면 → `...` → VSIX에서 설치 → `vscode-extension/team-code-0.1.7.vsix`
+1. 확장 화면 → `...` → VSIX에서 설치 → `vscode-extension/team-code-0.1.8.vsix`
 2. F1 → `Team Code: 서버 연결` → `http://127.0.0.1:18000` → API 키 입력
 3. API 키 확인: `~/teamcode/teamcode.sh key`. AI 서비스의 키가 아닌 TeamCode 접속 키
 4. 메인 AI가 연결되지 않았다는 안내가 나오면 `AI 연결 설정` 선택
@@ -232,6 +232,16 @@ docker restart teamcode-proxy-1
 - 연결은 서버에 한 번만 등록. 웹, VS Code, 명령줄, AI 팀원에 모두 적용
 - 확인: `teamcode.sh status`의 `메인 AI: 연결됨`
 
+> **클라우드 AI(Claude, OpenAI, Gemini), OpenRouter, 외부 OpenAI 호환 API를 쓰는 경우: 아래 순서를 지켜야 연결됨**
+>
+> 1. 서버를 설치한 장비에서 외부 전송 허용. 기본값은 전체 차단
+>    - PC 설치: `~/teamcode/teamcode.sh external on`
+>    - 서버 설치: `/srv/teamcode/teamcode.sh external on`
+> 2. AI 연결: `teamcode.sh ai`, 웹 `AI 연결`, VS Code 입력창의 `/connect` 중 하나
+> 3. 연결하면서 **코드를 보내도 되는 프로젝트 허용**. 허용하지 않은 프로젝트에서는 그 AI가 목록에 나오지 않음
+>
+> 로컬 AI만 쓰면 1번과 3번은 불필요. 자세한 내용은 [6.3](#63-클라우드-ai-openrouter-openai-호환-api)
+
 ### 6.1 연결할 서비스 선택
 
 서버를 설치한 장비에서 실행. PC 설치는 마지막 단계에서 같은 메뉴가 자동으로 표시됨
@@ -319,7 +329,7 @@ teamcode.sh external off      # 다시 차단. 등록한 연결은 유지, 사�
 | 화면 | 위치 |
 | --- | --- |
 | 웹 | `AI 연결` → 메인 AI 또는 팀원 옆의 `변경` |
-| VS Code | F1 → `Team Code: AI 연결 설정` |
+| VS Code | 입력창에 `/ai`(상태와 변경), `/connect`(새 연결), `/models`(대화할 모델 선택). F1 → `Team Code: AI 연결 설정`도 가능 |
 | 명령줄 | 아래 명령 |
 
 ```bash

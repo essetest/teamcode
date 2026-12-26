@@ -9,7 +9,7 @@ import re
 import threading
 from collections import Counter
 
-from . import db, gitops, index, llm, members, providers, secure, team
+from . import db, gitops, harvest, index, llm, members, providers, secure, team
 from .config import load
 from .mask import mask, mask_obj
 
@@ -71,8 +71,10 @@ def knowledge_text(items: list[dict]) -> str:
     parts = []
     for m in items:
         head = "과거 결함 조치" if m["kind"] == "incident" else "성공 사례" if m["outcome"] == "success" else "실패 사례 (반복 금지)"
-        if "conflict" in m["flags"]:
+        if "conflict" in (m.get("flags") or []):
             head += " (같은 변경의 결과가 엇갈림. 현재 코드로 확인 필요)"
+        if (m.get("ref") or "").startswith(("talk:", "chat:")):
+            head += " (팀 대화에서 정리)"
         body = f"교훈:\n{m['lesson']}\n상세:\n{m['content'][:900]}" if m["lesson"] else m["content"][:1800]
         parts.append(f"[{head} #{m['id']}] {m['title']}\n{body}")
     return "\n\n".join(parts)
@@ -256,6 +258,7 @@ def close(sid: str) -> dict:
     if outcome == "unrated":
         db.run("DELETE FROM memories WHERE session_id=%s", sid)
         return {"outcome": outcome, "reason": reason, "memory": None}
+    db.run(f"DELETE FROM memories m WHERE m.{harvest.AUTO} AND starts_with(ref, %s)", f"chat:{sid}#")      # 평가한 결과가 있으면 자동 정리본은 불필요
     m = _remember(s, ev, outcome, reason, answer)
     return {"outcome": outcome, "reason": reason, "memory": m}
 

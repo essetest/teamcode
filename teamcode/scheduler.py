@@ -4,7 +4,7 @@ import signal
 import threading
 from datetime import datetime, timedelta
 
-from . import db, duty, index, nightly
+from . import db, duty, harvest, index, nightly
 from .config import data_path, load
 
 log = logging.getLogger("teamcode.scheduler")
@@ -38,6 +38,7 @@ def main() -> None:
                     except Exception as e:      # 저장소 1개의 오류가 나머지 색인을 막지 않도록 처리
                         log.warning("색인 실패 %s: %s", r["name"], e)
                 index.fill_embeddings()
+            harvest.run()                       # 대화의 중요한 내용을 노하우로
         except Exception:
             log.exception("주기 작업 실패")
         _stop.wait(c.get("index_minutes", 10) * 60)

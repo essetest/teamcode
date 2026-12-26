@@ -87,7 +87,7 @@ TEAMCODE_LLM_URL=http://<address>:<port> TEAMCODE_LLM_KEY=<key> scripts/pc-setup
 
 ### 2.5 Connect VS Code
 
-1. Extensions view → `...` → Install from VSIX → `vscode-extension/team-code-0.1.7.vsix`
+1. Extensions view → `...` → Install from VSIX → `vscode-extension/team-code-0.1.8.vsix`
 2. F1 → `Team Code: 서버 연결` (Connect to server) → `http://127.0.0.1:18000` → enter the API key
 3. Show the API key with `~/teamcode/teamcode.sh key`. This is the key for TeamCode, not for an AI service
 4. If a message says that the main AI is not connected, choose `AI 연결 설정` (AI connection settings)
@@ -233,6 +233,16 @@ docker restart teamcode-proxy-1
 - You register a connection once, on the server. The web interface, VS Code, the command line and AI teammates all use it
 - To check, run `teamcode.sh status` and look for `메인 AI: 연결됨` (main AI: connected)
 
+> **To use cloud AI (Claude, OpenAI, Gemini), OpenRouter or another external OpenAI-compatible API, follow these steps in order**
+>
+> 1. On the machine where the server is installed, allow sending data outside. Everything is blocked by default
+>    - PC installation: `~/teamcode/teamcode.sh external on`
+>    - Server installation: `/srv/teamcode/teamcode.sh external on`
+> 2. Connect the AI with `teamcode.sh ai`, the `AI 연결` (AI connections) screen in the web interface, or `/connect` in the VS Code input box
+> 3. While connecting, **allow the projects whose code may be sent**. In other projects the AI does not appear in the list
+>
+> If you use only local AI, skip steps 1 and 3. For details, see [6.3](#63-cloud-ai-openrouter-and-openai-compatible-apis)
+
 ### 6.1 Choose a service
 
 Run this on the machine where the server is installed. The PC installer shows the same menu as its last step.
@@ -320,7 +330,7 @@ You choose what each connection may receive. The AI cannot be used in a reposito
 | Where | How |
 | --- | --- |
 | Web | `AI 연결` → `변경` (Change) next to the main AI or a teammate |
-| VS Code | F1 → `Team Code: AI 연결 설정` (AI connection settings) |
+| VS Code | In the input box: `/ai` (status and changes), `/connect` (new connection), `/models` (choose the model for the chat). F1 → `Team Code: AI 연결 설정` also works |
 | Command line | The commands below |
 
 ```bash

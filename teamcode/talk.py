@@ -9,7 +9,7 @@ import logging
 import re
 from concurrent.futures import ThreadPoolExecutor
 
-from . import db, index, llm, members, providers, team
+from . import db, harvest, index, llm, members, providers, team
 from .config import load
 from .mask import mask, mask_obj
 
@@ -96,6 +96,8 @@ def remove(u: dict, mid: int) -> None:
     if not db.run("""UPDATE talks SET text='', refs='[]', state='deleted', rev=nextval('talks_rev'), updated_at=now()
                      WHERE id=%s AND user_id=%s AND state<>'deleted' AND repo_id = ANY(%s)""", mid, u["id"], members.repo_ids(u)):
         raise LookupError("본인이 쓴 글만 삭제 가능")
+    db.run("UPDATE talks SET text='', cases='[]', state='deleted', rev=nextval('talks_rev'), updated_at=now() WHERE reply_to=%s AND bot='knowhow'", mid)   # 노하우 대화는 답도 함께 삭제
+    harvest.forget(mid)
 
 
 # ── 읽기 ───────────────────────────────────────────────
@@ -106,21 +108,22 @@ def visible(u: dict, repo_id: int, mid: int) -> bool:
     return bool(db.named(f"SELECT 1 FROM talks t WHERE t.id=%(id)s AND t.repo_id=%(r)s AND {_SEEN}", id=mid, r=repo_id, me=u["id"]))
 
 
-def listing(u: dict, repo_id: int, after: int = 0) -> dict:
-    """after 이후 새 글과 바뀐 글. 동시에 저장 중이던 글이 빠지지 않도록 최근 10초는 다시 전달하므로 받는 쪽은 번호로 합침."""
-    out = db.named(f"""SELECT * FROM (SELECT t.id, t.rev, coalesce(a.name, %(main)s) AS "from", coalesce(a.kind, 'ai') AS kind, b.name AS "to", t.text, t.refs, t.reply_to, t.via_ai,
+def listing(u: dict, repo_id: int, after: int = 0, bots: bool = False) -> dict:
+    """after 이후 새 글과 바뀐 글. 동시에 저장 중이던 글이 빠지지 않도록 최근 10초는 다시 전달하므로 받는 쪽은 번호로 합침.
+    bots: 노하우 대화 포함. 확장 0.1.8 이상이 요청."""
+    out = db.named(f"""SELECT * FROM (SELECT t.id, t.rev, coalesce(a.name, %(main)s) AS "from", coalesce(a.kind, 'ai') AS kind, b.name AS "to", t.text, t.refs, t.reply_to, t.via_ai, t.bot, t.cases,
         CASE WHEN t.state='writing' AND t.updated_at < now() - interval '15 minutes' THEN 'failed' ELSE t.state END AS state,
         coalesce(t.user_id=%(me)s, false) AS mine, %(me)s = ANY(t.mentions) AS called, t.created_at
         FROM talks t LEFT JOIN users a ON a.id=t.user_id LEFT JOIN users b ON b.id=t.to_id
-        WHERE t.repo_id=%(r)s AND {_SEEN} AND (t.rev > %(after)s OR %(after)s > 0 AND t.updated_at > now() - interval '10 seconds')
-        ORDER BY t.id DESC LIMIT 300) x ORDER BY id""", me=u["id"], r=repo_id, after=after, main=members.SERVER_AI)
-    reads = db.rows("SELECT coalesce(p.name, '') AS room, r.last_id FROM talk_reads r LEFT JOIN users p ON p.id=r.peer_id WHERE r.user_id=%s AND r.repo_id=%s", u["id"], repo_id)
-    return {"messages": out, "rev": max([after, *(m["rev"] for m in out)]), "reads": {r["room"]: r["last_id"] for r in reads}}
+        WHERE t.repo_id=%(r)s AND {_SEEN} AND (%(bots)s OR t.bot IS DISTINCT FROM 'knowhow') AND (t.rev > %(after)s OR %(after)s > 0 AND t.updated_at > now() - interval '10 seconds')
+        ORDER BY t.id DESC LIMIT 300) x ORDER BY id""", me=u["id"], r=repo_id, after=after, bots=bots, main=members.SERVER_AI)
+    reads = db.rows("SELECT CASE r.peer_id WHEN -1 THEN '#knowhow' ELSE coalesce(p.name, '') END AS room, r.last_id FROM talk_reads r LEFT JOIN users p ON p.id=r.peer_id WHERE r.user_id=%s AND r.repo_id=%s AND (%s OR r.peer_id >= 0)", u["id"], repo_id, bots)
+    return {"messages": out, "rev": max([after, *(m["rev"] for m in out)]), "reads": {r["room"]: r["last_id"] for r in reads}, "knowhow": bots}
 
 
 def read(u: dict, repo_id: int, peer: str | None, last_id: int) -> None:
-    pid = 0
-    if peer:
+    pid = -1 if peer == "#knowhow" else 0
+    if peer and not pid:
         p = db.row("SELECT id FROM users WHERE name=%s", peer)
         if not p:
             raise LookupError("구성원 없음")
@@ -148,7 +151,7 @@ def prompt(ai: dict | None, asker: dict, repo_id: int, mid: int, repo_ids: list[
     """질문한 글과 같은 대화의 최근 글, 규칙, 관련 자료."""
     q = db.row("SELECT t.*, u.name FROM talks t JOIN users u ON u.id=t.user_id WHERE t.id=%s", mid)
     where = "t.to_id IS NULL" if q["to_id"] is None else "(t.user_id=%(a)s AND t.to_id=%(b)s OR t.user_id=%(b)s AND t.to_id=%(a)s)"
-    past = db.named(f"""SELECT t.*, u.name FROM talks t LEFT JOIN users u ON u.id=t.user_id WHERE t.repo_id=%(r)s AND t.id < %(id)s AND t.state='ok' AND {where}
+    past = db.named(f"""SELECT t.*, u.name FROM talks t LEFT JOIN users u ON u.id=t.user_id WHERE t.repo_id=%(r)s AND t.id < %(id)s AND t.state='ok' AND t.bot IS NULL AND {where}
         ORDER BY t.id DESC LIMIT {HISTORY}""", r=repo_id, id=mid, a=q["user_id"], b=q["to_id"])[::-1]
     query = q["text"] + " " + " ".join(r.get("path") or "" for r in q["refs"])
     rules, _ = team.applicable(repo_id, query, [r["path"] for r in q["refs"] if r.get("path")])

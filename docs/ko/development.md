@@ -34,7 +34,7 @@
 ```bash
 scripts/build-images.sh sandbox     # 검증용 이미지
 scripts/dev.sh setup                # 가상환경, 시험용 DB, 예제 저장소
-scripts/dev.sh test                 # 서버 시험 272개, 약 4분. 모델 불필요
+scripts/dev.sh test                 # 서버 시험 279개, 약 4분. 모델 불필요
 scripts/dev.sh test tests/test_team.py
 scripts/dev.sh gateway              # 시험용 서버 http://127.0.0.1:8000
 scripts/dev.sh stop
@@ -75,6 +75,7 @@ TEAMCODE_TEST_ENGINE=builtin node test/run.mjs <VS Code 실행 파일> chat
 | VS Code 대화 지시문·도구 | `client.py`의 `SYSTEM`, `TOOLS`. 새 도구는 확장의 `tools.ts`도 추가 | `test_sessions.py` |
 | 위임 작업 지시문·도구 | `agent.py` | `test_flow.py` |
 | 팀 대화, AI의 답 | `talk.py`. 화면은 확장의 `talk.ts`, `media/chat.js` | `test_talk.py`, 확장 `talk` |
+| 노하우 대화, 대화 자동 정리 | `knowhow.py`, `harvest.py` | `test_knowhow.py`, 확장 `chat`, `talk` |
 | 확장의 작업 방식, 첨부, 지난 대화 | `agent.ts`, `attach.ts`, `history.ts` | 확장 `chat` |
 | 성공·실패 판정 | `sessions.py`의 `judge` | `test_sessions.py` |
 | 규칙 승인 권한 | `team.py`의 `can_approve` | `test_team.py` |

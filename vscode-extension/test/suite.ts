@@ -590,6 +590,27 @@ async function chat(): Promise<void> {
     await type("팀에 알리기");
     assert.equal(of("approve").length, 0);
   });
+  await check("노하우에 질문: 근거 사례와 함께 답, 개인 폴더에서도 사용", async () => {
+    api.talk.pace = { now: 200, idle: 200 };
+    const store = api.agent.store!.store_id, { id } = await human<{ id: number }>("POST", "/api/memories", { store_id: store, title: "정산 배치 잠금 오류", text: "정산 배치는 새벽 두시 이후 실행해야 잠금 오류가 없음", outcome: "failure" });
+    await ui({ type: "ask", text: "/know 정산 배치 잠금 오류 해결 방법" });
+    const s = api.talk.state(), rows = () => { const a = api.talk.all(); return a.type === "talkMsgs" ? a.messages.filter(m => m.bot === "knowhow") : []; };
+    assert.ok(s.type === "talk" && !s.on && s.know);
+    const a = await until("답", () => rows().find(m => !m.mine && m.state !== "writing"), 20);
+    assert.ok(a.state === "ok" && a.text.includes(`#${id}`) && !a.text.includes("99999999"), a.text);
+    assert.equal(a.cases![0].id, id);
+    await ui({ type: "case", id, title: a.cases![0].title });
+    assert.match(vscode.window.activeTextEditor!.document.getText(), /새벽 두시 이후/);
+    await vscode.commands.executeCommand("workbench.action.closeAllEditors");
+    await api.talk.remove(rows()[0].id);
+    assert.ok(rows().every(m => m.state === "deleted"), "질문과 답 함께 삭제");
+    await ui({ type: "tab", tab: "ai", room: "" });
+  });
+  await check("/models: 다른 모델이 없으면 그대로, 고른 모델로 대화", async () => {
+    await vscode.commands.executeCommand("teamcode.model", api.agent.store!.models[0]);
+    assert.equal(api.agent.model!.name, api.agent.store!.models[0].name);
+    assert.ok(["teamcode.ai.connect", "teamcode.know"].every(async c => (await vscode.commands.getCommands()).includes(c)));
+  });
   await check("실제 화면에서 오류 없이 표시", async () => {
     await vscode.commands.executeCommand("teamcode.focus");
     await until("화면 준비", () => (api.panel as unknown as { ready: boolean }).ready, 15);
@@ -647,6 +668,14 @@ async function talk(): Promise<void> {
     assert.equal(now.length, n + 1);
     assert.equal(now.at(-1)!.from, me);
     assert.match(said(), /구성원|사람|전송 완료/);
+  });
+  await check("전체 대화방의 결정을 노하우로 정리하고 대화방에 알림", async () => {
+    await api.talk.send("", `배포는 매주 목요일 오전에 하기로 정하자 ${tag}`);
+    assert.ok(await api.talk.harvest() >= 1);
+    const n = await until("알림", () => all().filter(m => m.bot === "note").find(m => m.cases!.some(c => c.title.includes(tag))), 10);
+    const saved = (await human<{ id: number; flag_names: string[] }[]>("GET", `/api/memories?store_id=${store}`)).find(m => m.id === n.cases!.find(c => c.title.includes(tag))!.id)!;
+    assert.deepEqual(saved.flag_names, ["대화에서 자동 정리"]);
+    assert.equal(await api.talk.harvest(), 0);
   });
   await check("AI 가 작업을 맡김: 승인 후 등록", async () => {
     answer = "no";

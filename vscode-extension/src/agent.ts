@@ -15,7 +15,7 @@ export type UiEvent =
   | { type: "store"; store?: Store; error?: string }
   | { type: "turn"; sid: string; text: string }
   | { type: "refs"; sid: string; refs: Ref[]; rules: number; omitted: number; model: Model }
-  | { type: "model"; model?: Model; engine?: string }
+  | { type: "model"; model?: Model; models?: Model[]; admin?: boolean; engine?: string }
   | { type: "notice"; sid: string; text: string }
   | { type: "impact"; sid: string; text: string }
   | { type: "step"; sid: string; id: string; text: string; state: "run" | "ok" | "fail"; detail?: string }
@@ -156,7 +156,7 @@ export class Agent implements vscode.Disposable {
       this.store = await this.gw.call<Store>("POST", "/api/workspace/resolve",
         { folder_key: createHash("sha256").update(key).digest("hex").slice(0, 32), label: f.name, remotes: [...remotes.slice(0, 10), f.uri.fsPath] });
       this.ui.fire({ type: "store", store: this.store });
-      this.ui.fire({ type: "model", model: this.model, engine: this.engineName });
+      this.ui.fire({ type: "model", model: this.model, models: this.store?.models, admin: this.me?.role === "admin", engine: this.engineName });
       void this.rec.flush();
     } catch (e) {
       this.store = undefined;
@@ -172,7 +172,7 @@ export class Agent implements vscode.Disposable {
     const other = m.provider !== this.model?.provider && this.messages.length > 0;
     if (other) this.newChat();
     this.picked = m.name;
-    this.ui.fire({ type: "model", model: m, engine: this.engineName });
+    this.ui.fire({ type: "model", model: m, models: this.store?.models, admin: this.me?.role === "admin", engine: this.engineName });
   }
 
   newChat(): void {
@@ -222,7 +222,7 @@ export class Agent implements vscode.Disposable {
       return e.type === "edits" ? { ...e, edits: this.edits.of(e.sid).map(x => this.edits.view(x)) } : e;
     });
     this.order = c.events.flatMap(e => (e.type === "turn" ? [e.sid] : []));
-    this.emit({ type: "model", model: m, engine: this.engineName });
+    this.emit({ type: "model", model: m, models: this.store!.models, admin: this.me?.role === "admin", engine: this.engineName });
     this.ui.fire({ type: "restore", events: this.screen() });
   }
 
@@ -311,7 +311,7 @@ export class Agent implements vscode.Disposable {
       }
     }
     this.engineName = want !== "builtin" && this.engine ? "opencode" : "builtin";
-    this.ui.fire({ type: "model", model: this.model, engine: this.engineName });
+    this.ui.fire({ type: "model", model: this.model, models: this.store?.models, admin: this.me?.role === "admin", engine: this.engineName });
   }
 
   /** 지시 1개 처리. 반환: 대화 번호. */

@@ -49,7 +49,11 @@ export interface Impact {
 export interface TalkMsg {
   id: number; rev: number; from: string; kind: "human" | "ai"; to: string | null; text: string; refs: CodeRef[]; reply_to: number | null; via_ai: boolean;
   state: "ok" | "writing" | "failed" | "deleted"; mine: boolean; called: boolean; created_at: string;
+  /** knowhow: 노하우에 물은 글과 답, note: 자동 정리 안내. 0.1.7 이하 서버는 보내지 않음. */
+  bot?: "knowhow" | "note" | null; cases?: Case[];
 }
+/** 답의 근거로 쓴 노하우. */
+export interface Case { id: number; title: string; outcome: "success" | "failure"; kind: string; lesson: string }
 export interface CodeRef { path: string; start: number; end: number; code: string }
 export interface Person { name: string; kind: "human" | "ai"; runner: string | null; about: string; role: string; me: boolean; external: boolean }
 export interface Closed { outcome: "success" | "failure" | "unrated"; reason: string; memory: number | null }

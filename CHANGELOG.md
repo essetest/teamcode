@@ -4,6 +4,16 @@
 
 ## English
 
+### 0.1.8 (2026-12-26)
+
+- VS Code: one chat window for the connected AI, the team's know-how, and people and AI teammates. Choose the tab `AI`, `노하우` (Know-how) or `팀` (Team)
+- VS Code: you can ask the know-how directly. The answer lists the cases it is based on, and works in personal folders too
+- Key points in chats (decisions, causes and fixes, things to avoid) are saved as know-how automatically. Direct messages are not collected. To turn it off, set `chat_notes.enabled` to `false`
+- VS Code: `/connect` connects a new AI service and `/models` chooses the model. A newly connected AI can be added to the model list without changing the main AI
+- Installation manual: the steps for external AI (`external on`, then allowing projects) are now at the start of the AI section
+- These features need both the server and the extension 0.1.8
+- Upgrading adds database columns and a table. Back up first as usual
+
 ### 0.1.7 (2026-12-26)
 
 - VS Code: added team chat. People and AI teammates of a registered repository can talk in one shared room or one to one, share code locations and AI answers, and turn a message into know-how or a task
@@ -76,6 +86,16 @@ Security release. Upgrade from 0.1.1 is recommended.
 
 ## 日本語
 
+### 0.1.8 (2026-12-26)
+
+- VS Code: 接続した AI、チームのノウハウ、人と AI メンバーと、1 つのチャット画面で話せるようにしました。タブ `AI`、`노하우`（ノウハウ）、`팀`（チーム）から選びます
+- VS Code: ノウハウに直接質問できます。回答には根拠の事例を表示し、個人のフォルダーでも使えます
+- 会話の重要な内容（決定、原因と解決方法、注意点）を自動でノウハウに保存します。1 対 1 のメッセージは対象外です。止めるには `chat_notes.enabled` を `false` にします
+- VS Code: `/connect` で新しい AI サービスを接続し、`/models` でモデルを選べます。メイン AI を変えずに、接続した AI をモデルの一覧に追加できます
+- インストールマニュアル: 外部 AI の手順（`external on` の実行とプロジェクトの許可）を AI の章の先頭に移しました
+- 新しい機能には、サーバーと拡張機能の両方で 0.1.8 が必要です
+- アップグレードでデータベースの列と表が増えます。いつもどおり先にバックアップしてください
+
 ### 0.1.7 (2026-12-26)
 
 - VS Code: チームチャットを追加しました。登録したリポジトリの人と AI メンバーが、全体または 1 対 1 で話せます。コードの位置や AI の回答を共有し、メッセージをノウハウや作業にできます
@@ -147,6 +167,16 @@ Security release. Upgrade from 0.1.1 is recommended.
 - AI メンバー: サーバー、VS Code、MCP 経由
 
 ## 한국어
+
+### 0.1.8 (2026-12-26)
+
+- VS Code: 연결된 AI, 팀의 노하우, 사람·AI 팀원과 한 대화창에서 대화. `AI`, `노하우`, `팀` 탭에서 선택
+- VS Code: 노하우에 바로 질문. 답에 근거 사례 표시. 개인 폴더에서도 사용 가능
+- 대화의 중요한 내용(결정, 원인과 해결 방법, 주의할 점)을 노하우로 자동 저장. 1:1 대화는 제외. 끄려면 `chat_notes.enabled`를 `false`로 설정
+- VS Code: `/connect`로 새 AI 서비스 연결, `/models`로 모델 선택. 메인 AI를 바꾸지 않고 연결한 AI를 모델 목록에 추가 가능
+- 설치 매뉴얼: 외부 AI 사용 순서(`external on` 실행, 프로젝트 허용)를 AI 연결 장의 맨 앞에 안내
+- 새 기능은 서버와 확장 모두 0.1.8 필요
+- 업그레이드 시 DB 열과 표 추가. 평소처럼 먼저 백업
 
 ### 0.1.7 (2026-12-26)
 
