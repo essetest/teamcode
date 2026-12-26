@@ -1,4 +1,4 @@
-"""AI 팀원의 등록과 권한. 작업 배정·제출은 duty, 외부 AI 연결은 mcp.
+"""팀원의 등록과 권한. 작업 배정·제출은 duty, 외부 AI 연결은 mcp.
 
 AI 팀원은 사람과 같은 users 표의 구성원. 저장소 권한·기록·감사는 사람과 동일하게 적용하고 아래 제한을 추가.
 - 책임자(사람) 필수. 책임자가 볼 수 없는 저장소는 AI 도 사용 불가. 책임자가 중지되면 AI 도 중지
@@ -168,6 +168,65 @@ def change(actor: str, user_id: int, action: str, model: str | None = None, abou
     else:
         raise ValueError(f"알 수 없는 동작: {action}")
     db.audit(actor, f"member.{action}", u["name"], **{k: v for k, v in {"model": model, "about": about, "repos": repos}.items() if v is not None})
+    return out
+
+
+# ── 사람 ───────────────────────────────────────────────
+ROLES = ("user", "reviewer", "admin", "auditor")
+
+
+def _human_repos(names: list[str]) -> list[int]:
+    have = {r["name"]: r["id"] for r in db.rows("SELECT id, name FROM repos WHERE folder_key IS NULL AND NOT archived AND name = ANY(%s)", names)}
+    if bad := [n for n in names if n not in have]:
+        raise ValueError(f"등록되지 않은 저장소: {', '.join(bad)}")
+    return list(have.values())
+
+
+def add_person(actor: str, name: str, role: str = "user", repos: list[str] = ()) -> dict:
+    """사람 팀원 등록. 접속 키는 이때 한 번만 반환."""
+    if not NAME.fullmatch(name) or name in (SERVER_AI, *(tr(SERVER_AI, x) for x in LANGS), "main", "offer", "knowhow"):
+        raise ValueError("이름: 글자, 숫자, . _ - 만 사용. 40자 이하, 띄어쓰기 불가")
+    if role not in ROLES:
+        raise ValueError(f"권한: {', '.join(ROLES)} 중 선택")
+    want, key = _human_repos(list(dict.fromkeys(repos))), "ak-" + secrets.token_urlsafe(32)
+    u = db.row("INSERT INTO users(name,role,key_hash) VALUES (%s,%s,%s) ON CONFLICT (name) DO NOTHING RETURNING id", name, role, _hash(key))
+    if not u:
+        raise ValueError(f"이미 있는 이름: {name}")
+    for r in want:
+        db.run("INSERT INTO repo_members VALUES (%s,%s)", r, u["id"])
+    db.audit(actor, "user.add", name, role=role, repos=list(repos))
+    return {"id": u["id"], "name": name, "key": key}
+
+
+def change_person(actor: str, user_id: int, action: str, role: str | None = None, repos: list[str] | None = None) -> dict:
+    """on·off: 사용·중지, key: 접속 키 재발급, edit: 권한·저장소 변경. 본인의 중지·권한·키는 변경 불가(관리자가 없어지는 상황 방지)."""
+    u = db.row("SELECT id, name, role FROM users WHERE id=%s AND kind='human'", user_id)
+    if not u:
+        raise LookupError("팀원 없음")
+    if u["name"] == actor and (action != "edit" or role not in (None, u["role"])):
+        raise ValueError("본인 계정의 중지, 권한 변경, 접속 키 재발급은 불가. 다른 관리자에게 요청")
+    out = {"id": user_id, "name": u["name"]}
+    if action == "off":
+        db.run("UPDATE users SET active=false WHERE id=%s", user_id)
+        out["ai"] = [a["name"] for a in db.rows("SELECT id, name FROM users WHERE active AND kind='ai' AND sponsor_id=%s", user_id) if change(actor, a["id"], "off")]
+    elif action == "on":
+        db.run("UPDATE users SET active=true WHERE id=%s", user_id)
+    elif action == "key":
+        out["key"] = "ak-" + secrets.token_urlsafe(32)
+        db.run("UPDATE users SET key_hash=%s WHERE id=%s", _hash(out["key"]), user_id)
+    elif action == "edit":
+        if role is not None and role not in ROLES:
+            raise ValueError(f"권한: {', '.join(ROLES)} 중 선택")
+        want = None if repos is None else _human_repos(list(dict.fromkeys(repos)))
+        if role is not None:
+            db.run("UPDATE users SET role=%s WHERE id=%s", role, user_id)
+        if want is not None:                    # 등록 해제한 저장소와 개인 폴더의 권한은 유지
+            db.run("""DELETE FROM repo_members m USING repos r WHERE r.id=m.repo_id AND m.user_id=%s AND r.folder_key IS NULL AND NOT r.archived AND r.id <> ALL(%s)""", user_id, want)
+            for r in want:
+                db.run("INSERT INTO repo_members VALUES (%s,%s) ON CONFLICT DO NOTHING", r, user_id)
+    else:
+        raise ValueError(f"알 수 없는 동작: {action}")
+    db.audit(actor, f"user.{action}", u["name"], **{k: v for k, v in {"role": role, "repos": repos}.items() if v is not None})
     return out
 
 

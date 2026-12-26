@@ -65,8 +65,8 @@ sandbox:
 ### 2.1 설치
 
 ```bash
-git clone https://github.com/essetest/teamcode.git
-cd teamcode
+git clone https://github.com/essetest/teamcode.git teamcode-src
+cd teamcode-src
 scripts/pc-setup.sh --embed
 ```
 
@@ -139,7 +139,7 @@ TEAMCODE_LLM_URL=http://<주소>:<포트> TEAMCODE_LLM_KEY=<키> scripts/pc-setu
 
 ### 2.5 VS Code 연결
 
-1. 확장 화면 → `...` → VSIX에서 설치 → `vscode-extension/team-code-0.2.1.vsix`
+1. 확장 화면 → `...` → VSIX에서 설치 → `vscode-extension/team-code-0.2.2.vsix`
 2. F1 → `Team Code: 서버 연결` → `http://127.0.0.1:18000` → API 키 입력
 3. API 키 확인: `~/teamcode/teamcode.sh key`. AI 서비스의 키가 아닌 TeamCode 접속 키
 4. 메인 AI가 연결되지 않았다는 안내가 나오면 `AI 연결 설정` 선택
@@ -152,8 +152,8 @@ TEAMCODE_LLM_URL=http://<주소>:<포트> TEAMCODE_LLM_KEY=<키> scripts/pc-setu
 ### 3.1 이미지 준비
 
 ```bash
-git clone https://github.com/essetest/teamcode.git
-cd teamcode
+git clone https://github.com/essetest/teamcode.git teamcode-src
+cd teamcode-src
 scripts/build-images.sh
 ```
 

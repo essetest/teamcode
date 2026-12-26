@@ -4,6 +4,8 @@
 
 ## 1. Users
 
+Open `Members` → `Add a person` in the web interface (admin role). Choose a name, a role and the repositories the person can use. TeamCode then issues an access key and a short connection guide to send to that person. You can also use these commands.
+
 ```bash
 teamcode.sh admin user-add <name> --role user
 teamcode.sh admin repo-grant <repository> <name1> <name2>
@@ -17,7 +19,7 @@ teamcode.sh admin user-off <name>
 | admin | Everything a reviewer can, plus approve organization rules, register AI teammates and deploy models |
 | auditor | Read only |
 
-An API key is shown only once, when you add the user. If it is lost, run `user-off` and register the person again under a new name.
+An API key is shown only once, when you add the user. If it is lost, open `Members`, choose the person and reissue the key.
 
 ## 2. Repositories and projects
 
@@ -46,6 +48,16 @@ Open `Repositories` → `Add repository` in the web interface (admin role). If t
 - Automatic verification in `New task` supports only Java repositories that use Maven. Other repositories can be used for questions and in VS Code
 - Not supported: client certificates (mTLS), SSH through a proxy, and unencrypted `git://`
 - The same registration in a terminal: `teamcode.sh repo`
+
+### Projects and areas
+
+Open `Projects` → `Create a project` in the web interface (admin role).
+
+1. Enter a name, choose the repositories, the people and the AI teammates, then select `Create a project`
+2. Open the project → `Add an area`. Choose the repository, the folders and the owners. Owners can approve rules for their area
+
+- A new project member gets access to every repository of the project
+- The members of the team chat are the people and AI teammates who have access to the repository
 
 ### 2.2 Register and configure with commands
 

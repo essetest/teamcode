@@ -79,7 +79,7 @@ export class Team implements vscode.TreeDataProvider<Node>, vscode.TextDocumentC
   }
 
   // ── 맡기기 ────────────────────────────────────────────
-  async assign(draft = ""): Promise<string | undefined> {
+  async assign(draft = "", talk?: number): Promise<string | undefined> {
     const st = this.agent.store;
     if (!st?.repo) throw new Error(T("등록 저장소에서만 사용 가능. 관리자에게 저장소 등록 요청"));
     const ms = (await this.gw.call<Member[]>("GET", "/api/members")).filter(m => m.kind === "ai" && m.active && m.repos.includes(st.repo!));
@@ -92,13 +92,13 @@ export class Team implements vscode.TreeDataProvider<Node>, vscode.TextDocumentC
     const text = await vscode.window.showInputBox({ title: T`${who.name || T("서버 AI")} 에게 맡길 작업`, value: draft, prompt: T`기준: 서버에 올라간 ${st.repo} 기본 브랜치. 이 PC 에서 아직 올리지 않은 수정은 미포함${at.label ? T` · 함께 전달: ${at.label}` : ""}`,
       placeHolder: T("예: 주문 금액이 정확히 10만원일 때 할인이 적용되지 않는 오류 수정"), ignoreFocusOut: true, validateInput: v => (v.trim().length < 5 ? T("5자 이상 입력") : undefined) });
     if (!text) return;
-    return await this.create(who.name, kind.v, text.trim() + (at.label ? T`\n(요청할 때 열어 둔 위치: ${at.label})` : ""));
+    return await this.create(who.name, kind.v, text.trim() + (at.label ? T`\n(요청할 때 열어 둔 위치: ${at.label})` : ""), talk);
   }
-  async create(assignee: string, kind: string, instruction: string): Promise<string> {
-    const { id } = await this.gw.call<{ id: string }>("POST", "/api/tasks", { repo: this.agent.store!.repo, instruction, kind, assignee: assignee || null });
+  async create(assignee: string, kind: string, instruction: string, talk?: number): Promise<string> {
+    const { id } = await this.gw.call<{ id: string }>("POST", "/api/tasks", { repo: this.agent.store!.repo, instruction, kind, assignee: assignee || null, talk_id: talk ?? null });
     this.waiting.set(id, "queued");
     this.refresh();
-    void vscode.window.showInformationMessage(T`Team Code: ${assignee || T("서버 AI")} 에게 맡김 (${id}). 결과는 팀원 목록에서 확인`);
+    void vscode.window.showInformationMessage(T`Team Code: ${assignee || T("서버 AI")} 에게 맡김 (${id}). 진행과 결과는 팀 대화와 팀원 목록에 표시`);
     return id;
   }
 
@@ -131,8 +131,18 @@ export class Team implements vscode.TreeDataProvider<Node>, vscode.TextDocumentC
     if (ask && await vscode.window.showWarningMessage(T`변경분을 이 폴더에 적용 (파일 ${files.length}개)`, { modal: true, detail: files.join("\n") }, T("적용")) !== T("적용")) return [];
     try { await gitRun(root, ["apply", "--check", "--whitespace=nowarn", "-"], diff); } catch (e) { throw new Error(T`이 PC 의 코드와 달라 적용 불가. 최신 코드를 받은 뒤 다시 시도\n${(e as Error).message}`); }
     await gitRun(root, ["apply", "--whitespace=nowarn", "-"], diff);
+    if (ask) await commitDraft(t);
     return files;
   }
+}
+
+/** 소스 제어의 커밋 메시지 칸이 비어 있으면 제목과 작업 번호를 미리 입력. 작업 번호는 커밋과 노하우를 연결하는 표시. */
+async function commitDraft(t: TaskDetail): Promise<void> {
+  try {
+    const git = (await vscode.extensions.getExtension("vscode.git")?.activate())?.getAPI(1);
+    const box = git?.getRepository(vscode.workspace.workspaceFolders![0].uri)?.inputBox;
+    if (box && !box.value.trim()) box.value = `${t.instruction.split("\n")[0].slice(0, 70)}\n\nAI-Task: ${t.id}`;
+  } catch { /* Git 확장을 끈 경우 직접 입력 */ }
 }
 
 /** 실제로 바뀌는 파일 목록. 변경분의 글자가 아니라 Git 이 해석한 결과를 사용해 표시와 적용이 달라지는 경우 방지. */
@@ -147,7 +157,7 @@ function report(t: TaskDetail): string {
   if (t.error) out.push(T`- 오류: ${t.error}`);
   if (t.instruction.includes("\n")) out.push("", T("## 지시"), t.instruction);
   if (t.summary) out.push("", T("## 담당의 설명"), t.summary);
-  if (v) out.push("", T`## 서버 검증: ${v.passed ? T("통과") : T("실패")}`, ...v.checks.map(c => `- ${{ pass: T("통과"), fail: T("실패"), skip: T("생략") }[c.status] ?? c.status} ${c.name}${c.detail ? `: ${c.detail.split("\n")[0].slice(0, 200)}` : ""}`));
+  if (v) out.push("", T`## 서버 검증: ${v.passed ? T("통과") : T("실패")}`, ...v.checks.map(c => `- ${{ pass: T("통과"), fail: T("실패"), skip: T("생략"), warn: T("확인") }[c.status] ?? c.status} ${c.name}${c.detail ? `: ${c.detail.split("\n")[0].slice(0, 200)}` : ""}`));
   if (t.used.length) out.push("", T("## 참고한 노하우"), ...t.used.map(m => T`- ${m.outcome === "success" ? T("성공") : T("실패")} · ${m.title} (${m.author_kind === "ai" ? "AI" : T("사람")} 작성)`));
   if (t.reviews.length) out.push("", T("## 검토"), ...t.reviews.map(r => `- ${r.user}: ${r.decision === "approve" ? T("승인") : T("반려")}${r.reason ? `, ${r.reason}` : ""}`));
   const diff = t.patch?.final_diff ?? t.patch?.ai_diff;

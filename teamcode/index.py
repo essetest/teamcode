@@ -40,6 +40,20 @@ def _text(n: Node) -> str:
     return n.text.decode(errors="replace")
 
 
+def java_error(source: str) -> int | None:
+    """처음으로 문법이 깨진 줄 번호. 없으면 None."""
+    root = _JAVA.parse(source.encode()).root_node
+    if not root.has_error:
+        return None
+    stack = [root]
+    while stack:
+        n = stack.pop()
+        if n.is_error or n.is_missing:
+            return n.start_point[0] + 1
+        stack += [c for c in reversed(n.children) if c.has_error or c.is_missing]
+    return 1
+
+
 def java_chunks(source: str) -> list[dict]:
     out = []
 

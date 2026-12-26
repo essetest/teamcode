@@ -88,9 +88,9 @@ def test_agent_gets_past_failures(env, failed):
     from teamcode.gitops import Workspace, fetch
     repo = db.row("SELECT * FROM repos WHERE id=%s", env["order"])
     ws = Workspace(repo, fetch(repo), f"t-{uuid.uuid4().hex[:8]}")
-    a = SimpleNamespace(ws=ws, kind="fix", checked=set(), ctx={"ref": "t"}, repo=repo, before_edit=lambda p, c: sessions.caution_text(p, sessions.past_failures(repo["id"], [p], c)))
+    a = SimpleNamespace(ws=ws, kind="fix", checked=set(), refused=set(), ctx={"ref": "t"}, repo=repo, before_edit=lambda p, c: sessions.caution_text(p, sessions.past_failures(repo["id"], [p], c)))
     a._write, a._caution = (lambda *x: Agent._write(a, *x)), (lambda *x: Agent._caution(a, *x))
-    a._secure = lambda *x: Agent._secure(a, *x)
+    a._secure, a._syntax = (lambda *x: Agent._secure(a, *x)), (lambda *x: Agent._syntax(a, *x))
     try:
         assert "closeFirst" in Agent.t_edit_file(a, "batch/Job.java", "run() { }", "run() { a(); }")
         assert Agent.t_edit_file(a, "/batch/../batch/Job.java", "a();", "b();") == "수정 완료"

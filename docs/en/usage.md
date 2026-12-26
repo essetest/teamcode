@@ -112,6 +112,7 @@ You need to open a repository that is registered on the server. The members are 
 | Turn the chat into know-how now | `Save key points` under the input box in `All`. It also happens automatically |
 | Use a message | Point at it → `Reply`, `AI review` (draft a reply with AI), `Know-how` (save as know-how) or `Task` (assign to an AI teammate) |
 
+- Work assigned with `Task` shows its progress in the chat (waiting, working, waiting for review, approved and so on). Select `Show result` to see the changes, then `Approve` or `Return`. After approval, `Apply to my folder` puts them in your files and fills in the commit message with the title and the `AI-Task` number
 - AI answers are based on the code, rules and know-how of the repository. AI teammates do not answer each other
 - In the AI chat you can also say "ask the owner of this module". You approve the message before it is sent
 - Only the two members can read a direct message. Passwords and keys are masked when a message is stored. The server administrator can read the database
@@ -125,10 +126,10 @@ You need to open a repository that is registered on the server. The members are 
 | `New task`, `Tasks` | Assign work to the server, see verification results, approve or reject |
 | `Ask` | Questions answered from the registered repositories |
 | `Know-how` | Search cases, correct lessons, handle entries that need review, add and approve rules |
-| `Members` | People and AI teammates. Register or stop an AI teammate, reissue its key |
+| `Members` | People and AI teammates. Add people and AI teammates, stop them, reissue keys |
 | `Repositories` | Add, change and remove repositories, see their update status, manage Git sign-in details |
 | `AI connections` | Register local AI, cloud AI, OpenRouter or an OpenAI-compatible API, choose the AI for the main AI, the know-how AI and each teammate, and set allowed transfers |
-| `Projects` | Modules and owners, know-how flow, effect of know-how, Secure Coding results |
+| `Projects` | Create a project, choose its team and areas, know-how flow, effect of know-how, Secure Coding results |
 | `Skills` | Approve automatically drafted procedures |
 | `Sent outside` | Log of requests sent to external AI services |
 | `Messenger` | Issue a link code, remove a link |

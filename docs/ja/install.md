@@ -66,8 +66,8 @@ sandbox:
 ### 2.1 インストール
 
 ```bash
-git clone https://github.com/essetest/teamcode.git
-cd teamcode
+git clone https://github.com/essetest/teamcode.git teamcode-src
+cd teamcode-src
 scripts/pc-setup.sh --embed
 ```
 
@@ -140,7 +140,7 @@ TEAMCODE_LLM_URL=http://<アドレス>:<ポート> TEAMCODE_LLM_KEY=<キー> scr
 
 ### 2.5 VS Code を接続する
 
-1. 拡張機能ビュー → `...` → VSIX からのインストール → `vscode-extension/team-code-0.2.1.vsix`
+1. 拡張機能ビュー → `...` → VSIX からのインストール → `vscode-extension/team-code-0.2.2.vsix`
 2. F1 → `Team Code: サーバー接続` → `http://127.0.0.1:18000` → API キーを入力
 3. API キーは `~/teamcode/teamcode.sh key` で確認できます。AI サービスのキーではなく、TeamCode に接続するためのキーです
 4. メイン AI が接続されていないと表示されたら、`AI接続設定`を選びます
@@ -153,8 +153,8 @@ TEAMCODE_LLM_URL=http://<アドレス>:<ポート> TEAMCODE_LLM_KEY=<キー> scr
 ### 3.1 イメージの準備
 
 ```bash
-git clone https://github.com/essetest/teamcode.git
-cd teamcode
+git clone https://github.com/essetest/teamcode.git teamcode-src
+cd teamcode-src
 scripts/build-images.sh
 ```
 

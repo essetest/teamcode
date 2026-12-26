@@ -38,8 +38,8 @@
 - 일부는 추정값. 근거와 상세 조건: [최소 환경](docs/ko/install.md#최소-환경)
 
 ```bash
-git clone https://github.com/essetest/teamcode.git
-cd teamcode
+git clone https://github.com/essetest/teamcode.git teamcode-src
+cd teamcode-src
 scripts/pc-setup.sh
 ```
 

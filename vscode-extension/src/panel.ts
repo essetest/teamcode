@@ -188,7 +188,9 @@ export class ChatPanel implements vscode.WebviewViewProvider {
         if (await vscode.window.showWarningMessage(this.talk.get(Number(m.id))?.bot ? T("질문과 답 삭제") : T("이 글을 모두에게서 삭제"), { modal: true }, T("삭제")) === T("삭제")) await this.talk.remove(Number(m.id));
         return;
       case "talkNote": await vscode.commands.executeCommand("teamcode.knowledge.add", this.talk.note(Number(m.id))); return;
-      case "talkTask": await vscode.commands.executeCommand("teamcode.task.new", undefined, this.talk.get(Number(m.id))?.text); return;
+      case "talkTask": await vscode.commands.executeCommand("teamcode.task.new", undefined, this.talk.get(Number(m.id))?.text, Number(m.id)); return;
+      case "taskOpen": case "taskApprove": case "taskReject": case "taskApply":
+        await vscode.commands.executeCommand(`teamcode.task.${m.type.slice(4).toLowerCase()}`, { task: { id: String(m.id) } }); return;
       case "talkAsk": {
         const x = this.talk.get(Number(m.id));
         if (!x) return;

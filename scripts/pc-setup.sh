@@ -17,6 +17,10 @@ if [[ -z $L && ! -f $H/.env && -t 0 && -t 1 ]]; then      # 처음 설치: 언�
   read -rp "Language / 언어 / 言語   1) 한국어  2) English  3) 日本語 [1]: " a; case $a in 2|en) L=en ;; 3|ja) L=ja ;; *) L=ko ;; esac
 fi
 export TEAMCODE_SHOW_LANG=${L:-ko}
+# 소스를 홈 폴더에 teamcode 라는 이름으로 받으면 설치 폴더(~/teamcode)와 겹침. 이미 그렇게 설치한 경우는 그대로 사용
+if [[ ! -f $H/.env && -e $H && $(cd "$H" && pwd -P) == "$(pwd -P)" ]]; then
+  say "소스 폴더와 설치 폴더가 같음: $H. 소스 폴더의 이름을 바꾼 뒤 다시 실행: cd ~ && mv $root ${root}-src && cd ${root}-src && scripts/pc-setup.sh" "The source folder and the install folder are the same: $H. Rename the source folder and run again: cd ~ && mv $root ${root}-src && cd ${root}-src && scripts/pc-setup.sh" "ソースフォルダーとインストール先が同じです: ${H}。ソースフォルダーの名前を変えて再実行してください: cd ~ && mv $root ${root}-src && cd ${root}-src && scripts/pc-setup.sh"; exit 1
+fi
 if ! docker info >/dev/null 2>&1; then
   if ((mac)); then say "Docker Desktop 실행 필요" "Start Docker Desktop first" "Docker Desktop を起動してください"; else say "Docker Desktop 실행과 WSL 연동 설정 필요 (Settings > Resources > WSL integration)" "Start Docker Desktop and turn on WSL integration (Settings > Resources > WSL integration)" "Docker Desktop の起動とWSL連携の設定が必要です (Settings > Resources > WSL integration)"; fi; exit 1
 fi

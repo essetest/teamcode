@@ -24,7 +24,7 @@ from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import client, connect, curate, db, duty, gitauth, gitops, harvest, i18n, index, knowhow, llm, mcp, members, providers, repos, secure, sessions, talk, team
+from . import client, connect, curate, db, duty, gitauth, gitops, harvest, i18n, index, knowhow, llm, mcp, members, projects, providers, repos, secure, sessions, talk, team
 from . import __version__
 from .config import data_path, load, vpn_first
 from .i18n import record, tr, tr_keys
@@ -338,6 +338,7 @@ class TaskIn(BaseModel):
     target: str | None = Field(None, pattern=r"^[A-Za-z_][\w.$]*$")
     ref: str | None = Field(None, pattern=r"^[A-Za-z0-9][\w./-]*$")
     assignee: str | None = Field(None, max_length=40)       # AI 팀원 이름. 생략 시 서버 AI
+    talk_id: int | None = None                  # 팀 대화의 글에서 맡긴 경우 그 글 번호
 
 
 class DiffIn(BaseModel):
@@ -382,6 +383,8 @@ def create_task(b: TaskIn, u: dict = Depends(need("user", "reviewer", "admin")))
            tid, u["id"], repo["id"], b.kind, b.source, mask(b.instruction), b.target, b.ref,
            "queued" if b.source == "agent" else "open", who and who["id"])
     db.audit(u["name"], "task.create", tid, repo=b.repo, kind=b.kind, assignee=who and who["name"])
+    if b.source == "agent":
+        talk.card(u, who, repo["id"], tid, b.talk_id)
     return {"id": tid}
 
 
@@ -859,6 +862,28 @@ def edit_member(mid: int, b: MemberEdit, u: dict = Depends(user_of)):
     return _guard(members.change, u["name"], mid, b.action, b.model, b.about, b.repos)
 
 
+class PersonIn(BaseModel):
+    name: str = Field(min_length=1, max_length=40)
+    role: Literal["user", "reviewer", "admin", "auditor"] = "user"
+    repos: list[str] = Field(default_factory=list, max_length=200)
+
+
+class PersonEdit(BaseModel):
+    action: Literal["on", "off", "key", "edit"]
+    role: Literal["user", "reviewer", "admin", "auditor"] | None = None
+    repos: list[str] | None = Field(None, max_length=200)
+
+
+@app.post("/api/people", status_code=201)
+def add_person(b: PersonIn, u: dict = Depends(need("admin"))):
+    return _guard(members.add_person, u["name"], b.name, b.role, b.repos)
+
+
+@app.post("/api/people/{mid}")
+def edit_person(mid: int, b: PersonEdit, u: dict = Depends(need("admin"))):
+    return _guard(members.change_person, u["name"], mid, b.action, b.role, b.repos)
+
+
 # ── 팀 대화 ────────────────────────────────────────────
 class CodeRef(BaseModel):
     path: str = Field(min_length=1, max_length=1000)
@@ -1014,6 +1039,50 @@ class ImpactIn(BaseModel):
     symbols: list[str] = Field(default_factory=list, max_length=50)
     diff: str = Field("", max_length=2_000_000)
     session_id: str | None = None
+
+
+class ProjectIn(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    repos: list[str] = Field(default_factory=list, max_length=500)
+    people: list[str] = Field(default_factory=list, max_length=1000)
+    drop: list[str] = Field(default_factory=list, max_length=1000)
+
+
+class ModuleIn(BaseModel):
+    repo: str
+    name: str = Field(min_length=1, max_length=100)
+    paths: list[str] = Field(min_length=1, max_length=100)
+    owners: list[str] = Field(default_factory=list, max_length=100)
+
+
+@app.get("/api/projects")
+def list_projects(u: dict = Depends(user_of)):
+    return projects.listing(repo_ids(u), u["role"] in ("admin", "auditor"))
+
+
+@app.post("/api/projects", status_code=201)
+def add_project(b: ProjectIn, u: dict = Depends(need("admin"))):
+    return _guard(projects.save, u["name"], None, b.name, b.repos, b.people)
+
+
+@app.post("/api/projects/{pid}")
+def edit_project(pid: int, b: ProjectIn, u: dict = Depends(need("admin"))):
+    return _guard(projects.save, u["name"], pid, b.name, b.repos, b.people, b.drop)
+
+
+@app.delete("/api/projects/{pid}")
+def remove_project(pid: int, u: dict = Depends(need("admin"))):
+    return _guard(projects.remove, u["name"], pid)
+
+
+@app.post("/api/modules", status_code=201)
+def save_module(b: ModuleIn, u: dict = Depends(need("admin"))):
+    return _guard(projects.save_module, u["name"], b.repo, b.name, b.paths, b.owners)
+
+
+@app.delete("/api/modules/{mid}")
+def remove_module(mid: int, u: dict = Depends(need("admin"))):
+    return _guard(projects.remove_module, u["name"], mid)
 
 
 @app.get("/api/overview")

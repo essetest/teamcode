@@ -3,7 +3,7 @@
   "displayName": "Team Code",
   "description": "%description%",
   "publisher": "teamcode",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "private": true,
   "engines": {
     "vscode": "^1.106.0"
@@ -12,6 +12,7 @@
     "Chat",
     "Programming Languages"
   ],
+  "icon": "media/icon.png",
   "main": "./dist/extension.js",
   "extensionKind": [
     "workspace"

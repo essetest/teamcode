@@ -40,8 +40,8 @@ Minimum requirements when you use an external AI or a model on another machine, 
 - Some of these numbers are estimates. For the details and where they come from, see [Minimum requirements](docs/en/install.md#minimum-requirements)
 
 ```bash
-git clone https://github.com/essetest/teamcode.git
-cd teamcode
+git clone https://github.com/essetest/teamcode.git teamcode-src
+cd teamcode-src
 scripts/pc-setup.sh
 ```
 

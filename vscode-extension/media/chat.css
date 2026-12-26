@@ -64,7 +64,7 @@ button.icon { border: 0; background: none; color: var(--vscode-descriptionForegr
 .msg { padding: 8px 0 8px 10px; border-left: 2px solid transparent; margin: 4px 0 } .msg.called { border-left-color: var(--vscode-editorWarning-foreground) } .msg.mine { border-left-color: var(--vscode-focusBorder) }
 .by { display: flex; gap: 6px; align-items: baseline } .time { font-size: .85em; color: var(--vscode-descriptionForeground) } .tag { font-size: .78em; padding: 0 5px; border: 1px solid var(--vscode-panel-border); border-radius: 8px; color: var(--vscode-descriptionForeground) }
 .quote { font-size: .9em; color: var(--vscode-descriptionForeground); border-left: 2px solid var(--vscode-panel-border); padding-left: 6px; margin: 2px 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
-.acts { display: flex; gap: 6px; opacity: 0 } .msg:hover .acts, .acts:focus-within { opacity: 1 } .acts button { border: 0; background: none; color: var(--vscode-textLink-foreground); font-size: .88em; padding: 0 6px 0 0 }
+.acts { display: flex; gap: 6px; opacity: 0 } .msg:hover .acts, .acts:focus-within, .acts.on { opacity: 1 } .acts button { border: 0; background: none; color: var(--vscode-textLink-foreground); font-size: .88em; padding: 0 6px 0 0 }
 summary { overflow-wrap: anywhere }
 /* 대화할 AI 와 노하우 */
 #models { display: flex; gap: 4px; overflow-x: auto; padding: 6px 12px; border-bottom: 1px solid var(--vscode-panel-border) } #models.away { display: none }

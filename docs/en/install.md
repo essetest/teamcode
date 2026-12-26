@@ -66,8 +66,8 @@ All server programs run in Docker containers. The one exception is the model ser
 ### 2.1 Install
 
 ```bash
-git clone https://github.com/essetest/teamcode.git
-cd teamcode
+git clone https://github.com/essetest/teamcode.git teamcode-src
+cd teamcode-src
 scripts/pc-setup.sh --embed
 ```
 
@@ -140,7 +140,7 @@ TEAMCODE_LLM_URL=http://<address>:<port> TEAMCODE_LLM_KEY=<key> scripts/pc-setup
 
 ### 2.5 Connect VS Code
 
-1. Extensions view → `...` → Install from VSIX → `vscode-extension/team-code-0.2.1.vsix`
+1. Extensions view → `...` → Install from VSIX → `vscode-extension/team-code-0.2.2.vsix`
 2. F1 → `Team Code: Connect to server` → `http://127.0.0.1:18000` → enter the API key
 3. Show the API key with `~/teamcode/teamcode.sh key`. This is the key for TeamCode, not for an AI service
 4. If a message says that the main AI is not connected, choose `AI Connection Settings`
@@ -153,8 +153,8 @@ TEAMCODE_LLM_URL=http://<address>:<port> TEAMCODE_LLM_KEY=<key> scripts/pc-setup
 ### 3.1 Prepare the images
 
 ```bash
-git clone https://github.com/essetest/teamcode.git
-cd teamcode
+git clone https://github.com/essetest/teamcode.git teamcode-src
+cd teamcode-src
 scripts/build-images.sh
 ```
 

@@ -99,6 +99,21 @@ def _insert(repo_id: int, user_id: int | None, to_id: int | None, text: str, ref
                   repo_id, user_id, to_id, text, db.j(refs), mentions, reply_to, via_ai, state)["id"]
 
 
+TASK = {"queued": "작업 대기", "running": "작업 중", "verifying": "빌드와 시험 확인 중", "review": "작업 완료. 사람의 검토 대기", "approved": "작업 승인됨", "rejected": "작업 반려됨", "failed": "작업 실패"}
+
+
+def card(u: dict, who: dict | None, repo_id: int, tid: str, from_id: int | None = None) -> None:
+    """맡긴 작업을 대화에 표시. 1:1 대화에서 맡겼으면 그 대화에만, 그 밖에는 전체 대화방에 AI 팀원의 글로. 진행 상태는 조회할 때 채움."""
+    src = db.row("SELECT * FROM talks WHERE id=%s AND repo_id=%s", from_id, repo_id) if from_id and visible(u, repo_id, from_id) else None
+    peer = None
+    if src and src["to_id"]:
+        peer = src["to_id"] if src["user_id"] == u["id"] else src["user_id"]
+    if not (who or src):                        # 담당 없는 작업은 대화에서 맡긴 경우만 표시
+        return
+    db.run("INSERT INTO talks(repo_id,user_id,to_id,text,reply_to,bot,task_id) VALUES (%s,%s,%s,%s,%s,'task',%s)",
+           repo_id, u["id"] if peer else who and who["id"], peer, f"작업 {tid}", src and src["id"], tid)
+
+
 def remove(u: dict, mid: int) -> None:
     """본인이 쓴 글의 내용 삭제. 자리는 남김."""
     if not db.run("""UPDATE talks SET text='', refs='[]', state='deleted', rev=nextval('talks_rev'), updated_at=now()
@@ -119,10 +134,10 @@ def visible(u: dict, repo_id: int, mid: int) -> bool:
 def listing(u: dict, repo_id: int, after: int = 0, bots: bool = False) -> dict:
     """after 이후 새 글과 바뀐 글. 동시에 저장 중이던 글이 빠지지 않도록 최근 10초는 다시 전달하므로 받는 쪽은 번호로 합침.
     bots: 노하우 대화 포함. 확장 0.1.8 이상이 요청."""
-    out = db.named(f"""SELECT * FROM (SELECT t.id, t.rev, coalesce(a.name, %(main)s) AS "from", coalesce(a.kind, 'ai') AS kind, b.name AS "to", t.text, t.refs, t.reply_to, t.via_ai, t.bot, t.cases,
+    out = db.named(f"""SELECT * FROM (SELECT t.id, t.rev, coalesce(a.name, %(main)s) AS "from", coalesce(a.kind, 'ai') AS kind, b.name AS "to", t.text, t.refs, t.reply_to, t.via_ai, t.bot, t.cases, k.id AS task, k.status AS task_state, split_part(k.instruction, E'\\n', 1) AS task_text, k.error AS task_error, w.name AS task_by,
         CASE WHEN t.state='writing' AND t.updated_at < now() - interval '15 minutes' THEN 'failed' ELSE t.state END AS state,
         coalesce(t.user_id=%(me)s, false) AS mine, %(me)s = ANY(t.mentions) AS called, t.created_at
-        FROM talks t LEFT JOIN users a ON a.id=t.user_id LEFT JOIN users b ON b.id=t.to_id
+        FROM talks t LEFT JOIN users a ON a.id=t.user_id LEFT JOIN users b ON b.id=t.to_id LEFT JOIN tasks k ON k.id=t.task_id LEFT JOIN users w ON w.id=k.user_id
         WHERE t.repo_id=%(r)s AND {_SEEN} AND (%(bots)s OR t.bot IS DISTINCT FROM 'knowhow') AND (t.rev > %(after)s OR %(after)s > 0 AND t.updated_at > now() - interval '10 seconds')
         ORDER BY t.id DESC LIMIT 300) x ORDER BY id""", me=u["id"], r=repo_id, after=after, bots=bots, main=members.SERVER_AI)
     for m in out:
@@ -135,7 +150,10 @@ def _localize(m: dict) -> None:
     """서버가 쓴 글(정리 알림, 실패 안내)만 조회하는 사람의 언어로. 사람과 AI 가 쓴 글은 그대로."""
     if m["from"] == members.SERVER_AI:
         m["from"] = tr(members.SERVER_AI)
-    if m["bot"] == "note" and "\n" in m["text"]:
+    state, (text, error, by) = m["task_state"], (m.pop(k) for k in ("task_text", "task_error", "task_by"))
+    if m["bot"] == "task" and m["state"] == "ok":
+        m["text"] = f"**{tr(TASK.get(state, state))}** · {by}\n\n{text[:300]}" + (f"\n\n{tr(error[:300])}" if state == "failed" and error else "")
+    elif m["bot"] == "note" and "\n" in m["text"]:
         head, rest = m["text"].split("\n", 1)
         m["text"] = tr(head + "\n") + rest
     elif m["state"] == "failed":

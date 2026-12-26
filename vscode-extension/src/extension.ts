@@ -75,10 +75,15 @@ export async function activate(ctx: vscode.ExtensionContext) {
   const timer = setInterval(() => void rec.flush(), 30_000);                      // 서버 복구 후 밀린 기록 전송
   ctx.subscriptions.push({ dispose: () => clearInterval(timer) });
 
+  /** 이 PC 에 TeamCode 를 설치한 경우 그 주소를 기본값으로 표시. */
+  const local = async () => {
+    const at = "http://127.0.0.1:18000";
+    try { return (await (await fetch(at, { signal: AbortSignal.timeout(1000) })).text()).includes("<title>TeamCode") ? at : ""; } catch { return ""; }
+  };
   on("teamcode.connect", async () => {
     // 개발서버의 VS Code 에는 서버 주소가 미리 설정되어 키만 입력
     const fixed = vscode.workspace.getConfiguration("teamcode").get<string>("serverUrl", "");
-    const url = fixed || await vscode.window.showInputBox({ title: T("TeamCode 서버 주소 (VPN 전용 서버는 VPN 연결 후 입력)"), value: gw.url || "https://teamcode.internal", ignoreFocusOut: true });
+    const url = fixed || await vscode.window.showInputBox({ title: T("TeamCode 서버 주소 (VPN 전용 서버는 VPN 연결 후 입력)"), value: gw.url || (await local()) || "https://teamcode.internal", ignoreFocusOut: true });
     if (!url) return;
     if (!fixed && !safeUrl(url) && await vscode.window.showWarningMessage(T("암호화하지 않은 연결(http)입니다. API 키와 코드가 네트워크에 그대로 전송됩니다."),
       { modal: true, detail: T("https 주소 사용 권장") }, T("계속")) !== T("계속")) return;
@@ -236,7 +241,7 @@ export async function activate(ctx: vscode.ExtensionContext) {
   // ── 팀원과 작업 ───────────────────────────────────────
   type T = { task: { id: string } };
   on("teamcode.team.refresh", () => team.refresh());
-  on("teamcode.task.new", (_?: unknown, text?: string) => team.assign(typeof text === "string" ? text : ""));
+  on("teamcode.task.new", (_?: unknown, text?: string, talk?: number) => team.assign(typeof text === "string" ? text : "", typeof talk === "number" ? talk : undefined));
   on("teamcode.task.open", (n: T) => team.open(n.task.id));
   on("teamcode.task.approve", (n: T) => team.review(n.task.id, true));
   on("teamcode.task.reject", (n: T) => team.review(n.task.id, false));

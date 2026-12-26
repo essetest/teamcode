@@ -54,6 +54,23 @@ def test_tokens():
     assert "할인" in index.tokens("할인율이")
 
 
+def test_edit_keeps_java_syntax():
+    """메서드 첫 줄을 빼고 old 를 지정해 메서드가 겹친 수정: 되돌리고 알림. 같은 수정을 다시 요청하면 적용."""
+    from types import SimpleNamespace
+
+    from teamcode.agent import Agent
+    good = "class A {\n    int f(int a) {\n        return a;\n    }\n}\n"
+    bad = good.replace("        return a;\n    }", "    int f(int a) {\n        return a + 1;\n    }")
+    assert index.java_error(good) is None and index.java_error(bad)
+    a = SimpleNamespace(refused=set())
+    Agent._syntax(a, "A.java", good, good.replace("a;", "a + 1;"))
+    with pytest.raises(ValueError, match="적용 안 함"):
+        Agent._syntax(a, "A.java", good, bad)
+    Agent._syntax(a, "A.java", good, bad)
+    Agent._syntax(a, "A.java", bad, bad + "}")      # 이미 깨진 파일은 고치는 중일 수 있으므로 막지 않음
+    Agent._syntax(a, "a.txt", good, bad)
+
+
 def test_java_chunks():
     src = "class A {\n int x;\n void f() { g(1); new B(); }\n class In { void h() {} }\n}\n"
     c = {x["symbol"]: x for x in index.chunk_file("A.java", src)}

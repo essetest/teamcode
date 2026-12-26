@@ -337,13 +337,20 @@ function caseList(m) {
 function msgRow(m) {
   const time = new Date(m.created_at), today = time.toDateString() === new Date().toDateString();
   const row = el("article", `msg ${m.mine ? "mine" : ""} ${m.called ? "called" : ""}`), body = el("div", "answer"), q = m.reply_to && msgs.get(m.reply_to);
-  row.append(el("div", "by", null, el("b", "", m.bot === "knowhow" && !m.mine ? T("노하우") : m.bot === "note" ? T("자동 정리") : m.from), ...(m.kind === "ai" && !m.bot ? [el("span", "tag", "AI")] : []), ...(m.via_ai ? [el("span", "tag", T("AI 가 대신 작성"))] : []), el("span", "time", today ? time.toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit" }) : time.toLocaleString(LOCALE, { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }))));
+  row.append(el("div", "by", null, el("b", "", m.bot === "knowhow" && !m.mine ? T("노하우") : m.bot === "note" ? T("자동 정리") : m.from), ...(m.kind === "ai" && (!m.bot || m.bot === "task") ? [el("span", "tag", "AI")] : []), ...(m.via_ai ? [el("span", "tag", T("AI 가 대신 작성"))] : []), el("span", "time", today ? time.toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit" }) : time.toLocaleString(LOCALE, { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }))));
   if (q && q.state !== "deleted" && m.bot !== "knowhow") row.append(el("div", "quote", `${q.from}: ${q.text.replace(/\s+/g, " ").slice(0, 80)}`));
   if (m.state === "deleted") { row.append(el("div", "note", T("삭제한 글"))); return row; }
   if (m.state === "writing") { row.append(el("div", "note", T("답변 작성 중…"))); return row; }
   if (m.state === "failed") body.append(el("p", "bad", m.text || T("답하지 못함: 서버가 도중에 중단됨. 다시 질문"))); else render(body, m.bot === "note" ? m.text.split("\n")[0] : m.text);
   row.append(body);
   if (m.cases?.length) row.append(...caseList(m));
+  if (m.task) {
+    const on = (text, type) => btn(text, () => send({ type, id: m.task })), acts = el("div", "acts on", null, on(T("결과 보기"), "taskOpen"));
+    if (m.task_state === "review") acts.append(on(T("승인하기"), "taskApprove"), on(T("반려하기"), "taskReject"));
+    if (m.task_state === "approved") acts.append(on(T("내 폴더에 적용"), "taskApply"));
+    row.append(acts);
+    return row;
+  }
   if (m.bot) { row.append(...(m.mine ? [el("div", "acts", null, btn(T("다시 질문"), () => { input.value = m.text; grow(); input.focus(); }), btn(T("삭제"), () => send({ type: "talkRemove", id: m.id })))] : [])); return row; }
   for (const r of m.refs) row.append(el("details", "", null, el("summary", "", r.path.endsWith(".diff") ? T("바꾼 내용") : `${r.path}:${r.start}-${r.end}`), ...(r.path.endsWith(".diff") ? [] : [link(r.path, r.start, T("내 폴더에서 열기"))]), el("pre", "", null, el("code", "", r.code))));
   const go = (text, title, fn) => { const x = btn(text, fn); x.title = title; return x; };

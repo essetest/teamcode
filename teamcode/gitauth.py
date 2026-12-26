@@ -31,7 +31,7 @@ from .vault import seal, unseal
 BUILTIN = "http://git:3000"                      # 내장 Git 서버의 컨테이너 주소
 # 등록 화면의 선택 항목. user: 사용자 이름을 비웠을 때 쓰는 값
 SERVICES = [
-    {"id": "github", "title": "GitHub", "url": "https://github.com/", "user": "x-access-token", "note": "토큰 발급: GitHub → Settings → Developer settings → Personal access tokens. 대상 저장소의 Contents 읽기 권한 필요"},
+    {"id": "github", "title": "GitHub", "url": "https://github.com/", "user": "x-access-token", "note": "토큰 발급: GitHub → Settings → Developer settings → Personal access tokens → Fine-grained tokens. Repository access 에서 대상 저장소 선택, Permissions 에서 Contents 를 Read-only 로 지정"},
     {"id": "gitlab", "title": "GitLab", "url": "https://gitlab.com/", "user": "oauth2", "note": "토큰 발급: GitLab → Access tokens. read_repository 권한 필요. 사내 GitLab 은 주소를 사내 서버로 변경"},
     {"id": "bitbucket", "title": "Bitbucket", "url": "https://bitbucket.org/", "user": "x-token-auth", "note": "저장소 Access token 은 사용자 이름을 비워 둠. 계정의 API token 은 사용자 이름에 x-bitbucket-api-token-auth 입력"},
     {"id": "gitea", "title": "Gitea · Forgejo", "url": "https://", "user": "git", "note": "토큰 발급: Gitea → 설정 → 애플리케이션. 저장소 읽기 권한 필요"},

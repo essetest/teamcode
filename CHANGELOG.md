@@ -4,6 +4,19 @@
 
 ## English
 
+### 0.2.1.3 (2026-12-27)
+
+- You can add people, create projects, choose their team and set areas with owners in the web interface. Before, this needed commands on the server
+- Home shows a short getting-started list for administrators until AI, repository, members and project are ready
+- When you assign a team chat message to an AI teammate, its progress and result now appear in the chat, with buttons to see the result, approve it and apply it to your folder
+- The sign-in page and the guides use a fixed download address for the VS Code extension: `/downloads/team-code.vsix`
+- The extension fills in the server address when TeamCode runs on the same PC, and has an icon
+- Server-run AI teammates no longer save an edit that breaks the syntax of a Java file. They see where it breaks and try again
+- The GitHub token guide now describes fine-grained tokens and the permission they need
+- The installer stops with an explanation if the source folder and the install folder are the same. The guides now clone into `teamcode-src`
+- `samples/stock-demo` is a small Java project for practice
+- The database gets one new column and a trigger. The VS Code extension is 0.2.2
+
 ### 0.2.1.2 (2026-12-26)
 
 - You can register repositories in the web interface: GitHub, GitLab, Bitbucket, any other Git over HTTPS or SSH, the built-in Git server, and folders on the server
@@ -135,6 +148,19 @@ Security release. Upgrade from 0.1.1 is recommended.
 
 ## 日本語
 
+### 0.2.1.3 (2026-12-27)
+
+- 人のメンバーの登録、プロジェクトの作成、チームと担当範囲の指定が Web 画面でできます。これまではサーバーでのコマンドが必要でした
+- AI、リポジトリ、メンバー、プロジェクトの準備が終わるまで、管理者のホームに開始手順を表示します
+- チームチャットのメッセージを AI メンバーに依頼すると、進行状況と結果がチャットに表示されます。結果の確認、承認、自分のフォルダーへの適用もチャットからできます
+- VS Code 拡張機能のダウンロード先を `/downloads/team-code.vsix` に統一しました
+- 同じ PC で TeamCode が動いている場合、拡張機能がサーバーのアドレスを自動で入力します。アイコンも追加しました
+- サーバーで動く AI は、Java ファイルの構文を壊す修正を保存しません。壊れる位置を確認してやり直します
+- GitHub トークンの案内を、fine-grained トークンと必要な権限の説明に変更しました
+- ソースフォルダーとインストール先が同じ場合、インストーラーが理由を表示して停止します。案内のクローン先は `teamcode-src` に変更しました
+- 練習用の小さな Java プロジェクト `samples/stock-demo` を追加しました
+- データベースに列 1 つとトリガーを追加します。VS Code 拡張機能は 0.2.2 です
+
 ### 0.2.1.2 (2026-12-26)
 
 - Web 画面でリポジトリを登録できます。GitHub、GitLab、Bitbucket、その他の Git（HTTPS、SSH）、内蔵 Git サーバー、サーバーのフォルダーに対応します
@@ -265,6 +291,19 @@ Security release. Upgrade from 0.1.1 is recommended.
 - AI メンバー: サーバー、VS Code、MCP 経由
 
 ## 한국어
+
+### 0.2.1.3 (2026-12-27)
+
+- 웹 화면에서 사람 팀원 등록, 프로젝트 만들기, 팀 구성, 담당 구역 지정 가능. 이전에는 서버에서 명령 실행 필요
+- AI, 저장소, 팀원, 프로젝트가 준비될 때까지 관리자 홈에 시작 순서 표시
+- 팀 채팅의 글을 AI 팀원에게 맡기면 진행 상태와 결과가 채팅방에 표시. 채팅방에서 바로 결과 보기, 승인, 내 폴더에 적용 가능
+- VS Code 확장의 내려받기 주소 고정: `/downloads/team-code.vsix`
+- 같은 PC에서 TeamCode가 실행 중이면 확장이 서버 주소를 자동 입력. 확장 아이콘 추가
+- 서버에서 일하는 AI가 Java 문법을 깨는 수정을 저장하지 않고, 깨진 위치를 확인한 뒤 다시 수정
+- GitHub 토큰 안내를 fine-grained 토큰과 필요한 권한 기준으로 변경
+- 소스 폴더와 설치 폴더가 같으면 설치 프로그램이 이유를 알리고 중단. 안내의 내려받기 폴더를 `teamcode-src`로 변경
+- 연습용 Java 프로젝트 `samples/stock-demo` 추가
+- DB 열 1개와 트리거 추가. VS Code 확장은 0.2.2
 
 ### 0.2.1.2 (2026-12-26)
 

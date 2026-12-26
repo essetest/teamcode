@@ -82,7 +82,7 @@ class Agent:
         self.repo, self.kind, self.version = repo, kind, version
         self.ws = Workspace(repo, commit, task_id)
         self.ctx = {"user_id": user_id, "repo_id": repo["id"], "purpose": "위임 작업", "ref": task_id}
-        self.before_edit, self.checked = before_edit or (lambda *a: ""), set()
+        self.before_edit, self.checked, self.refused = before_edit or (lambda *a: ""), set(), set()
         self.on_step = on_step or (lambda *a: None)
         self.deadline = time.monotonic() + self.cfg.max_minutes * 60
         self.steps, self.summary, self.errors = 0, "", {}
@@ -137,8 +137,21 @@ class Agent:
         if n != 1:
             raise ValueError(f"old 일치 {n}건. 정확히 1건이 되도록 앞뒤 줄 포함 필요")
         after = text.replace(old, new)
+        self._syntax(path, text, after)
         self._write(path, after)
         return "수정 완료" + self._caution(path, new) + self._secure(path, text, after)
+
+    def _syntax(self, path: str, before: str, after: str) -> None:
+        """정상이던 Java 파일의 문법을 깨는 수정은 한 번 되돌려 알림. 같은 수정을 다시 요청하면 적용(문법 분석기의 한계 대비)."""
+        if not path.endswith(".java") or (path, after) in self.refused:
+            return
+        line = index.java_error(after)
+        if line is None or index.java_error(before) is not None:
+            return
+        self.refused.add((path, after))
+        near = "\n".join(f"{i}: {s}" for i, s in enumerate(after.splitlines(), 1) if line - 3 <= i <= line + 3)
+        raise ValueError(f"적용 안 함. 이렇게 바꾸면 {line}행 근처에서 Java 문법이 깨짐. old 에 넣은 줄은 new 로 모두 바뀜. "
+                         f"메서드 전체를 바꾸려면 old 에도 메서드 첫 줄부터 닫는 괄호까지 포함\n바꾼 뒤 모습:\n{near}")
 
     def t_write_file(self, path: str, content: str) -> str:
         p = self.ws.path(path)

@@ -40,8 +40,8 @@
 - 一部は推定値です。根拠と詳しい条件は[最小環境](docs/ja/install.md#最小環境)をご覧ください
 
 ```bash
-git clone https://github.com/essetest/teamcode.git
-cd teamcode
+git clone https://github.com/essetest/teamcode.git teamcode-src
+cd teamcode-src
 scripts/pc-setup.sh
 ```
 
