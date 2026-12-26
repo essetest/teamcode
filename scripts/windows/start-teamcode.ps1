@@ -4,6 +4,8 @@ $ErrorActionPreference = "Stop"
 New-Item -ItemType Directory -Force $StateDir | Out-Null
 $health = "http://127.0.0.1:$LlmPort/health"
 function Test-Model { try { (Invoke-WebRequest $health -UseBasicParsing -TimeoutSec 2).StatusCode -eq 200 } catch { $false } }
+# Docker·WSL 이 연 포트는 Windows 의 연결 목록에 나오지 않으므로 직접 열어 보고 확인
+function Test-PortFree { try { $l = New-Object Net.Sockets.TcpListener ([Net.IPAddress]::Loopback, $LlmPort); $l.Start(); $l.Stop(); $true } catch { $false } }
 
 cmd /c "docker info >nul 2>nul"
 if ($LASTEXITCODE -ne 0) { throw (T "Docker Desktop 실행 후 다시 시도" "Start Docker Desktop and try again" "Docker Desktop を起動してからやり直してください") }
@@ -17,7 +19,7 @@ if ($needed -eq "no") { Write-Host (T "모델 서버: 사용하지 않음 (다�
 elseif (Test-Model) { Write-Host (T "모델 서버: 이미 실행 중" "Model server: already running" "モデルサーバー: 既に実行中") }
 else {
     foreach ($f in $Server, $Model) { if (-not (Test-Path $f)) { throw (T "파일 없음: $f (settings.ps1 확인). $other" "File not found: $f (check settings.ps1). $other" "ファイルなし: $f (settings.ps1 を確認)。$other") } }
-    if (Get-NetTCPConnection -State Listen -LocalPort $LlmPort -ErrorAction SilentlyContinue) { throw (T "$LlmPort 포트를 다른 프로그램이 사용 중. 그 프로그램을 끄거나 설치 매뉴얼 10장대로 포트 변경" "Port $LlmPort is used by another program. Stop it, or change the port as in chapter 10 of the installation manual" "ポート $LlmPort を別のプログラムが使用中です。終了するか、インストールマニュアル10章のとおりにポートを変更してください") }
+    if ((Get-NetTCPConnection -State Listen -LocalPort $LlmPort -ErrorAction SilentlyContinue) -or -not (Test-PortFree)) { throw (T "$LlmPort 포트를 다른 프로그램이 사용 중. 그 프로그램을 끄거나 설치 매뉴얼 10장대로 포트 변경" "Port $LlmPort is used by another program. Stop it, or change the port as in chapter 10 of the installation manual" "ポート $LlmPort を別のプログラムが使用中です。終了するか、インストールマニュアル10章のとおりにポートを変更してください") }
     $free = [int](nvidia-smi --query-gpu=memory.free --format=csv,noheader,nounits | Select-Object -First 1)
     if ($free -lt $NeedMiB) { throw (T "GPU 메모리 부족: 여유 $free MiB, 필요 $NeedMiB MiB. GPU를 쓰는 다른 프로그램 종료 후 다시 시도. $other" "Not enough GPU memory: $free MiB free, $NeedMiB MiB needed. Close other programs that use the GPU and try again. $other" "GPUメモリ不足: 空き $free MiB, 必要 $NeedMiB MiB。GPUを使う別のプログラムを終了してからやり直してください。$other") }
     $env:PATH = "$CudaDll;$env:PATH"

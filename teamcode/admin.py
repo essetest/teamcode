@@ -96,7 +96,7 @@ def grant(a):
     for u in a.users:
         n = db.run("""INSERT INTO repo_members SELECT r.id, u.id FROM repos r, users u WHERE r.name=%s AND u.name=%s
                       ON CONFLICT DO NOTHING""", a.repo, u)
-        say(f"{a.repo} ← {u}: {'권한 부여' if n else '변경 없음(이름 확인)'}")
+        say(f"{a.repo} ← {u}:", "권한 부여" if n else "변경 없음(이름 확인)")
         db.audit("admin-cli", "repo.grant", a.repo, user=u)
 
 

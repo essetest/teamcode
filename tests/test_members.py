@@ -213,6 +213,7 @@ def test_vscode_duty(env, monkeypatch):
     assert worker.claim() is None                                                          # 제출 전에는 서버가 가져가지 않음
     cfg = get(ai, "/api/client/config")
     assert "근무 상태" in cfg["system"] and "주문 담당" in cfg["system"] and "근무 상태" not in get(dev, "/api/client/config")["system"]
+    assert "Answer language: English" in get({**dev, "X-TeamCode-Lang": "en"}, "/api/client/config")["system"].splitlines()[-1]
     r = post(ai, "/api/workspace/resolve", {"folder_key": "b" * 32, "label": "demo", "remotes": [demo["git_url"]]})
     assert r["store_id"] == demo["id"] and [x["name"] for x in r["models"]] == ["base"]
     t = post(ai, "/api/duty/claim", store_id=demo["id"])

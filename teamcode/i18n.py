@@ -60,6 +60,13 @@ def answer(lang: str | None = None) -> str:
     return {"ko": "한국어로", "en": "영어(English)로", "ja": "일본어(日本語)로"}[lang or current()]
 
 
+def answer_rule(lang: str | None = None) -> str:
+    """지시문 끝에 붙이는 답변 언어 규칙. 질문이나 자료의 언어를 따라가지 않도록 답할 언어로 작성."""
+    return {"ko": "- 답변 언어: 한국어. 질문, 코드, 자료가 다른 언어여도 도구를 쓰기 전의 첫 문장부터 진행 설명과 답변을 모두 한국어로 씁니다. 다른 언어로 답해 달라는 요청이 있을 때만 그 언어를 씁니다. 코드, 경로, 인용문은 원문 그대로 둡니다.",
+            "en": "- Answer language: English. Write everything in English from the very first sentence, including short notes before using a tool, even when the question, code or reference material is in Korean or another language. Use another language only when asked to answer in it. Keep code, paths and quotations as they are.",
+            "ja": "- 回答の言語: 日本語。質問、コード、資料が韓国語など別の言語でも、ツールを使う前の最初の一文から途中の説明と回答まですべて日本語で書きます。別の言語で答えるよう頼まれたときだけその言語を使います。コード、パス、引用は原文のままにします。"}[lang or current()]
+
+
 @lru_cache
 def table(lang: str) -> dict[str, str]:
     if lang == "ko":

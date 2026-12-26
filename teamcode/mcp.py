@@ -15,7 +15,7 @@ from fastapi.responses import JSONResponse, Response
 
 from . import __version__, db, duty, gitops, index, members, providers, secure, sessions, talk, team, verifier
 from .config import load
-from .i18n import answer, default
+from .i18n import answer, default, tr
 from .mask import HIDE
 
 log = logging.getLogger("teamcode.mcp")
@@ -98,7 +98,7 @@ def _check(name: str, args: dict) -> None:
     if miss := [k for k in req if args.get(k) in (None, "", []) and not (k == "new" or k == "content") or k not in args]:
         raise ValueError(f"필수 값 누락: {', '.join(miss)}")
     if extra := [k for k in args if k not in props]:
-        raise ValueError(f"알 수 없는 값: {', '.join(extra)}. 사용 가능: {', '.join(props) or '없음'}")
+        raise ValueError(f"알 수 없는 값: {', '.join(extra)}. 사용 가능: {', '.join(props) or tr('없음')}")
     for k, v in args.items():
         if v is not None and (not isinstance(v, _TYPES[props[k]["type"]]) or isinstance(v, bool)):
             raise ValueError(f"{k} 형식 오류: {props[k]['type']} 필요")

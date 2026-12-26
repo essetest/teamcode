@@ -108,3 +108,15 @@ def test_cli_help(capsys, monkeypatch):
         cli.main()
     out = capsys.readouterr().out
     assert "delegate a task to AI" in out and not HANGUL.search(out)
+
+
+@pytest.mark.parametrize("lang", ["en", "ja"])
+def test_ai_status(capsys, monkeypatch, lang):
+    """한 줄에 이어 붙인 상태 표시도 모두 번역."""
+    who = {"connection": "c", "model": "m", "external": True, "ready": False}
+    conn = [{"name": "c", "title": "t", "external": x, "ready": False, **more} for x, more in ((False, {}), (True, {}), (True, {"key_error": True}))]
+    monkeypatch.setattr(cli, "api", lambda *a: {"external_enabled": False, "main": who, "connections": conn, "members": [
+        {"name": "a", "runner_name": "r", "active": False, "inherits": True, "ai": who}, {"name": "b", "runner_name": "r", "active": True, "inherits": False, "ai": None}]})
+    with i18n.using(lang):
+        cli.ai_status()
+    assert not HANGUL.search(capsys.readouterr().out)

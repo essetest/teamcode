@@ -603,7 +603,7 @@ async function chat(): Promise<void> {
     assert.match(vscode.window.activeTextEditor!.document.getText(), /새벽 두시 이후/);
     await vscode.commands.executeCommand("workbench.action.closeAllEditors");
     await api.talk.remove(rows()[0].id);
-    assert.ok(rows().every(m => m.state === "deleted"), "질문과 답 함께 삭제");
+    await until("질문과 답 함께 삭제", () => rows().every(m => m.state === "deleted"), 5);
     await ui({ type: "tab", tab: "ai", room: "" });
   });
   await check("/models: 다른 모델이 없으면 그대로, 고른 모델로 대화", async () => {

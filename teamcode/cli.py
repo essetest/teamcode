@@ -201,8 +201,8 @@ def _conn(name: str) -> str:
 
 def _who(x: dict | None) -> str:
     if not x:
-        return "지정한 모델이 폐기됨. 다시 지정 필요"
-    return f"{x['connection']} / {x['model']}{'  [외부 전송]' if x['external'] else ''}{'' if x['ready'] else '  [연결 안 됨]'}"
+        return tr("지정한 모델이 폐기됨. 다시 지정 필요")
+    return f"{x['connection']} / {x['model']}{tr('  [외부 전송]') if x['external'] else ''}{'' if x['ready'] else tr('  [연결 안 됨]')}"
 
 
 def _blocked(x: dict) -> None:
@@ -215,11 +215,11 @@ def ai_status(_a=None):
     say(f"외부 AI 전송: {'허용' if s['external_enabled'] else '꺼짐 (서버에서 teamcode.sh external on 으로 변경)'}\n\n[누가 어떤 AI 를 쓰는지]\n  메인 AI: {_who(s['main'])}")
     _blocked(s["main"])
     for m in s["members"]:
-        say(f"  {m['name']} ({m['runner_name']}{'' if m['active'] else ', 중지'}): {'메인 AI 와 동일 → ' if m['inherits'] else ''}{_who(m['ai'])}")
+        say(f"  {m['name']} ({m['runner_name']}{'' if m['active'] else tr(', 중지')}): {tr('메인 AI 와 동일 → ') if m['inherits'] else ''}{_who(m['ai'])}")
         _blocked(m)
     say("\n[연결된 AI 서비스]")
     for c in s["connections"]:
-        say(f"  {c['name']}: {c['title']}  {'외부' if c['external'] else '사내'}  {c.get('base_url', '')}{'' if c['ready'] else '  [사용 불가: ' + ('키 다시 입력 필요' if c.get('key_error') else '외부 전송 꺼짐' if c['external'] and not s['external_enabled'] else '키 없음' if c['external'] else '모델 서버 응답 없음') + ']'}")
+        say(f"  {c['name']}: {c['title']}  {tr('외부' if c['external'] else '사내')}  {c.get('base_url', '')}{'' if c['ready'] else tr('  [사용 불가: ') + tr('키 다시 입력 필요' if c.get('key_error') else '외부 전송 꺼짐' if c['external'] and not s['external_enabled'] else '키 없음' if c['external'] else '모델 서버 응답 없음') + ']'}")
     return s
 
 

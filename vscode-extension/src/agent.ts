@@ -346,7 +346,7 @@ export class Agent implements vscode.Disposable {
       const shell = process.platform === "win32" ? "Windows PowerShell" : process.platform === "darwin" ? "macOS bash 3.2 (BSD 명령)" : `${process.platform} bash`;
       const prompt = [s.rules && `<승인규칙>\n${s.rules}\n</승인규칙>`, s.knowledge && `<노하우>\n${s.knowledge}\n</노하우>`, s.secure && `<보안주의>\n${s.secure}\n</보안주의>`,
         ...this.notes.splice(0).map(n => `(${n})`), `환경: 폴더 ${this.guard().roots.map(r => r.name).join(", ")}, 명령 창 ${shell}`, here,
-        !task && `<작업방식>${{ ask: "확인: 수정안은 개발자가 수락하면 파일에 반영", auto: "자동: 수정안은 만드는 즉시 파일에 반영. 명령은 개발자 승인 후 실행", plan: "계획: 수정과 명령 실행 금지. 조사 후 계획만 답변" }[this.mode]}</작업방식>`, `지시: ${text}`].filter(Boolean).join("\n\n");
+        !task && `<작업방식>${{ ask: "확인: 수정안은 개발자가 수락하면 파일에 반영", auto: "자동: 수정안은 만드는 즉시 파일에 반영. 명령은 개발자 승인 후 실행", plan: "계획: 수정과 명령 실행 금지. 조사 후 계획만 답변" }[this.mode]}</작업방식>`, `지시: ${text}`, `(답변 언어: ${ANSWER} 지시에서 다른 언어를 요청한 경우만 예외)`].filter(Boolean).join("\n\n");
       const prior = this.messages.slice(1);
       this.add(turn, { role: "user", content: prompt, turn: sid });
       answer = this.engineName === "opencode"

@@ -14,6 +14,7 @@
 - Know-how search now recognizes Japanese words, and member names can use Japanese characters
 - The defect and incident CSV accepts column names in all three languages
 - The Windows and Mac start tools show messages in the server's language
+- The Windows start tool now reports a model port already used by Docker or WSL
 - English and Japanese manuals now use the labels shown on screen
 - Servers upgraded from 0.1.8 or earlier start in Korean. Run `teamcode.sh lang` to change this. The database is unchanged
 
@@ -109,6 +110,7 @@ Security release. Upgrade from 0.1.1 is recommended.
 - ノウハウの検索が日本語の単語に対応しました。メンバー名に日本語の文字を使えます
 - 不具合・障害台帳の CSV で 3 つの言語の列名を使えます
 - Windows と Mac の起動ツールがサーバーの言語で表示されます
+- Windows の開始ツールが、Docker や WSL で使用中のモデルのポートを案内します
 - 英語と日本語のマニュアルの表示名を、実際の画面に合わせました
 - 0.1.8 以前からアップグレードしたサーバーは韓国語で起動します。変更するには `teamcode.sh lang` を実行してください。データベースの変更はありません
 
@@ -204,6 +206,7 @@ Security release. Upgrade from 0.1.1 is recommended.
 - 노하우 검색에서 일본어 단어 인식. 팀원 이름에 일본어 글자 사용 가능
 - 결함·장애 대장 CSV에서 세 언어의 열 이름 사용 가능
 - Windows·Mac 켜기 도구가 서버의 언어로 표시
+- Windows 켜기 도구가 Docker나 WSL이 이미 쓰는 모델 포트를 안내
 - 영어·일본어 매뉴얼의 메뉴 이름을 실제 화면에 맞춤
 - 0.1.8 이하에서 업그레이드한 서버는 한국어로 시작. 변경은 `teamcode.sh lang`. DB 변경 없음
 
