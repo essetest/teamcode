@@ -6,6 +6,7 @@ import * as vscode from "vscode";
 import { Agent, Outcome } from "./agent";
 import { Gateway, HttpError, Recorder } from "./gateway";
 import { git, gitRun } from "./git";
+import { T } from "./i18n";
 import { allowedCommand, lf } from "./text";
 
 interface Task { id: string; repo: string; branch: string; base_commit: string; kind: string; target: string | null; instruction: string; feedback: string | null; rounds: number }
@@ -33,28 +34,28 @@ export class Duty implements vscode.Disposable {
   private say(text: string, task = this.task): void {
     this.text = text;
     this.task = task;
-    this.log.info(`AI 근무: ${task ? `${task} ` : ""}${text}`);
-    this.agent.notify({ type: "duty", text: text && `AI 근무 중 · ${task ? `${task} ` : ""}${text}` });
+    this.log.info(T`AI 근무: ${task ? `${task} ` : ""}${text}`);
+    this.agent.notify({ type: "duty", text: text && T`AI 근무 중 · ${task ? `${task} ` : ""}${text}` });
     this.changed.fire();
   }
 
   async start(): Promise<void> {
-    if (this.on) throw new Error("이미 근무 중");
-    if (this.agent.busy) throw new Error("진행 중인 대화가 끝난 뒤 시작");
+    if (this.on) throw new Error(T("이미 근무 중"));
+    if (this.agent.busy) throw new Error(T("진행 중인 대화가 끝난 뒤 시작"));
     await this.agent.refresh();
     const me = this.agent.me, fs = vscode.workspace.workspaceFolders ?? [];
-    if (me?.kind !== "ai") throw new Error("AI 팀원의 접속 키로 연결한 창에서만 사용 가능. 사람은 'AI 팀원에게 맡기기' 사용");
-    if (!vscode.workspace.isTrusted) throw new Error("신뢰하지 않은 폴더: 근무 불가");
-    if (!this.agent.store?.repo || fs.length !== 1) throw new Error("등록 저장소를 복제한 폴더 1개만 열고 시작");
+    if (me?.kind !== "ai") throw new Error(T("AI 팀원의 접속 키로 연결한 창에서만 사용 가능. 사람은 'AI 팀원에게 맡기기' 사용"));
+    if (!vscode.workspace.isTrusted) throw new Error(T("신뢰하지 않은 폴더: 근무 불가"));
+    if (!this.agent.store?.repo || fs.length !== 1) throw new Error(T("등록 저장소를 복제한 폴더 1개만 열고 시작"));
     this.root = fs[0].uri.fsPath;
-    if (await gitRun(this.root, ["rev-parse", "--show-prefix"]).then(s => s.trim())) throw new Error("저장소의 최상위 폴더를 열고 시작");
+    if (await gitRun(this.root, ["rev-parse", "--show-prefix"]).then(s => s.trim())) throw new Error(T("저장소의 최상위 폴더를 열고 시작"));
     if ((await gitRun(this.root, ["status", "--porcelain"])).trim() || vscode.workspace.textDocuments.some(d => d.isDirty && d.uri.scheme === "file"))
-      throw new Error("저장·커밋하지 않은 변경 있음. AI 전용으로 복제한 폴더 사용 권장");
+      throw new Error(T("저장·커밋하지 않은 변경 있음. AI 전용으로 복제한 폴더 사용 권장"));
     const abort = this.abort = new AbortController();
-    this.say("작업 대기", undefined);
+    this.say(T("작업 대기"), undefined);
     this.done = this.loop(abort.signal).catch(e => {
-      this.log.error(`AI 근무 중단: ${(e as Error).message}`);
-      void vscode.window.showErrorMessage(`Team Code: AI 근무 중단. ${(e as Error).message}`);
+      this.log.error(T`AI 근무 중단: ${(e as Error).message}`);
+      void vscode.window.showErrorMessage(T`Team Code: AI 근무 중단. ${(e as Error).message}`);
     }).finally(() => { this.abort = undefined; this.agent.duty = undefined; this.say("", undefined); });
   }
   /** 하던 작업은 다시 대기시키고 원래 브랜치로 복귀. */
@@ -66,13 +67,13 @@ export class Duty implements vscode.Disposable {
   private async loop(signal: AbortSignal): Promise<void> {
     while (!signal.aborted) {
       let t: Task | null = null;
-      if ((await gitRun(this.root, ["status", "--porcelain", "--untracked-files=no"])).trim()) throw new Error("작업 폴더에 다른 변경 있음. 정리 후 다시 시작");
+      if ((await gitRun(this.root, ["status", "--porcelain", "--untracked-files=no"])).trim()) throw new Error(T("작업 폴더에 다른 변경 있음. 정리 후 다시 시작"));
       try {
         t = await this.gw.call<Task | null>("POST", `/api/duty/claim?store_id=${this.agent.store!.store_id}`);
-        if (!t && this.text !== "작업 대기") this.say("작업 대기", undefined);
+        if (!t && this.text !== T("작업 대기")) this.say(T("작업 대기"), undefined);
       } catch (e) {
         if (e instanceof HttpError && [401, 403].includes(e.status)) throw e;              // 중지되었거나 권한이 없어짐
-        this.say(`서버 연결 대기 (${(e as Error).message.slice(0, 120)})`, undefined);
+        this.say(T`서버 연결 대기 (${(e as Error).message.slice(0, 120)})`, undefined);
       }
       if (t) await this.work(t, signal);
       await sleep(t ? 0 : this.pace.task, signal);
@@ -81,7 +82,7 @@ export class Duty implements vscode.Disposable {
 
   private async work(t: Task, signal: AbortSignal): Promise<void> {
     const back = await git(this.root, "symbolic-ref", "--short", "-q", "HEAD") || await git(this.root, "rev-parse", "HEAD");
-    this.say("준비", t.id);
+    this.say(T("준비"), t.id);
     let owned = true, note = "";                                                           // owned: 아직 내가 처리 중인 작업
     try {
       await this.checkout(t);
@@ -89,41 +90,41 @@ export class Duty implements vscode.Disposable {
       let text = first(t), empty = false, refused = 0;
       for (;;) {
         const r = await this.turn(t, text, signal);
-        if (signal.aborted) throw new Retry("근무 종료");
+        if (signal.aborted) throw new Retry(T("근무 종료"));
         if (r.gone) { owned = false; note = r.gone; return; }
         if (r.error) throw new Retry(r.error);
         let diff: string;
         try { diff = await this.collect(t); } catch (e) { note = (e as Error).message; await this.release(t, note, false); owned = false; return; }
         if (!diff.trim()) {
           if (!empty) { empty = true; text = "아직 수정한 파일이 없음. 할 수 있는 작업이면 지금 파일을 수정하고, 할 수 없으면 막힌 이유만 답변"; continue; }
-          await this.release(t, r.answer || "수정한 내용 없음", false);
-          owned = false; note = "해결하지 못함";
+          await this.release(t, r.answer || T("수정한 내용 없음"), false);
+          owned = false; note = T("해결하지 못함");
           return;
         }
-        if (!await this.flushed()) throw new Retry("기록 전송 실패");
+        if (!await this.flushed()) throw new Retry(T("기록 전송 실패"));
         try {
           await this.gw.call("POST", `/api/duty/${t.id}/submit`, { diff, summary: r.answer }, 120_000);
         } catch (e) {
           if (!(e instanceof HttpError) || e.status !== 409) throw new Retry((e as Error).message);
-          if (++refused > 2) { await this.release(t, `제출할 수 없는 변경분: ${e.message}`, false); owned = false; note = "제출 거절"; return; }
+          if (++refused > 2) { await this.release(t, T`제출할 수 없는 변경분: ${e.message}`, false); owned = false; note = T("제출 거절"); return; }
           text = `제출이 거절됨: ${e.message}\n원인을 고친 뒤 마무리`;
           continue;
         }
         owned = false;
         const s = await this.verdict(t, signal);
-        if (!s) { note = "근무 종료. 검증은 서버에서 계속"; return; }
-        if (s.status !== "running") { note = s.status === "review" ? "검증 통과, 사람의 검토 대기" : `검증 실패로 종료${s.error ? `: ${s.error}` : ""}`; return; }
+        if (!s) { note = T("근무 종료. 검증은 서버에서 계속"); return; }
+        if (s.status !== "running") { note = s.status === "review" ? T("검증 통과, 사람의 검토 대기") : T`검증 실패로 종료${s.error ? `: ${s.error}` : ""}`; return; }
         owned = true;
         text = `제출한 변경분이 서버 검증을 통과하지 못함 (${s.rounds}회째). 원인을 고친 뒤 마무리\n\n<검증결과>\n${s.feedback ?? ""}\n</검증결과>`;
       }
     } catch (e) {
       note = (e as Error).message;
-      if (owned) await this.release(t, note, true).catch(x => this.log.warn(`작업 반납 실패 ${t.id}: ${(x as Error).message}`));     // 반납하지 못하면 기한 뒤 서버가 회수
+      if (owned) await this.release(t, note, true).catch(x => this.log.warn(T`작업 반납 실패 ${t.id}: ${(x as Error).message}`));     // 반납하지 못하면 기한 뒤 서버가 회수
       if (!(e instanceof Retry)) throw e;
     } finally {
       try { await this.leave(t, back); } finally { this.agent.duty = undefined; }
-      this.say(note || "완료", t.id);
-      this.say("작업 대기", undefined);
+      this.say(note || T("완료"), t.id);
+      this.say(T("작업 대기"), undefined);
     }
   }
 
@@ -132,8 +133,8 @@ export class Duty implements vscode.Disposable {
     let gone = "";
     const allow = vscode.workspace.getConfiguration("teamcode").get<string[]>("member.commands", []);
     this.agent.duty = { task: t.id, allow: c => allowedCommand(c, allow) };
-    this.say("작업 중", t.id);
-    const alive = setInterval(() => void this.state(t).then(s => { if (s.status !== "running") throw new HttpError(404, s.error ?? "작업 종료"); }).catch(e => {
+    this.say(T("작업 중"), t.id);
+    const alive = setInterval(() => void this.state(t).then(s => { if (s.status !== "running") throw new HttpError(404, s.error ?? T("작업 종료")); }).catch(e => {
       if (e instanceof HttpError && [401, 403, 404].includes(e.status)) { gone = e.message; this.agent.stop(); }
     }), this.pace.alive), stop = () => this.agent.stop();
     signal.addEventListener("abort", stop);
@@ -145,7 +146,7 @@ export class Duty implements vscode.Disposable {
 
   /** 검증이 끝날 때까지 대기. 근무를 종료하면 undefined. */
   private async verdict(t: Task, signal: AbortSignal): Promise<State | undefined> {
-    this.say("서버 검증 대기", t.id);
+    this.say(T("서버 검증 대기"), t.id);
     while (!signal.aborted) {
       await sleep(this.pace.result, signal);
       try {
@@ -169,7 +170,7 @@ export class Duty implements vscode.Disposable {
       if (await has()) break;
       await gitRun(this.root, ["fetch", "--quiet", "--no-tags", r]).catch(e => { why = (e as Error).message; });
     }
-    if (!await has()) throw new Retry(`기준 커밋 ${t.base_commit.slice(0, 12)} 을 내려받지 못함. 이 PC 의 Git 접속 확인. ${why}`);
+    if (!await has()) throw new Retry(T`기준 커밋 ${t.base_commit.slice(0, 12)} 을 내려받지 못함. 이 PC 의 Git 접속 확인. ${why}`);
     let name = `ai/${t.id}`;
     const exists = (n: string) => git(this.root, "rev-parse", "--verify", "-q", `refs/heads/${n}`);
     if (await exists(name)) {
@@ -189,7 +190,7 @@ export class Duty implements vscode.Disposable {
   private async commit(t: Task): Promise<void> {
     await gitRun(this.root, ["add", "-u"]);
     for (const f of this.agent.touched()) if (fs.existsSync(path.join(this.root, f)))
-      await gitRun(this.root, ["add", "--", f]).catch(e => this.log.warn(`제출 제외 ${f}: ${(e as Error).message}`));          // .gitignore 대상 등
+      await gitRun(this.root, ["add", "--", f]).catch(e => this.log.warn(T`제출 제외 ${f}: ${(e as Error).message}`));          // .gitignore 대상 등
     if (!(await gitRun(this.root, ["diff", "--cached", "--name-only"])).trim()) return;
     await gitRun(this.root, ["-c", `user.name=${this.agent.me!.name}`, "-c", "user.email=ai@teamcode.invalid", "-c", "commit.gpgSign=false", "commit", "--quiet", "--no-verify", "-m",
       `${t.id} ${t.instruction.split("\n")[0].slice(0, 60)} (${++this.commits})`]);
@@ -210,7 +211,7 @@ export class Duty implements vscode.Disposable {
       if (!old.length) return;
       await new Promise(r => setTimeout(r, 200));
     }
-    throw new Retry("VS Code 가 바뀐 파일을 다시 읽지 못함");
+    throw new Retry(T("VS Code 가 바뀐 파일을 다시 읽지 못함"));
   }
 }
 

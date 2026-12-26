@@ -1,6 +1,7 @@
 // 실제 VS Code 안에서 시험 실행. 별도 임시 폴더와 설정을 사용하므로 평소 쓰는 VS Code 에 영향 없음
-// 사용: TEAMCODE_TEST_URL=http://127.0.0.1:8000 TEAMCODE_TEST_KEY=… node test/run.mjs <code 실행 파일> [mock|chat|talk|learn|reuse|team|member] [저장 공간 이름]
+// 사용: TEAMCODE_TEST_URL=http://127.0.0.1:8000 TEAMCODE_TEST_KEY=… node test/run.mjs <code 실행 파일> [mock|chat|lang|talk|learn|reuse|team|member] [저장 공간 이름]
 // chat: 작업 방식·첨부·지난 대화 등 대화 기능, talk: 팀 대화(추가로 TEAMCODE_TEST_PEER=다른 사람의 키)
+// lang: 다른 화면 언어. TEAMCODE_TEST_LANG=en 또는 ja 와 함께 사용
 // talk·team·member(AI 팀원 근무): 추가로 TEAMCODE_TEST_AI=AI 접속 키, TEAMCODE_TEST_REPO=서버에 등록한 Git 주소, TEAMCODE_TEST_CLONE=이 PC 에서 복제할 위치(git bundle 가능)
 import { execFileSync, spawn } from "node:child_process";
 import * as fs from "node:fs";
@@ -26,7 +27,7 @@ const user = path.join(tmp, "user");
 fs.mkdirSync(path.join(user, "User"), { recursive: true });
 fs.writeFileSync(path.join(user, "User/settings.json"), JSON.stringify({ "telemetry.telemetryLevel": "off", "update.mode": "none", "extensions.autoCheckUpdates": false,
   "security.workspace.trust.enabled": false, "workbench.startupEditor": "none", "files.hotExit": "off", "chat.disableAIFeatures": true, "teamcode.engine": process.env.TEAMCODE_TEST_ENGINE ?? "builtin",
-  "teamcode.member.commands": ["git --version > build.log", "sleep*"] }));
+  "teamcode.language": process.env.TEAMCODE_TEST_LANG ?? "ko", "teamcode.member.commands": ["git --version > build.log", "sleep*"] }));
 const out = path.join(tmp, "result.json"), env = { ...process.env, TEAMCODE_TEST_MODE: mode, TEAMCODE_TEST_OUT: out };
 delete env.ELECTRON_RUN_AS_NODE;
 const p = spawn(code, [dir, `--extensionDevelopmentPath=${ext}`, `--extensionTestsPath=${path.join(ext, "dist/test/suite.js")}`, `--user-data-dir=${user}`, `--extensions-dir=${path.join(tmp, "ext")}`,

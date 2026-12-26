@@ -9,7 +9,7 @@
 - ノウハウはモデルではなくチームのデータベースに保存されるため、モデルを替えてもそのまま使えます
 - サーバー全体を自分たちで運用します。インターネットに接続できない閉域網でも使えます
 
-> 画面、コマンドの出力、AI への指示文は現在韓国語のみです。ドキュメントは英語、日本語、韓国語で提供し、日本語マニュアルでは韓国語の画面表示に訳を付けています。
+> 画面、コマンドの出力、AI の回答、ドキュメントは、日本語、英語、韓国語に対応しています。
 
 ## 主な機能
 
@@ -38,7 +38,7 @@ scripts/pc-setup.sh
 - Windows では WSL のターミナル、Mac ではターミナルで実行します。インストール先は `~/teamcode` です
 - 最後に使用する AI を選びます。後から変更する場合は `~/teamcode/teamcode.sh ai` を実行します
 - ブラウザーで `http://127.0.0.1:18000` を開きます。API キーは `~/teamcode/teamcode.sh key` で確認できます
-- VS Code に `vscode-extension/team-code-<バージョン>.vsix` をインストールし、F1 → `Team Code: 서버 연결`（サーバー接続）を実行します
+- VS Code に `vscode-extension/team-code-<バージョン>.vsix` をインストールし、F1 → `Team Code: サーバー接続`を実行します
 - AI ごとの接続方法は[インストールマニュアル 6 章](docs/ja/install.md#6-ai-の接続必須)、すべての手順は[インストールマニュアル](docs/ja/install.md)を参照してください
 
 モデルなしでテストだけを試す場合: `scripts/build-images.sh sandbox` → `scripts/dev.sh setup` → `scripts/dev.sh test`
@@ -75,7 +75,7 @@ sudo deploy/teamcode.sh setup --access direct --name teamcode.example.com --allo
 
 初期バージョン（0.1.x）です。本番で使う前に、必ずご自身の環境でテストしてください。
 
-- 画面、コマンドの出力、AI への指示文は韓国語のみです
+- AI への指示文は韓国語です。回答は選んだ言語で書かれます
 - サーバーの自動検証は Maven を使う Java のみに対応しています。VS Code のチャット作業には言語の制限がありません
 - Ollama との接続は、CPU 上の小さなモデルでテストしました
 - LM Studio、vLLM、OpenRouter、OpenAI、Anthropic、Gemini、Telegram、Slack、Mattermost、Claude Code、Codex は、モックサーバーまたは接続仕様でのみテストしています。実際のサービスでは未確認です

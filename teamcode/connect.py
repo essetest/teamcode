@@ -12,6 +12,7 @@ import httpx
 
 from . import db, gate, llm, members, providers
 from .config import load
+from .i18n import tr
 from .mask import mask
 from .vault import seal
 
@@ -119,7 +120,7 @@ def status(u: dict) -> dict:
         if members.is_ai(m):
             x = {"id": m["id"], "name": m["name"], "runner": m["runner"], "runner_name": m["runner_name"], "active": m["active"], "sponsor": m["sponsor"], "inherits": m["runner"] != "mcp" and not m["model"]}
             if m["runner"] == "mcp":
-                x["ai"] = {"version": None, "connection": m["provider"], "model": m["model"] or "그 프로그램의 설정", "external": m["external"], "ready": True}
+                x["ai"] = {"version": None, "connection": m["provider"], "model": m["model"] or tr("그 프로그램의 설정"), "external": m["external"], "ready": True}
             else:
                 x["ai"] = _view(members.model_of(m))
             if full and x["ai"]:

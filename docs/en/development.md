@@ -2,7 +2,7 @@
 
 **English** | [日本語](../ja/development.md) | [한국어](../ko/development.md) · [All documents](../../README.md#documentation)
 
-Source comments and messages are in Korean.
+Source comments are in Korean. Messages are written in Korean and translated with tables (see [section 5](#5-messages-and-translations)).
 
 ## 1. Structure
 
@@ -36,7 +36,7 @@ You need Linux, WSL or a Mac, Python 3.12 or later, Docker, Git and internet acc
 ```bash
 scripts/build-images.sh sandbox     # images for verification
 scripts/dev.sh setup                # virtual environment, test database, sample repository
-scripts/dev.sh test                 # 279 server tests, about 4 minutes, no model needed
+scripts/dev.sh test                 # 293 server tests, about 4 minutes, no model needed
 scripts/dev.sh test tests/test_team.py
 scripts/dev.sh gateway              # test server at http://127.0.0.1:8000
 scripts/dev.sh stop
@@ -92,7 +92,24 @@ TEAMCODE_TEST_ENGINE=builtin node test/run.mjs <VS Code program> chat
 | Connection modes | `access_values` in `deploy/teamcode.sh`, `check_address` in `gateway.py` | `test_team.py` |
 | Interface language | `web.html`, `vscode-extension/` | Extension tests |
 
-## 5. Release a version
+## 5. Messages and translations
+
+Korean is the source language. The Korean text in the source is the key in the translation tables.
+
+| Target | In the source | Translation table |
+| --- | --- | --- |
+| Server, CLI, messengers | `tr("문구")`, `say(f"문구 {value}")`. The Korean text of an `HTTPException` is translated automatically | `teamcode/translations/{en,ja}.json` |
+| Web interface | `` T("문구") ``, `` T`문구 ${value}` `` | `teamcode/translations/web.{en,ja}.json`; the help page is `help.{ko,en,ja}.html` |
+| VS Code extension | `` T("문구") ``, `` T`문구 ${value}` `` | `vscode-extension/i18n/{en,ja}.json` |
+| VS Code menus and setting descriptions | `vscode-extension/manifest.mjs` | The same file and `package.nls*.json` |
+| Setup and administration scripts | `say "한국어" "English" "日本語"` | None |
+
+- Values are written as `{0}` and `{1}` in the tables. The order can change
+- A missing translation is shown in Korean, and `tests/test_i18n.py` or the extension unit tests fail
+- AI prompts, and the status and field names stored in the database, stay in Korean. They are translated when shown
+- To test in another language: `TEAMCODE_TEST_LANG=en node test/run.mjs <VS Code> lang`
+
+## 6. Release a version
 
 1. Use the same number in `VERSION`, `pyproject.toml`, `teamcode/__init__.py`, `deploy/sandbox/tools-pom.xml` and, in `vscode-extension/`, `package.json`, `package-lock.json` and `opencode-plugin/package.json`
 2. Update `CHANGELOG.md` and the documents in all three languages

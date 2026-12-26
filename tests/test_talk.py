@@ -1,5 +1,6 @@
 """팀 대화 시험: 공개 범위, AI 의 답, 외부 AI 프로그램, 확장용 도구 목록. 실행: scripts/dev.sh test tests/test_talk.py"""
 import os
+import re
 import time
 
 import pytest
@@ -152,3 +153,24 @@ def test_client_tools():
     assert {"ask_user", "update_todo", "send_team_message", "assign_task"} <= names(None, "0.1.7") == names(None, "0.2.0")
     ai = names({"about": ""}, "0.1.7")
     assert "update_todo" in ai and not {"ask_user", "send_team_message", "assign_task"} & ai   # 근무 중인 AI 는 질문·위임 불가
+
+
+def test_languages(env, model, monkeypatch):                                                # noqa: F811
+    """요청한 사람의 언어로 표시. AI 의 답도 물은 사람의 언어. 쓴 글과 저장 내용은 그대로."""
+    h, r, hangul = env["h"], env["demo"]["id"], re.compile("[가-힣]")
+    en, ja = ({**h["dev"], "X-TeamCode-Lang": x} for x in ("en", "ja"))
+    ko_error, en_error, ja_error = (http.get("/api/talk", headers=x, params={"store_id": 999999}).json()["detail"] for x in (h["dev"], en, ja))
+    assert hangul.search(ko_error) and not hangul.search(en_error + ja_error) and en_error != ja_error
+    assert not hangul.search(http.get("/v1/models", headers={"Authorization": "Bearer x", "X-TeamCode-Lang": "en"}).text)
+    mid = post(en, "/api/talk", {"store_id": r, "text": "@AI 결제는 어디에서 처리?"}, 201)["id"]
+    wait(h["dev"], env, mid)
+    assert "영어" in model[-1]["system"] + model[-1]["text"]
+    assert next(m for m in box(en, env)["messages"] if m["id"] == mid)["text"].endswith("결제는 어디에서 처리?")
+    db.run("INSERT INTO memories(repo_id,title,content,outcome,lesson,paths,author,tsv) VALUES (%s,'결제 오류','지시: 결제 오류 수정','success','상황: 결제\n교훈: 순서 확인','{}',%s,'')", r, f"dev-{env['tag']}")
+    m = next(x for x in http.get("/api/memories", headers=en).json() if x["title"] == "결제 오류")
+    assert m["lesson"] == "Situation: 결제\nLesson: 순서 확인"
+    # 웹 화면: 쿠키 → 서버 기본 언어 순서
+    pages = {x: http.get("/", headers={"Cookie": f"teamcode_lang={x}"}).text for x in ("ko", "en", "ja")}
+    assert all(f'<html lang="{x}"' in p for x, p in pages.items()) and "Know-how" in pages["en"] and "ノウハウ" in pages["ja"]
+    monkeypatch.setenv("TEAMCODE_LANG", "ja")
+    assert http.get("/").text == pages["ja"] and http.get("/api/talk", headers=h["dev"], params={"store_id": 999999}).json()["detail"] == ja_error

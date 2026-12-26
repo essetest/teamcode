@@ -3,10 +3,11 @@ import * as path from "node:path";
 import * as vscode from "vscode";
 import { Agent } from "./agent";
 import { Finding, HttpError } from "./gateway";
+import { T } from "./i18n";
 import { ignoreComment } from "./text";
 
-const LEVEL = { high: "높음", medium: "보통", low: "참고" }, SEVERITY = { high: vscode.DiagnosticSeverity.Warning, medium: vscode.DiagnosticSeverity.Information, low: vscode.DiagnosticSeverity.Hint };
-const SOURCE = "Team Code 보안", WAIT = 1200, MAX = 600_000, SCAN = 3000;
+const LEVEL = { high: T("높음"), medium: T("보통"), low: T("참고") }, SEVERITY = { high: vscode.DiagnosticSeverity.Warning, medium: vscode.DiagnosticSeverity.Information, low: vscode.DiagnosticSeverity.Hint };
+const SOURCE = T("Team Code 보안"), WAIT = 1200, MAX = 600_000, SCAN = 3000;
 type Item = vscode.Diagnostic & { finding?: Finding };
 
 export class Secure implements vscode.CodeActionProvider, vscode.Disposable {
@@ -60,7 +61,7 @@ export class Secure implements vscode.CodeActionProvider, vscode.Disposable {
       if (!d.isClosed && d.version === version) this.show(d.uri, found);
       this.failed = false;
     } catch (e) {
-      if (!this.failed) this.log.warn(`보안 확인 생략 ${rel}: ${(e as Error).message}`);
+      if (!this.failed) this.log.warn(T`보안 확인 생략 ${rel}: ${(e as Error).message}`);
       this.failed = true;                                                // 서버가 꺼진 동안 같은 기록 반복 방지
     }
   }
@@ -70,7 +71,7 @@ export class Secure implements vscode.CodeActionProvider, vscode.Disposable {
 
   private show(u: vscode.Uri, found: Finding[]): void {
     this.list.set(u, found.map(f => {
-      const d: Item = new vscode.Diagnostic(new vscode.Range(f.line - 1, f.start, f.line - 1, f.end), `${f.item}${f.note ? ` (${f.note})` : ""}\n위험: ${f.why}\n해결: ${f.fix}`, SEVERITY[f.level]);
+      const d: Item = new vscode.Diagnostic(new vscode.Range(f.line - 1, f.start, f.line - 1, f.end), T`${f.item}${f.note ? ` (${f.note})` : ""}\n위험: ${f.why}\n해결: ${f.fix}`, SEVERITY[f.level]);
       d.source = SOURCE;
       d.code = f.rule;
       d.finding = f;
@@ -89,44 +90,44 @@ export class Secure implements vscode.CodeActionProvider, vscode.Disposable {
         a.command = { title, command, arguments: [doc.uri, f] };
         out.push(a);
       };
-      if (this.agent.me?.kind !== "ai") add(`Team Code: 안전하게 고치기 (AI) - ${f.item}`, "teamcode.secure.fix");
-      add(`Team Code: 보안 조언 자세히 - ${f.item}`, "teamcode.secure.explain");
-      add(`Team Code: 예외로 표시 (이유 입력) - ${f.item}`, "teamcode.secure.ignore");
+      if (this.agent.me?.kind !== "ai") add(T`Team Code: 안전하게 고치기 (AI) - ${f.item}`, "teamcode.secure.fix");
+      add(T`Team Code: 보안 조언 자세히 - ${f.item}`, "teamcode.secure.explain");
+      add(T`Team Code: 예외로 표시 (이유 입력) - ${f.item}`, "teamcode.secure.ignore");
     }
     return out;
   }
 
   prompt(u: vscode.Uri, f: Finding): string {
-    return `${this.agent.guard().resolve(u.fsPath).rel} ${f.line}번째 줄의 보안약점 수정: ${f.item}\n위험: ${f.why}\n해결: ${f.fix}\n기존 동작은 유지하고 이 약점만 수정`;
+    return T`${this.agent.guard().resolve(u.fsPath).rel} ${f.line}번째 줄의 보안약점 수정: ${f.item}\n위험: ${f.why}\n해결: ${f.fix}\n기존 동작은 유지하고 이 약점만 수정`;
   }
 
   async explain(f: Finding): Promise<void> {
-    const code = f.example ? `\n## 안전한 코드 예\n\n~~~\n${f.example}\n~~~\n` : "";
-    const doc = await vscode.workspace.openTextDocument({ language: "markdown", content: `# ${f.item}\n\n- 수준: ${LEVEL[f.level]}\n- 분류: ${f.cwe ? `CWE-${f.cwe}` : "현장 규칙"}\n- 규칙 이름: ${f.rule}\n\n## 위험\n\n${f.why}\n\n## 해결\n\n${f.fix}\n${code}\n## 문제가 아닌 경우\n\n전구 메뉴의 '예외로 표시'로 이유를 남기면 다시 표시하지 않음. 이유는 코드에 주석으로 남아 검토자도 확인\n` });
+    const code = f.example ? T`\n## 안전한 코드 예\n\n~~~\n${f.example}\n~~~\n` : "";
+    const doc = await vscode.workspace.openTextDocument({ language: "markdown", content: T`# ${f.item}\n\n- 수준: ${LEVEL[f.level]}\n- 분류: ${f.cwe ? `CWE-${f.cwe}` : T("현장 규칙")}\n- 규칙 이름: ${f.rule}\n\n## 위험\n\n${f.why}\n\n## 해결\n\n${f.fix}\n${code}\n## 문제가 아닌 경우\n\n전구 메뉴의 '예외로 표시'로 이유를 남기면 다시 표시하지 않음. 이유는 코드에 주석으로 남아 검토자도 확인\n` });
     await vscode.window.showTextDocument(doc, { preview: true });
   }
 
   async ignore(u: vscode.Uri, f: Finding, why?: string): Promise<void> {
     const doc = await vscode.workspace.openTextDocument(u), version = doc.version;
-    why ??= await vscode.window.showInputBox({ title: `예외로 표시: ${f.item}`, placeHolder: "문제가 아닌 이유. 예: 파일 중복 확인용이며 보안 목적 아님", ignoreFocusOut: true,
-      validateInput: v => v.trim().length < 4 ? "이유 4자 이상 입력" : /\*\/|--/.test(v) ? "'*/' 와 '--' 사용 불가" : undefined });
+    why ??= await vscode.window.showInputBox({ title: T`예외로 표시: ${f.item}`, placeHolder: T("문제가 아닌 이유. 예: 파일 중복 확인용이며 보안 목적 아님"), ignoreFocusOut: true,
+      validateInput: v => v.trim().length < 4 ? T("이유 4자 이상 입력") : /\*\/|--/.test(v) ? T("'*/' 와 '--' 사용 불가") : undefined });
     if (!why?.trim()) return;
-    if (doc.version !== version) throw new Error("그 사이 파일이 변경됨. 다시 실행");
+    if (doc.version !== version) throw new Error(T("그 사이 파일이 변경됨. 다시 실행"));
     const we = new vscode.WorkspaceEdit(), line = doc.lineAt(f.line - 1);
     we.insert(u, new vscode.Position(f.line - 1, 0), line.text.slice(0, line.firstNonWhitespaceCharacterIndex) + ignoreComment(u.fsPath, doc.getText(new vscode.Range(0, 0, f.line - 1, 0)), `teamcode:ignore ${f.rule} ${why.trim()}`) + "\n");
-    if (!await vscode.workspace.applyEdit(we)) throw new Error("파일 수정 실패");
+    if (!await vscode.workspace.applyEdit(we)) throw new Error(T("파일 수정 실패"));
   }
 
   /** 폴더 전체 점검. 결과는 '문제' 목록에 표시. 반환: 확인한 파일 수와 수준별 건수. */
   async scan(at?: vscode.Uri): Promise<{ files: number; high: number; medium: number; low: number }> {
     const names = this.agent.secure, sum = { files: 0, high: 0, medium: 0, low: 0 };
-    if (!names.length) throw new Error("서버 연결 필요. 서버에서 보안 조언을 끈 경우에도 사용 불가");
+    if (!names.length) throw new Error(T("서버 연결 필요. 서버에서 보안 조언을 끈 경우에도 사용 불가"));
     if (at) this.agent.guard().resolve(at.fsPath);
     const stat = at && await vscode.workspace.fs.stat(at);
     const glob = "**/*";
     const all = stat?.type === vscode.FileType.File ? [at!] : await vscode.workspace.findFiles(at ? new vscode.RelativePattern(at, glob) : glob, "**/{node_modules,.git,target,build,dist,out,.gradle,.venv,__pycache__,bin,obj}/**");
     const files = all.filter(u => this.target(u)).sort((a, b) => a.fsPath < b.fsPath ? -1 : 1), todo = files.slice(0, SCAN);
-    await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: "Team Code: 보안 점검", cancellable: true }, async (p, stop) => {
+    await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: T("Team Code: 보안 점검"), cancellable: true }, async (p, stop) => {
       const work = async () => {
         for (let u = todo.shift(); u && !stop.isCancellationRequested; u = todo.shift()) {
           const open = vscode.workspace.textDocuments.find(d => d.uri.toString() === u!.toString());
@@ -146,7 +147,7 @@ export class Secure implements vscode.CodeActionProvider, vscode.Disposable {
       };
       await Promise.all([work(), work(), work(), work()]);
     });
-    if (files.length > SCAN) void vscode.window.showWarningMessage(`Team Code: 파일 ${files.length}개 중 ${SCAN}개만 점검. 하위 폴더를 골라 다시 실행`);
+    if (files.length > SCAN) void vscode.window.showWarningMessage(T`Team Code: 파일 ${files.length}개 중 ${SCAN}개만 점검. 하위 폴더를 골라 다시 실행`);
     return sum;
   }
 }

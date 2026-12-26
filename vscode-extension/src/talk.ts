@@ -2,6 +2,7 @@
 import * as vscode from "vscode";
 import { Agent } from "./agent";
 import { CodeRef, Gateway, HttpError, Person, TalkMsg } from "./gateway";
+import { T } from "./i18n";
 
 export type TalkState =
   | { type: "talk"; on: false; why: string; know: boolean; unread: Record<string, number> }
@@ -19,7 +20,7 @@ export class Talk implements vscode.Disposable {
   private msgs = new Map<number, TalkMsg>();
   private reads: Record<string, number> = {};
   people: Person[] = [];
-  private why = "서버 연결 필요";
+  private why = T("서버 연결 필요");
   /** 노하우와 대화 가능 여부. 0.1.8 이상 서버. */
   private know = false;
   private timer?: NodeJS.Timeout;
@@ -44,7 +45,7 @@ export class Talk implements vscode.Disposable {
     this.msgs.clear();
     this.reads = {};
     this.people = [];
-    this.why = !st ? "서버 연결 필요" : this.agent.me?.kind === "ai" ? "AI 팀원 계정에서는 사용하지 않음" : !st.repo ? "서버에 등록한 저장소를 열면 팀원과 대화 가능. 관리자에게 저장소 등록 요청" : "";
+    this.why = !st ? T("서버 연결 필요") : this.agent.me?.kind === "ai" ? T("AI 팀원 계정에서는 사용하지 않음") : !st.repo ? T("서버에 등록한 저장소를 열면 팀원과 대화 가능. 관리자에게 저장소 등록 요청") : "";
     this.know = false;
     if (st && this.agent.me?.kind !== "ai") { this.store = st!.store_id; await this.poll(); }
     else this.changed.fire(this.state());
@@ -86,12 +87,12 @@ export class Talk implements vscode.Disposable {
     } catch (e) {
       if (e instanceof HttpError && [403, 404, 405, 409].includes(e.status)) {
         this.know = false;
-        this.why = this.why || (e.status === 404 && /Not Found/.test(e.message) ? "이 서버는 팀 대화를 지원하지 않음. 서버를 0.1.7 이상으로 업그레이드" : e.message);
+        this.why = this.why || (e.status === 404 && /Not Found/.test(e.message) ? T("이 서버는 팀 대화를 지원하지 않음. 서버를 0.1.7 이상으로 업그레이드") : e.message);
         this.store = 0;
         this.changed.fire(this.state());
         return;
       }
-      this.log.warn(`팀 대화 조회 실패: ${(e as Error).message}`);           // 서버가 복구되면 이어서 조회
+      this.log.warn(T`팀 대화 조회 실패: ${(e as Error).message}`);           // 서버가 복구되면 이어서 조회
     }
     const wait = [...this.msgs.values()].some(m => m.state === "writing");
     if (id === this.store) this.timer = setTimeout(() => void this.poll(), wait || this.seen !== undefined ? this.pace.now : this.pace.idle);
@@ -100,7 +101,7 @@ export class Talk implements vscode.Disposable {
   /** 1:1, 나를 부른 글, 내 질문의 답은 화면을 보고 있지 않을 때 알림. */
   private tell(m: TalkMsg): void {
     if (this.seen === roomOf(m) || !(m.to || m.called || (m.reply_to && this.msgs.get(m.reply_to)?.mine))) return;
-    void vscode.window.showInformationMessage(`Team Code: ${m.bot === "knowhow" ? "노하우" : m.from} · ${m.text.replace(/\s+/g, " ").slice(0, 100)}`, "열기").then(x => x && vscode.commands.executeCommand("teamcode.talk", roomOf(m)));
+    void vscode.window.showInformationMessage(`Team Code: ${m.bot === "knowhow" ? T("노하우") : m.from} · ${m.text.replace(/\s+/g, " ").slice(0, 100)}`, T("열기")).then(x => x && vscode.commands.executeCommand("teamcode.talk", roomOf(m)));
   }
 
   /** 화면에 표시 중인 대화방. undefined: 보고 있지 않음. */
@@ -115,11 +116,11 @@ export class Talk implements vscode.Disposable {
     if (!this.store || last <= (this.reads[room] ?? 0)) return;
     this.reads[room] = last;
     this.changed.fire(this.state());
-    await this.gw.call("POST", "/api/talk/read", { store_id: this.store, room, last_id: last }).catch(e => this.log.warn(`읽음 표시 실패: ${(e as Error).message}`));
+    await this.gw.call("POST", "/api/talk/read", { store_id: this.store, room, last_id: last }).catch(e => this.log.warn(T`읽음 표시 실패: ${(e as Error).message}`));
   }
 
   async send(room: string, text: string, refs: CodeRef[] = [], replyTo?: number): Promise<{ id: number; answering: string[] }> {
-    if (!this.store || this.why) throw new Error(this.why || "팀 대화를 사용할 수 없음");
+    if (!this.store || this.why) throw new Error(this.why || T("팀 대화를 사용할 수 없음"));
     const r = await this.gw.call<{ id: number; answering: string[] }>("POST", "/api/talk", { store_id: this.store, text, to: room || null, refs: refs.slice(0, 5), reply_to: replyTo ?? null });
     await this.busy;
     await this.poll();
@@ -127,7 +128,7 @@ export class Talk implements vscode.Disposable {
   }
   /** 노하우에 질문. model: 답을 정리할 AI. 생략하면 메인 AI. */
   async ask(text: string, model?: string): Promise<number> {
-    if (!this.know) throw new Error(this.store ? "이 서버는 노하우 대화를 지원하지 않음. 서버를 0.1.8 이상으로 업그레이드" : this.why || "서버 연결 필요");
+    if (!this.know) throw new Error(this.store ? T("이 서버는 노하우 대화를 지원하지 않음. 서버를 0.1.8 이상으로 업그레이드") : this.why || T("서버 연결 필요"));
     const { id } = await this.gw.call<{ id: number }>("POST", "/api/talk/ask", { store_id: this.store, text, model: model ?? null });
     await this.busy;
     await this.poll();
@@ -135,7 +136,7 @@ export class Talk implements vscode.Disposable {
   }
   /** 전체 대화방의 새 글에서 중요한 내용을 지금 노하우로 정리. */
   async harvest(): Promise<number> {
-    if (!this.store || this.why) throw new Error(this.why || "팀 대화를 사용할 수 없음");
+    if (!this.store || this.why) throw new Error(this.why || T("팀 대화를 사용할 수 없음"));
     const r = await this.gw.call<{ saved: unknown[] }>("POST", "/api/talk/harvest", { store_id: this.store }, 600_000);
     await this.busy;
     await this.poll();
@@ -146,8 +147,8 @@ export class Talk implements vscode.Disposable {
   /** 글 1건을 노하우 초안으로: 질문이 있으면 함께 정리. */
   note(id: number): { title: string; text: string } {
     const m = this.msgs.get(id), q = m?.reply_to ? this.msgs.get(m.reply_to) : undefined;
-    if (!m) throw new Error("글을 찾을 수 없음");
+    if (!m) throw new Error(T("글을 찾을 수 없음"));
     const plain = (s: string) => s.replace(/@\S+\s*/g, "").trim();
-    return { title: plain((q ?? m).text).split("\n")[0].slice(0, 100), text: (q ? `질문: ${plain(q.text)}\n답: ${m.text}` : m.text).slice(0, 5800) };
+    return { title: plain((q ?? m).text).split("\n")[0].slice(0, 100), text: (q ? T`질문: ${plain(q.text)}\n답: ${m.text}` : m.text).slice(0, 5800) };
   }
 }

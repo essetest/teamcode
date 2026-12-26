@@ -1,11 +1,18 @@
 // 대화창 화면. 서버·모델이 보낸 글은 모두 textContent 로만 표시
 const api = acquireVsCodeApi(), $ = id => document.getElementById(id), log = $("log"), input = $("input");
+// 화면 언어: 한국어 원문 → 선택한 언어의 문구. 한국어이거나 번역이 없으면 원문 그대로
+const LOCALE = document.documentElement.lang, L10N = JSON.parse($("l10n").textContent);
+function T(s, ...v) {
+  if (typeof s === "string") return L10N[s] ?? s;
+  const text = L10N[s.reduce((a, x, i) => `${a}{${i - 1}}${x}`)];
+  return text === undefined ? s.reduce((a, x, i) => a + String(v[i - 1]) + x) : text.replace(/\{(\d+)\}/g, (m, i) => (+i < v.length ? String(v[+i]) : m));
+}
 const turns = new Map();
 let busy = false, connected = false, registered = false;
-let tab = "ai", room = "", mode = "ask", talk = { on: false, why: "서버 연결 필요" }, replying = null, commands = [];
+let tab = "ai", room = "", mode = "ask", talk = { on: false, why: T("서버 연결 필요") }, replying = null, commands = [];
 const KNOW = "#knowhow", msgs = new Map(), drafts = { ai: "", know: "", team: "" }, sent = [];
 let sentAt = -1;
-const MODES = { ask: ["수정 전 확인", "수정안을 보고 수락한 것만 반영"], auto: ["수정 자동 반영", "수정은 바로 반영, 명령은 확인"], plan: ["계획만", "파일을 바꾸지 않고 조사와 계획만"] };
+const MODES = { ask: [T("수정 전 확인"), T("수정안을 보고 수락한 것만 반영")], auto: [T("수정 자동 반영"), T("수정은 바로 반영, 명령은 확인")], plan: [T("계획만"), T("파일을 바꾸지 않고 조사와 계획만")] };
 
 function el(tag, cls, text, ...kids) {
   const e = document.createElement(tag);
@@ -22,7 +29,7 @@ function btn(text, fn, cls = "") {
 const send = m => api.postMessage(m);
 
 // ── 글 꾸미기 ─────────────────────────────────────────
-const REF = /([\w가-힣@.()\-/\\]+\.[A-Za-z]{1,10}):(\d+)(?:-\d+)?/;
+const REF = /([\p{L}\p{N}_@.()\-/\\]+\.[A-Za-z]{1,10}):(\d+)(?:-\d+)?/u;
 function link(path, line, label) {
   const a = el("a", "", label);
   a.tabIndex = 0;
@@ -89,51 +96,51 @@ function render(box, text) {
 function turn(sid, text) {
   const t = { sid, text: "", steps: new Map(), root: el("section", "turn") };
   t.refs = el("details"); t.refs.hidden = true;
-  t.work = el("details"); t.work.hidden = true; t.workHead = el("summary", "", "진행 과정"); t.list = el("ul", "steps"); t.work.append(t.workHead, t.list);
-  t.wait = el("div", "note", "준비 중…"); t.answer = el("div", "answer"); t.asks = el("div"); t.edits = el("div"); t.foot = el("div"); t.next = el("div");
+  t.work = el("details"); t.work.hidden = true; t.workHead = el("summary", "", T("진행 과정")); t.list = el("ul", "steps"); t.work.append(t.workHead, t.list);
+  t.wait = el("div", "note", T("준비 중…")); t.answer = el("div", "answer"); t.asks = el("div"); t.edits = el("div"); t.foot = el("div"); t.next = el("div");
   const back = btn("↩", () => send({ type: "rewind", sid }), "icon back");
-  back.title = "이 지시 이전으로 되돌리기";
+  back.title = T("이 지시 이전으로 되돌리기");
   t.todo = el("div");
   t.root.append(el("div", "ask", null, el("span", "", text), back), t.refs, t.work, t.todo, t.answer, t.wait, t.asks, t.edits, t.foot, t.next);
   log.querySelector(".empty")?.remove();
   log.append(t.root);
   turns.set(sid, t);
 }
-const STATE = { accepted: "반영함", rejected: "거절함", undone: "되돌림" };
+const STATE = { accepted: T("반영함"), rejected: T("거절함"), undone: T("되돌림") };
 function showEdits(t, edits, old) {
   t.data = edits;
   t.edits.replaceChildren();
-  const wait = old ? [] : edits.filter(e => e.state === "pending"), card = el("div", "card", null, el("strong", "", wait.length ? `수정안 ${wait.length}개 확인 필요` : "수정안"));
+  const wait = old ? [] : edits.filter(e => e.state === "pending"), card = el("div", "card", null, el("strong", "", wait.length ? T`수정안 ${wait.length}개 확인 필요` : T("수정안")));
   for (const e of edits) {
     const a = el("a", "", e.path), go = () => send(old ? { type: "open", path: e.path, line: 1 } : { type: "diff", id: e.id });
     a.tabIndex = 0;
     a.addEventListener("click", go);
     a.addEventListener("keydown", k => { if (k.key === "Enter") go(); });
     const row = el("div", "file", null, a, ` ${e.kind} `, el("span", "add", `+${e.add} `), el("span", "del", `-${e.del}`));
-    if (old) row.append(` · ${STATE[e.state] ?? "반영하지 않음"}`);
-    else if (e.state === "pending") row.append(el("div", "row", null, btn("비교", () => send({ type: "diff", id: e.id })), btn("수락", () => send({ type: "accept", id: e.id }), "main"), btn("거절", () => send({ type: "reject", id: e.id }))));
+    if (old) row.append(` · ${STATE[e.state] ?? T("반영하지 않음")}`);
+    else if (e.state === "pending") row.append(el("div", "row", null, btn(T("비교"), () => send({ type: "diff", id: e.id })), btn(T("수락"), () => send({ type: "accept", id: e.id }), "main"), btn(T("거절"), () => send({ type: "reject", id: e.id }))));
     else row.append(` · ${STATE[e.state]}`);
-    if (e.past?.length) row.append(el("details", "past", null, el("summary", "", `이 파일의 과거 실패 ${e.past.length}건`),
-      el("ul", "", null, ...e.past.map(p => el("li", "", `${p.kind === "incident" ? "과거 결함" : "실패"} · ${p.title}`, ...(p.lesson ? [el("div", "lesson", p.lesson)] : []))))));
-    if (e.weak?.length) row.append(el("details", "weak", null, el("summary", "", `보안 조언 ${e.weak.length}건`),
-      el("ul", "", null, ...e.weak.map(w => el("li", "", `${{ high: "높음", medium: "보통", low: "참고" }[w.level]} · ${w.line}번째 줄 ${w.item}`, el("div", "lesson", w.fix))))));
-    if (e.fixed) row.append(el("div", "note", `보안 조언 ${e.fixed}건은 AI 가 고침`));
+    if (e.past?.length) row.append(el("details", "past", null, el("summary", "", T`이 파일의 과거 실패 ${e.past.length}건`),
+      el("ul", "", null, ...e.past.map(p => el("li", "", `${p.kind === "incident" ? T("과거 결함") : T("실패")} · ${p.title}`, ...(p.lesson ? [el("div", "lesson", p.lesson)] : []))))));
+    if (e.weak?.length) row.append(el("details", "weak", null, el("summary", "", T`보안 조언 ${e.weak.length}건`),
+      el("ul", "", null, ...e.weak.map(w => el("li", "", T`${{ high: T("높음"), medium: T("보통"), low: T("참고") }[w.level]} · ${w.line}번째 줄 ${w.item}`, el("div", "lesson", w.fix))))));
+    if (e.fixed) row.append(el("div", "note", T`보안 조언 ${e.fixed}건은 AI 가 고침`));
     card.append(row);
   }
-  if (wait.length > 1) card.append(el("div", "row", null, btn("모두 수락", () => send({ type: "acceptAll", sid: t.sid }), "main"), btn("모두 거절", () => send({ type: "rejectAll", sid: t.sid }))));
+  if (wait.length > 1) card.append(el("div", "row", null, btn(T("모두 수락"), () => send({ type: "acceptAll", sid: t.sid }), "main"), btn(T("모두 거절"), () => send({ type: "rejectAll", sid: t.sid }))));
   const tail = [];
-  if (registered && edits.some(e => e.state !== "rejected")) tail.push(btn("변경 영향", () => send({ type: "impact", sid: t.sid })));
-  if (edits.some(e => e.state === "accepted")) tail.push(btn("반영한 수정 되돌리기", () => send({ type: "undo", sid: t.sid })));
+  if (registered && edits.some(e => e.state !== "rejected")) tail.push(btn(T("변경 영향"), () => send({ type: "impact", sid: t.sid })));
+  if (edits.some(e => e.state === "accepted")) tail.push(btn(T("반영한 수정 되돌리기"), () => send({ type: "undo", sid: t.sid })));
   if (tail.length && !old) card.append(el("div", "row", null, ...tail));
   t.edits.append(card);
 }
 function showResult(t, c, task, old) {
   t.foot.replaceChildren();
-  if (task) return t.foot.append(el("div", "note", `작업 ${task} 의 기록 저장. 성공·실패는 서버 검증과 사람의 검토로 판정`));
-  const text = !c ? "기록 전송 대기. 서버 연결 후 자동 전송" : c.outcome === "success" ? `성공 노하우로 저장: ${c.reason}` : c.outcome === "failure" ? `실패 노하우로 저장: ${c.reason}` : "기록 저장. 평가하면 바로 노하우로 저장, 평가하지 않아도 결정과 해결 방법은 자동 정리";
+  if (task) return t.foot.append(el("div", "note", T`작업 ${task} 의 기록 저장. 성공·실패는 서버 검증과 사람의 검토로 판정`));
+  const text = !c ? T("기록 전송 대기. 서버 연결 후 자동 전송") : c.outcome === "success" ? T`성공 노하우로 저장: ${c.reason}` : c.outcome === "failure" ? T`실패 노하우로 저장: ${c.reason}` : T("기록 저장. 평가하면 바로 노하우로 저장, 평가하지 않아도 결정과 해결 방법은 자동 정리");
   t.foot.append(el("div", "note", text));
   if (old) return;
-  if (c) t.foot.append(el("div", "row", null, ...(talk.on ? [btn("팀에 공유", () => send({ type: "share", sid: t.sid }))] : []), btn("도움됨", () => send({ type: "feedback", sid: t.sid, good: true })), btn("잘못됨", () => send({ type: "feedback", sid: t.sid, good: false }))));
+  if (c) t.foot.append(el("div", "row", null, ...(talk.on ? [btn(T("팀에 공유"), () => send({ type: "share", sid: t.sid }))] : []), btn(T("도움됨"), () => send({ type: "feedback", sid: t.sid, good: true })), btn(T("잘못됨"), () => send({ type: "feedback", sid: t.sid, good: false }))));
 }
 
 function handle(e) {
@@ -143,10 +150,10 @@ function handle(e) {
     case "mode": mode = e.mode; showMode(); return;
     case "usage": {
       const p = e.max ? Math.min(100, Math.round(e.used / e.max * 100)) : 0, b = $("usage");
-      b.hidden = !p; b.textContent = `문맥 ${p}%`; b.className = p >= 70 ? "bad" : ""; b.title = `${e.used.toLocaleString()} / ${e.max.toLocaleString()} 토큰. 누르면 대화를 요약해 줄임`;
+      b.hidden = !p; b.textContent = T`문맥 ${p}%`; b.className = p >= 70 ? "bad" : ""; b.title = T`${e.used.toLocaleString()} / ${e.max.toLocaleString()} 토큰. 누르면 대화를 요약해 줄임`;
       return;
     }
-    case "queue": $("queue").replaceChildren(...e.items.map((x, i) => { const d = btn("✕", () => send({ type: "unqueue", i }), "icon"); d.title = "취소"; return el("div", "queued", null, el("span", "", `다음 지시: ${x}`), d); })); return;
+    case "queue": $("queue").replaceChildren(...e.items.map((x, i) => { const d = btn("✕", () => send({ type: "unqueue", i }), "icon"); d.title = T("취소"); return el("div", "queued", null, el("span", "", T`다음 지시: ${x}`), d); })); return;
     case "input": if (e.text) { setTab("ai"); input.value = [e.text, input.value].filter(Boolean).join("\n"); grow(); input.focus(); } return;
     case "insert": input.value += (input.value && !/\s$/.test(input.value) && e.text ? " " : "") + e.text; grow(); input.focus(); return;
     case "tab": setTab(e.tab, e.room); return;
@@ -155,22 +162,22 @@ function handle(e) {
     case "found": if (popup.kind === "@" && e.n === popup.n) showPopup(e.items.map(x => ({ ...x, pick: () => putMark(x.text) }))); return;
     case "commands": commands = e.items; if (popup.kind === "/") suggest(); return;
     case "duty": $("duty").hidden = !e.text; $("duty").textContent = e.text; input.disabled = !!e.text; return;
-    case "ai": $("ai").hidden = !e.text; $("ai").replaceChildren(el("span", "bad", e.text), " ", btn("AI 연결 설정", () => send({ type: "ai" }))); return;
-    case "context": $("context").textContent = !e.on ? "열린 파일을 전달하지 않음" : e.text ? `함께 전달: ${e.text}` : "함께 전달하는 파일 없음"; $("context").className = e.on ? "" : "off"; return;
+    case "ai": $("ai").hidden = !e.text; $("ai").replaceChildren(el("span", "bad", e.text), " ", btn(T("AI 연결 설정"), () => send({ type: "ai" }))); return;
+    case "context": $("context").textContent = !e.on ? T("열린 파일을 전달하지 않음") : e.text ? T`함께 전달: ${e.text}` : T("함께 전달하는 파일 없음"); $("context").className = e.on ? "" : "off"; return;
     case "reset": log.replaceChildren(); turns.clear(); empty(); setBusy(false); $("usage").hidden = true; return;
     case "store": {
       connected = !!e.store; registered = !!e.store?.repo;
       const s = $("status");
       s.replaceChildren();
-      if (e.store) s.append(`${e.store.label} · 노하우 성공 ${e.store.memories - e.store.failures}건, 실패 ${e.store.failures}건`, e.store.repo ? "" : " · 개인 보관");
-      else s.append(el("span", "bad", e.error), " ", btn("서버 연결", () => send({ type: "connect" })));
+      if (e.store) s.append(T`${e.store.label} · 노하우 성공 ${e.store.memories - e.store.failures}건, 실패 ${e.store.failures}건`, e.store.repo ? "" : T(" · 개인 보관"));
+      else s.append(el("span", "bad", e.error), " ", btn(T("서버 연결"), () => send({ type: "connect" })));
       return;
     }
     case "model": {
       showModels(e.models ?? [], e.model, e.admin);
       const b = $("model"), m = e.model;
       b.hidden = !m;
-      if (m) { b.title = `답을 정리할 AI 선택${e.engine ? ` · 엔진 ${e.engine === "opencode" ? "OpenCode" : "내장"}` : ""}`; b.textContent = m.external ? `${m.model} · 외부 전송` : m.model; b.className = `${m.external ? "ext" : ""}${tab === "know" ? "" : " away"}`; }
+      if (m) { b.title = T`답을 정리할 AI 선택${e.engine ? T` · 엔진 ${e.engine === "opencode" ? "OpenCode" : T("내장")}` : ""}`; b.textContent = m.external ? T`${m.model} · 외부 전송` : m.model; b.className = `${m.external ? "ext" : ""}${tab === "know" ? "" : " away"}`; }
       return;
     }
     case "turn": for (const x of turns.values()) x.next.replaceChildren(); turn(e.sid, e.text); setBusy(true); break;
@@ -178,48 +185,48 @@ function handle(e) {
       if (!t) return;
       const good = e.refs.filter(r => r.outcome === "success").length;
       t.refs.hidden = false;
-      t.refs.replaceChildren(el("summary", "", `참고한 노하우: 승인 규칙 ${e.rules}개, 성공 ${good}건, 실패 ${e.refs.length - good}건 · ${e.model.model}${e.model.external ? " (외부)" : ""}`),
-        ...(e.omitted ? [el("div", "bad", `분량 초과로 빠진 규칙 ${e.omitted}개. 관리자에게 규칙 정리 요청`)] : []),
-        el("ul", "", null, ...e.refs.map(r => el("li", "", `${r.kind === "incident" ? "과거 결함" : r.outcome === "success" ? "성공" : "실패"} · ${r.title}${r.by || r.ai ? ` · ${r.ai ? "AI " : ""}${r.by ?? ""}` : ""}`, ...(r.lesson ? [el("div", "lesson", r.lesson)] : [])))));
+      t.refs.replaceChildren(el("summary", "", T`참고한 노하우: 승인 규칙 ${e.rules}개, 성공 ${good}건, 실패 ${e.refs.length - good}건 · ${e.model.model}${e.model.external ? T(" (외부)") : ""}`),
+        ...(e.omitted ? [el("div", "bad", T`분량 초과로 빠진 규칙 ${e.omitted}개. 관리자에게 규칙 정리 요청`)] : []),
+        el("ul", "", null, ...e.refs.map(r => el("li", "", `${r.kind === "incident" ? T("과거 결함") : r.outcome === "success" ? T("성공") : T("실패")} · ${r.title}${r.by || r.ai ? ` · ${r.ai ? "AI " : ""}${r.by ?? ""}` : ""}`, ...(r.lesson ? [el("div", "lesson", r.lesson)] : [])))));
       break;
     }
     case "notice": if (t) { t.wait.hidden = !e.text; t.wait.textContent = `${e.text}…`; } break;
-    case "todo": if (t) t.todo.replaceChildren(el("div", "card todo", null, el("strong", "", `할 일 ${e.items.filter(x => x.status === "done").length}/${e.items.length}`), el("ul", "", null, ...e.items.map(x => el("li", x.status, x.text))))); break;
+    case "todo": if (t) t.todo.replaceChildren(el("div", "card todo", null, el("strong", "", T`할 일 ${e.items.filter(x => x.status === "done").length}/${e.items.length}`), el("ul", "", null, ...e.items.map(x => el("li", x.status, x.text))))); break;
     case "question": {
       if (!t) return;
-      const card = el("div", "card", null, el("strong", "", "확인 필요"), el("div", "", e.question)), own = el("input"), say = v => send({ type: "reply", id: e.id, text: v });
-      own.placeholder = "직접 입력 후 Enter"; own.setAttribute("aria-label", e.question);
+      const card = el("div", "card", null, el("strong", "", T("확인 필요")), el("div", "", e.question)), own = el("input"), say = v => send({ type: "reply", id: e.id, text: v });
+      own.placeholder = T("직접 입력 후 Enter"); own.setAttribute("aria-label", e.question);
       own.addEventListener("keydown", k => { if (k.key === "Enter" && !k.isComposing && own.value.trim()) say(own.value.trim()); });
-      card.append(el("div", "options", null, ...e.options.map(o => btn(o, () => say(o)))), own, el("div", "row", null, btn("답하지 않음", () => say(null))));
+      card.append(el("div", "options", null, ...e.options.map(o => btn(o, () => say(o)))), own, el("div", "row", null, btn(T("답하지 않음"), () => say(null))));
       card.dataset.ask = e.id;
       t.asks.append(card);
-      t.wait.textContent = "답변 대기";
+      t.wait.textContent = T("답변 대기");
       break;
     }
-    case "plan": if (t) t.next.append(el("div", "card", null, el("strong", "", "이 계획대로 진행할까요?"), el("div", "row", null, btn("진행 (수정 전 확인)", () => send({ type: "goPlan", mode: "ask" }), "main"), btn("진행 (수정 자동 반영)", () => send({ type: "goPlan", mode: "auto" })), btn("계획 고치기", () => { input.focus(); })))); break;
-    case "thinking": if (t) t.wait.textContent = `생각하는 중… ${e.chars.toLocaleString()}자`; break;
-    case "text": if (!t) return; t.text += e.text; t.wait.textContent = "작성 중…"; if (!t.timer) t.timer = setTimeout(() => { t.timer = 0; render(t.answer, t.text); }, 60); break;
+    case "plan": if (t) t.next.append(el("div", "card", null, el("strong", "", T("이 계획대로 진행할까요?")), el("div", "row", null, btn(T("진행 (수정 전 확인)"), () => send({ type: "goPlan", mode: "ask" }), "main"), btn(T("진행 (수정 자동 반영)"), () => send({ type: "goPlan", mode: "auto" })), btn(T("계획 고치기"), () => { input.focus(); })))); break;
+    case "thinking": if (t) t.wait.textContent = T`생각하는 중… ${e.chars.toLocaleString()}자`; break;
+    case "text": if (!t) return; t.text += e.text; t.wait.textContent = T("작성 중…"); if (!t.timer) t.timer = setTimeout(() => { t.timer = 0; render(t.answer, t.text); }, 60); break;
     case "step": {
       if (!t) return;
       t.work.hidden = false;
       let li = t.steps.get(e.id);
       if (!li) { li = el("li"); t.steps.set(e.id, li); t.list.append(li); }
-      li.className = e.state; li.replaceChildren(e.text, ...(e.detail ? [el("details", "", null, el("summary", "", "출력"), el("pre", "", e.detail))] : []));
-      t.workHead.textContent = `진행 과정 ${t.steps.size}단계`;
-      t.wait.textContent = e.state === "run" ? `${e.text}…` : "생각하는 중…";
+      li.className = e.state; li.replaceChildren(e.text, ...(e.detail ? [el("details", "", null, el("summary", "", T("출력")), el("pre", "", e.detail))] : []));
+      t.workHead.textContent = T`진행 과정 ${t.steps.size}단계`;
+      t.wait.textContent = e.state === "run" ? `${e.text}…` : T("생각하는 중…");
       t.list.scrollTop = t.list.scrollHeight;
       break;
     }
     case "approve": {
       if (!t) return;
-      const card = el("div", "card", null, el("strong", "", e.kind === "message" ? "팀원에게 보내기 확인" : e.kind === "task" ? "작업 맡기기 확인" : "명령 실행 확인"), el("pre", e.kind ? "wrap" : "", null, el("code", "", e.command)));
+      const card = el("div", "card", null, el("strong", "", e.kind === "message" ? T("팀원에게 보내기 확인") : e.kind === "task" ? T("작업 맡기기 확인") : T("명령 실행 확인")), el("pre", e.kind ? "wrap" : "", null, el("code", "", e.command)));
       if (e.reason) card.append(el("div", "", e.reason));
-      if (e.pending) card.append(el("div", "", `실행 전에 수정안 ${e.pending}개를 파일에 반영합니다.`));
+      if (e.pending) card.append(el("div", "", T`실행 전에 수정안 ${e.pending}개를 파일에 반영합니다.`));
       const say = answer => () => send({ type: "approve", id: e.id, answer });
-      card.append(el("div", "row", null, btn(e.kind === "message" ? "보내기" : e.kind === "task" ? "맡기기" : "실행", say("yes"), "main"), ...(e.kind ? [] : [btn("이 대화에서 계속 허용", say("always"))]), btn("거부", say("no"))));
+      card.append(el("div", "row", null, btn(e.kind === "message" ? T("보내기") : e.kind === "task" ? T("맡기기") : T("실행"), say("yes"), "main"), ...(e.kind ? [] : [btn(T("이 대화에서 계속 허용"), say("always"))]), btn(T("거부"), say("no"))));
       card.dataset.ask = e.id;
       t.asks.append(card);
-      t.wait.textContent = "확인 대기";
+      t.wait.textContent = T("확인 대기");
       break;
     }
     case "approved": document.querySelector(`[data-ask="${CSS.escape(e.id)}"]`)?.remove(); break;
@@ -227,23 +234,23 @@ function handle(e) {
     case "impact": {
       if (!t) return;
       t.impact?.remove();
-      t.impact = el("div", "card", null, el("strong", "", "변경 영향"), el("pre", "", e.text));
+      t.impact = el("div", "card", null, el("strong", "", T("변경 영향")), el("pre", "", e.text));
       t.edits.after(t.impact);
       break;
     }
-    case "done": if (!t) { setBusy(false); return; } if (e.old) t.root.querySelector(".back")?.setAttribute("title", "이 지시 이전으로 대화 되돌리기"); clearTimeout(t.timer); t.timer = 0; render(t.answer, t.text); t.wait.hidden = true; if (e.error) t.answer.append(el("p", "bad", e.error)); setBusy(false); break;
+    case "done": if (!t) { setBusy(false); return; } if (e.old) t.root.querySelector(".back")?.setAttribute("title", T("이 지시 이전으로 대화 되돌리기")); clearTimeout(t.timer); t.timer = 0; render(t.answer, t.text); t.wait.hidden = true; if (e.error) t.answer.append(el("p", "bad", e.error)); setBusy(false); break;
     case "result": if (t) showResult(t, e.closed, e.task, e.old); break;
   }
   if (near) log.scrollTop = log.scrollHeight;
 }
 function empty() {
-  const eg = ["이 폴더의 전체 구조와 주요 흐름 분석", "현재 파일의 문제점 점검", "오류를 찾아 수정하고 테스트까지 추가"];
-  log.append(el("div", "empty", null, el("div", "", "열린 폴더의 코드에 대해 질문하거나 수정을 지시하세요. 파일은 @, 명령은 / 로 찾습니다."), ...eg.map(x => btn(x, () => { input.value = x; input.focus(); }))));
+  const eg = [T("이 폴더의 전체 구조와 주요 흐름 분석"), T("현재 파일의 문제점 점검"), T("오류를 찾아 수정하고 테스트까지 추가")];
+  log.append(el("div", "empty", null, el("div", "", T("열린 폴더의 코드에 대해 질문하거나 수정을 지시하세요. 파일은 @, 명령은 / 로 찾습니다.")), ...eg.map(x => btn(x, () => { input.value = x; input.focus(); }))));
 }
 function setBusy(b) { busy = b; showSend(); }
 function showSend() {
   const to = tab === "ai" && person(input.value), text = input.value.trim();
-  $("send").textContent = to ? `${to} 에게 보내기` : tab !== "ai" ? "보내기" : busy ? (text ? "이어서 지시" : "중지") : "보내기";
+  $("send").textContent = to ? T`${to} 에게 보내기` : tab !== "ai" ? T("보내기") : busy ? (text ? T("이어서 지시") : T("중지")) : T("보내기");
   $("send").className = tab === "ai" && busy && !text ? "" : "main";
 }
 /** 대화할 AI 목록. 누르면 바로 전환. */
@@ -253,11 +260,11 @@ function showModels(list, now, admin) {
   box.replaceChildren(...list.map(m => {
     const b = btn(m.model, () => m.name !== now?.name && send({ type: "model", name: m.name }), m.external ? "ext" : "");
     b.setAttribute("aria-pressed", m.name === now?.name);
-    b.title = `${m.name} · ${m.external ? `외부 전송: ${m.provider}` : "내부"}`;
+    b.title = `${m.name} · ${m.external ? T`외부 전송: ${m.provider}` : T("내부")}`;
     return b;
-  }), ...(admin ? [btn("+ AI 추가", () => send({ type: "aiConnect" }), "plus")] : []));
+  }), ...(admin ? [btn(T("+ AI 추가"), () => send({ type: "aiConnect" }), "plus")] : []));
 }
-function showMode() { $("mode").textContent = MODES[mode][0]; $("mode").title = `${MODES[mode][1]}. 변경: Shift+Tab`; $("mode").className = `mode-${mode}`; }
+function showMode() { $("mode").textContent = MODES[mode][0]; $("mode").title = T`${MODES[mode][1]}. 변경: Shift+Tab`; $("mode").className = `mode-${mode}`; }
 
 // ── 화면 전환 ─────────────────────────────────────────
 function setTab(t, r) {
@@ -268,7 +275,7 @@ function setTab(t, r) {
   for (const id of ["mode", "context", "queue"]) $(id).hidden = tab !== "ai";
   $("usage").classList.toggle("away", tab !== "ai");
   $("model").classList.toggle("away", tab !== "know"); $("models").classList.toggle("away", tab !== "ai");
-  $("input").placeholder = tab === "ai" ? "질문 또는 수정할 내용. @ 파일·팀원, / 명령" : tab === "know" ? "저장된 노하우에 질문. 예: 이 오류를 전에 어떻게 해결했지?" : room ? `${room} 에게 1:1 보내기` : "팀 전체에 보내기. @이름 으로 부르기, @AI 는 서버 AI";
+  $("input").placeholder = tab === "ai" ? T("질문 또는 수정할 내용. @ 파일·팀원, / 명령") : tab === "know" ? T("저장된 노하우에 질문. 예: 이 오류를 전에 어떻게 해결했지?") : room ? T`${room} 에게 1:1 보내기` : T("팀 전체에 보내기. @이름 으로 부르기, @AI 는 서버 AI");
   closePopup(); grow(); showReply(); showRooms(); showMsgs(true);
 }
 const tell = (t, r) => { setTab(t, r); send({ type: "tab", tab: t, room }); input.focus(); };
@@ -286,9 +293,9 @@ function showRooms() {
   for (const m of msgs.values()) last[roomOf(m)] = m.id;
   const ps = talk.people.filter(p => !p.me).sort((a, b) => (last[b.name] ?? 0) - (last[a.name] ?? 0));
   box.replaceChildren(...[{ name: "", kind: "" }, ...ps].map(p => {
-    const b = btn(p.name || "전체", () => tell("team", p.name), p.kind), k = talk.unread[p.name];
+    const b = btn(p.name || T("전체"), () => tell("team", p.name), p.kind), k = talk.unread[p.name];
     b.setAttribute("role", "tab"); b.setAttribute("aria-selected", p.name === room);
-    b.title = [p.kind === "ai" ? "AI 팀원" : "", p.external ? "외부 전송" : "", p.runner === "mcp" ? "외부 프로그램: 접속했을 때 답변" : "", p.about].filter(Boolean).join(" · ") || "이 저장소의 구성원 전체";
+    b.title = [p.kind === "ai" ? T("AI 팀원") : "", p.external ? T("외부 전송") : "", p.runner === "mcp" ? T("외부 프로그램: 접속했을 때 답변") : "", p.about].filter(Boolean).join(" · ") || T("이 저장소의 구성원 전체");
     if (k) b.append(el("span", "count", k));
     return b;
   }));
@@ -299,46 +306,46 @@ function showMsgs(end) {
   if (tab === "know") return showKnow(box, near);
   if (!talk.on) return box.replaceChildren(el("div", "empty", talk.why));
   const list = [...msgs.values()].filter(m => roomOf(m) === room).sort((a, b) => a.id - b.id), p = talk.people.find(x => x.name === room);
-  box.replaceChildren(...(list.length ? list.map(msgRow) : [el("div", "empty", room ? (p?.kind === "ai" ? `${room} (AI 팀원)에게 질문하면 저장소의 코드와 노하우를 근거로 답합니다.` : `${room} 와의 1:1 대화. 두 사람만 볼 수 있습니다.`) : "이 저장소의 팀 전체 대화방. @이름 으로 사람이나 AI 팀원을, @AI 로 서버 AI 를 부를 수 있습니다.")]));
+  box.replaceChildren(...(list.length ? list.map(msgRow) : [el("div", "empty", room ? (p?.kind === "ai" ? T`${room} (AI 팀원)에게 질문하면 저장소의 코드와 노하우를 근거로 답합니다.` : T`${room} 와의 1:1 대화. 두 사람만 볼 수 있습니다.`) : T("이 저장소의 팀 전체 대화방. @이름 으로 사람이나 AI 팀원을, @AI 로 서버 AI 를 부를 수 있습니다."))]));
   if (near) box.scrollTop = box.scrollHeight;
 }
 /** 노하우 대화: 질문과 근거가 붙은 답. */
 function showKnow(box, near) {
-  if (!talk.know) return box.replaceChildren(el("div", "empty", connected ? talk.why && !registered ? talk.why : "이 서버는 노하우 대화를 지원하지 않습니다. 서버를 0.1.8 이상으로 업그레이드하세요." : "서버 연결 필요"));
-  const list = [...msgs.values()].filter(m => roomOf(m) === KNOW && m.state !== "deleted").sort((a, b) => a.id - b.id), eg = ["최근에 어떤 노하우가 저장됐어?", "이 프로젝트에서 실패했던 방법과 이유", "배포할 때 주의할 점"];
-  box.replaceChildren(...(list.length ? list.map(msgRow) : [el("div", "empty", null, el("div", "", "성공하거나 실패한 작업, 팀이 정한 규칙과 결정을 바로 물어보세요. 답에는 근거로 쓴 노하우를 함께 표시합니다. 질문과 답은 본인만 볼 수 있습니다."), ...eg.map(x => btn(x, () => { input.value = x; grow(); input.focus(); })))]));
+  if (!talk.know) return box.replaceChildren(el("div", "empty", connected ? talk.why && !registered ? talk.why : T("이 서버는 노하우 대화를 지원하지 않습니다. 서버를 0.1.8 이상으로 업그레이드하세요.") : T("서버 연결 필요")));
+  const list = [...msgs.values()].filter(m => roomOf(m) === KNOW && m.state !== "deleted").sort((a, b) => a.id - b.id), eg = [T("최근에 어떤 노하우가 저장됐어?"), T("이 프로젝트에서 실패했던 방법과 이유"), T("배포할 때 주의할 점")];
+  box.replaceChildren(...(list.length ? list.map(msgRow) : [el("div", "empty", null, el("div", "", T("성공하거나 실패한 작업, 팀이 정한 규칙과 결정을 바로 물어보세요. 답에는 근거로 쓴 노하우를 함께 표시합니다. 질문과 답은 본인만 볼 수 있습니다.")), ...eg.map(x => btn(x, () => { input.value = x; grow(); input.focus(); })))]));
   if (near) box.scrollTop = box.scrollHeight;
 }
 /** 근거로 쓴 노하우. 누르면 전체 기록 열기. */
 function caseList(m) {
   const cited = m.cases.filter(c => new RegExp(`#${c.id}(?!\\d)`).test(m.text)), rest = m.cases.filter(c => !cited.includes(c));
-  const row = c => { const b = btn("", () => send({ type: "case", id: c.id, title: c.title }), "case"); b.append(el("span", c.outcome === "failure" ? "del" : "add", c.outcome === "failure" ? "실패" : "성공"), ` ${c.title} #${c.id}`); b.title = c.lesson || c.title; return b; };
+  const row = c => { const b = btn("", () => send({ type: "case", id: c.id, title: c.title }), "case"); b.append(el("span", c.outcome === "failure" ? "del" : "add", c.outcome === "failure" ? T("실패") : T("성공")), ` ${c.title} #${c.id}`); b.title = c.lesson || c.title; return b; };
   if (m.bot === "note") return [el("div", "cases", null, ...m.cases.map(row))];
-  return [...(cited.length ? [el("div", "cases", null, el("div", "note", "근거로 쓴 노하우"), ...cited.map(row))] : []),
-    ...(rest.length ? [el("details", "", null, el("summary", "", `${cited.length ? "함께 찾은" : "찾은"} 노하우 ${rest.length}건`), el("div", "cases", null, ...rest.map(row)))] : [])];
+  return [...(cited.length ? [el("div", "cases", null, el("div", "note", T("근거로 쓴 노하우")), ...cited.map(row))] : []),
+    ...(rest.length ? [el("details", "", null, el("summary", "", T`${cited.length ? T("함께 찾은") : T("찾은")} 노하우 ${rest.length}건`), el("div", "cases", null, ...rest.map(row)))] : [])];
 }
 function msgRow(m) {
   const time = new Date(m.created_at), today = time.toDateString() === new Date().toDateString();
   const row = el("article", `msg ${m.mine ? "mine" : ""} ${m.called ? "called" : ""}`), body = el("div", "answer"), q = m.reply_to && msgs.get(m.reply_to);
-  row.append(el("div", "by", null, el("b", "", m.bot === "knowhow" && !m.mine ? "노하우" : m.bot === "note" ? "자동 정리" : m.from), ...(m.kind === "ai" && !m.bot ? [el("span", "tag", "AI")] : []), ...(m.via_ai ? [el("span", "tag", "AI 가 대신 작성")] : []), el("span", "time", today ? time.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : time.toLocaleString([], { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }))));
+  row.append(el("div", "by", null, el("b", "", m.bot === "knowhow" && !m.mine ? T("노하우") : m.bot === "note" ? T("자동 정리") : m.from), ...(m.kind === "ai" && !m.bot ? [el("span", "tag", "AI")] : []), ...(m.via_ai ? [el("span", "tag", T("AI 가 대신 작성"))] : []), el("span", "time", today ? time.toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit" }) : time.toLocaleString(LOCALE, { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }))));
   if (q && q.state !== "deleted" && m.bot !== "knowhow") row.append(el("div", "quote", `${q.from}: ${q.text.replace(/\s+/g, " ").slice(0, 80)}`));
-  if (m.state === "deleted") { row.append(el("div", "note", "삭제한 글")); return row; }
-  if (m.state === "writing") { row.append(el("div", "note", "답변 작성 중…")); return row; }
-  if (m.state === "failed") body.append(el("p", "bad", m.text || "답하지 못함: 서버가 도중에 중단됨. 다시 질문")); else render(body, m.bot === "note" ? m.text.split("\n")[0] : m.text);
+  if (m.state === "deleted") { row.append(el("div", "note", T("삭제한 글"))); return row; }
+  if (m.state === "writing") { row.append(el("div", "note", T("답변 작성 중…"))); return row; }
+  if (m.state === "failed") body.append(el("p", "bad", m.text || T("답하지 못함: 서버가 도중에 중단됨. 다시 질문"))); else render(body, m.bot === "note" ? m.text.split("\n")[0] : m.text);
   row.append(body);
   if (m.cases?.length) row.append(...caseList(m));
-  if (m.bot) { row.append(...(m.mine ? [el("div", "acts", null, btn("다시 질문", () => { input.value = m.text; grow(); input.focus(); }), btn("삭제", () => send({ type: "talkRemove", id: m.id })))] : [])); return row; }
-  for (const r of m.refs) row.append(el("details", "", null, el("summary", "", r.path.endsWith(".diff") ? "바꾼 내용" : `${r.path}:${r.start}-${r.end}`), ...(r.path.endsWith(".diff") ? [] : [link(r.path, r.start, "내 폴더에서 열기")]), el("pre", "", null, el("code", "", r.code))));
+  if (m.bot) { row.append(...(m.mine ? [el("div", "acts", null, btn(T("다시 질문"), () => { input.value = m.text; grow(); input.focus(); }), btn(T("삭제"), () => send({ type: "talkRemove", id: m.id })))] : [])); return row; }
+  for (const r of m.refs) row.append(el("details", "", null, el("summary", "", r.path.endsWith(".diff") ? T("바꾼 내용") : `${r.path}:${r.start}-${r.end}`), ...(r.path.endsWith(".diff") ? [] : [link(r.path, r.start, T("내 폴더에서 열기"))]), el("pre", "", null, el("code", "", r.code))));
   const go = (text, title, fn) => { const x = btn(text, fn); x.title = title; return x; };
-  const act = [go("답장", "이 글에 답장", () => { replying = m; showReply(); input.focus(); }), go("AI 검토", "이 글을 AI 대화로 가져가 답변 초안 만들기", () => send({ type: "talkAsk", id: m.id })), go("노하우", "노하우로 저장", () => send({ type: "talkNote", id: m.id })), go("작업", "AI 팀원에게 작업으로 맡기기", () => send({ type: "talkTask", id: m.id }))];
-  if (m.mine) act.push(btn("삭제", () => send({ type: "talkRemove", id: m.id })));
+  const act = [go(T("답장"), T("이 글에 답장"), () => { replying = m; showReply(); input.focus(); }), go(T("AI 검토"), T("이 글을 AI 대화로 가져가 답변 초안 만들기"), () => send({ type: "talkAsk", id: m.id })), go(T("노하우"), T("노하우로 저장"), () => send({ type: "talkNote", id: m.id })), go(T("작업"), T("AI 팀원에게 작업으로 맡기기"), () => send({ type: "talkTask", id: m.id }))];
+  if (m.mine) act.push(btn(T("삭제"), () => send({ type: "talkRemove", id: m.id })));
   row.append(el("div", "acts", null, ...act));
   return row;
 }
 function showReply() {
   const b = $("replying");
   b.hidden = tab !== "team" || !replying;
-  if (!b.hidden) b.replaceChildren(el("span", "", `${replying.from} 에게 답장: ${replying.text.replace(/\s+/g, " ").slice(0, 60)}`), btn("✕", () => { replying = null; showReply(); }, "icon"));
+  if (!b.hidden) b.replaceChildren(el("span", "", T`${replying.from} 에게 답장: ${replying.text.replace(/\s+/g, " ").slice(0, 60)}`), btn("✕", () => { replying = null; showReply(); }, "icon"));
 }
 
 // ── 입력 도우미: @ 와 / ───────────────────────────────
@@ -346,7 +353,7 @@ const popup = { kind: "", n: 0, items: [], at: 0 };
 function closePopup() { popup.kind = ""; popup.items = []; $("popup").hidden = true; }
 /** 커서 바로 앞에 입력 중인 @글자 또는 맨 앞의 /글자. */
 function typing() {
-  const before = input.value.slice(0, input.selectionStart), a = before.match(/(?:^|\s)@"?([^\s"@]*)$/), c = before.match(/^\/([\w가-힣-]*)$/);
+  const before = input.value.slice(0, input.selectionStart), a = before.match(/(?:^|\s)@"?([^\s"@]*)$/), c = before.match(/^\/([\p{L}\p{N}_-]*)$/u);
   return a && tab !== "know" ? { kind: "@", q: a[1], from: before.length - a[0].trimStart().length } : c ? { kind: "/", q: c[1], from: 0 } : null;
 }
 function suggest() {
@@ -357,7 +364,7 @@ function suggest() {
   if (t.kind === "@") return send({ type: "complete", q: t.q, n: ++popup.n });
   const q = t.q.toLowerCase();
   showPopup(commands.filter(c => c.name.toLowerCase().includes(q) || c.description.toLowerCase().includes(q)).sort((a, b) => b.name.startsWith(q) - a.name.startsWith(q))
-    .map(c => ({ label: `/${c.name}`, note: c.description + (c.own ? " (저장소 명령)" : ""), icon: "cmd", pick: () => { input.value = `/${c.name}${c.args || c.own ? " " : ""}`; closePopup(); grow(); input.focus(); if (!c.args && !c.own) submit(); } })));
+    .map(c => ({ label: `/${c.name}`, note: c.description + (c.own ? T(" (저장소 명령)") : ""), icon: "cmd", pick: () => { input.value = `/${c.name}${c.args || c.own ? " " : ""}`; closePopup(); grow(); input.focus(); if (!c.args && !c.own) submit(); } })));
 }
 function showPopup(items) {
   if (!typing()) return closePopup();
@@ -397,7 +404,7 @@ function submit() {
   if (!text) return;
   if (!connected) return send({ type: "connect" });
   const to = tab === "ai" && person(text);
-  if (tab !== "ai" && /^\/[\w가-힣-]+(\s|$)/.test(text)) {                       // 명령은 어느 화면에서나 사용
+  if (tab !== "ai" && /^\/[\p{L}\p{N}_-]+(\s|$)/u.test(text)) {                       // 명령은 어느 화면에서나 사용
     input.value = ""; closePopup(); grow();
     return send({ type: "ask", text });
   }

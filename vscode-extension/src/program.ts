@@ -2,6 +2,7 @@
 // Windows 는 이름만 주면 작업 폴더를 먼저 찾으므로, 저장소에 들어 있는 git.exe·powershell.exe 가 대신 실행될 수 있음 → 시스템 폴더와 PATH 에서 찾은 전체 경로만 사용
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { T } from "./i18n";
 
 const found = new Map<string, string>();
 
@@ -15,5 +16,5 @@ export function program(name: string, win = process.platform === "win32", env: N
     const f = P.join(d, `${name}.exe`);
     if (fs.existsSync(f)) { found.set(name, f); return f; }
   }
-  throw new Error(`실행 파일 없음: ${name}.exe. 설치 여부와 PATH 확인`);
+  throw new Error(T`실행 파일 없음: ${name}.exe. 설치 여부와 PATH 확인`);
 }

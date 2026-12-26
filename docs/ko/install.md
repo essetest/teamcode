@@ -38,6 +38,7 @@ scripts/pc-setup.sh --embed
 - Windows: WSL Ubuntu 터미널에서 실행. Mac: 터미널에서 실행
 - `--embed`: 의미 검색 모델(635MB)을 내려받아 사용 설정. 나중에 같은 명령으로 추가 가능
 - 자동 처리: 이미지 생성 → 설정 → 시작 → 접속 확인. 여러 번 실행해도 기존 설정과 노하우 유지
+- 처음에 언어 선택: 한국어, 영어, 일본어. 지정하려면 `scripts/pc-setup.sh --lang ko`. 나중에 변경: `~/teamcode/teamcode.sh lang en`
 - 마지막에 `어떤 AI 에 연결할까요?` 표시: 사용할 AI 선택. 상세는 [6장 AI 연결](#6-ai-연결-필수)
 - 2.2, 2.3의 모델 서버를 쓰는 경우: Enter로 넘긴 뒤 모델 서버 켜기. 그 전까지 `메인 AI: 연결 안 됨` 표시는 정상
 - 로컬 모델 없이 Ollama, LM Studio, 클라우드 AI, OpenRouter만 쓰는 경우: 2.2~2.4 생략
@@ -86,7 +87,7 @@ TEAMCODE_LLM_URL=http://<주소>:<포트> TEAMCODE_LLM_KEY=<키> scripts/pc-setu
 
 ### 2.5 VS Code 연결
 
-1. 확장 화면 → `...` → VSIX에서 설치 → `vscode-extension/team-code-0.1.8.vsix`
+1. 확장 화면 → `...` → VSIX에서 설치 → `vscode-extension/team-code-0.1.9.vsix`
 2. F1 → `Team Code: 서버 연결` → `http://127.0.0.1:18000` → API 키 입력
 3. API 키 확인: `~/teamcode/teamcode.sh key`. AI 서비스의 키가 아닌 TeamCode 접속 키
 4. 메인 AI가 연결되지 않았다는 안내가 나오면 `AI 연결 설정` 선택

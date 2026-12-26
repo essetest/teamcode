@@ -11,11 +11,12 @@ import secrets
 
 from . import db, llm, providers
 from .config import load
+from .i18n import LANGS, tr
 from .mask import mask
 
 RUNNER = {"server": "서버 실행", "vscode": "VS Code 근무", "mcp": "외부 AI 프로그램 (MCP)"}
 SERVER_AI = "서버 AI"                            # 담당을 지정하지 않은 작업의 수행자 표시
-NAME = re.compile(r"[A-Za-z0-9가-힣][\w가-힣.-]{0,39}")
+NAME = re.compile(r"[^\W_][\w.-]{0,39}")     # 한글, 일본어 등 모든 나라의 글자 사용 가능
 FIELDS = "u.id, u.name, u.role, u.kind, u.runner, u.model, u.provider, u.about, u.sponsor_id"
 
 # AI 팀원이 호출할 수 있는 기능 전체. 새로 만든 기능은 여기에 추가하기 전까지 자동 차단
@@ -87,8 +88,8 @@ def repo_ids(u: dict) -> list[int]:
 # ── 등록·변경 ──────────────────────────────────────────
 def add(actor: str, name: str, runner: str, sponsor: str, model: str | None = None, provider: str | None = None, about: str = "", repos: list[str] = ()) -> dict:
     """AI 팀원 등록. 반환: 번호와 접속 키(서버 실행은 키 없음)."""
-    if not NAME.fullmatch(name) or name == SERVER_AI:
-        raise ValueError("이름: 한글, 영문, 숫자, . _ - 만 사용. 40자 이하, 띄어쓰기 불가")
+    if not NAME.fullmatch(name) or name in (SERVER_AI, *(tr(SERVER_AI, x) for x in LANGS)):
+        raise ValueError("이름: 글자, 숫자, . _ - 만 사용. 40자 이하, 띄어쓰기 불가")
     if runner not in RUNNER:
         raise ValueError(f"실행 방식: {', '.join(RUNNER)} 중 선택")
     s = db.row("SELECT id FROM users WHERE name=%s AND active AND kind='human' AND role IN ('user','reviewer','admin')", sponsor)
@@ -190,6 +191,6 @@ def listing(ids: list[int], everyone: bool = False) -> list[dict]:
     for u in out:
         if is_ai(u):
             p = provider_of(u)
-            u.update(runner_name=RUNNER[u["runner"]], provider=p, external=providers.is_external(p), made=made.get(u["name"], 0),
+            u.update(runner_name=tr(RUNNER[u["runner"]]), provider=p, external=providers.is_external(p), made=made.get(u["name"], 0),
                      tasks={k: stat.get(u["id"], zero)[k] for k in zero})
     return [{k: v for k, v in u.items() if k != "sponsor_id"} for u in out]

@@ -11,6 +11,7 @@ import yaml
 
 from . import db, index, llm, sessions
 from .config import load
+from .i18n import deep, say
 
 ROUTES = {"작업 시작 제공": lambda q, rid: sessions.find_knowledge(q["q"], rid, [rid], q.get("files") or []),
           "AI 검색 도구": lambda q, rid: index.search_memories(q["q"], [rid])}
@@ -153,13 +154,13 @@ def compare(old: dict, new: dict) -> tuple[bool, list[str]]:
 
 def main(file: str, save: str | None, before: str | None) -> bool:
     out = run(file)
-    print(json.dumps(out, ensure_ascii=False, indent=1))
+    print(json.dumps(deep(out), ensure_ascii=False, indent=1))
     if save:
         Path(save).write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
-        print("저장:", save)
+        say("저장:", save)
     if not before:
         return True
     ok, lines = compare(json.loads(Path(before).read_text(encoding="utf-8")), out)
-    print("\n".join(lines))
-    print("판정:", "검색 품질 유지" if ok else f"검색 품질 하락 ({DROP:.0f}%p 초과). min_similarity 기준별 결과를 보고 조정하거나 이전 임베딩 모델 유지")
+    say("\n".join(lines))
+    say("판정:", "검색 품질 유지" if ok else f"검색 품질 하락 ({DROP:.0f}%p 초과). min_similarity 기준별 결과를 보고 조정하거나 이전 임베딩 모델 유지")
     return ok

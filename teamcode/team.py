@@ -6,8 +6,10 @@ import re
 
 from . import db, index
 from .config import load
+from .i18n import tr
 from .mask import mask
 
+LESSON_LINE = r"(?:교훈|Lesson|教訓)[ \t]*[:：][ \t]*"        # 모델이 항목 이름까지 번역한 경우도 허용
 SCOPE = {"module": "팀", "repo": "저장소", "project": "프로젝트", "org": "조직 공통"}
 
 
@@ -211,24 +213,24 @@ def guide(repo: dict, module_id: int | None) -> str:
     mod = next((m for m in mods if m["id"] == module_id), None)
     if module_id and not mod:
         raise LookupError("모듈 없음")
-    out = [f"# {repo['name']}{' / ' + mod['name'] if mod else ''} 안내서", "## 담당"]
+    out = [tr(f"# {repo['name']}{' / ' + mod['name'] if mod else ''} 안내서"), tr("## 담당")]
     for m in [mod] if mod else mods:
-        out.append(f"- {m['name']}: {', '.join(m['owners']) or '담당자 미지정'} · `{'`, `'.join(m['paths'])}`")
+        out.append(f"- {m['name']}: {', '.join(m['owners']) or tr('담당자 미지정')} · `{'`, `'.join(m['paths'])}`")
     if not mods:
-        out.append("- 등록된 모듈 없음")
+        out.append(tr("- 등록된 모듈 없음"))
     active = [r for r in rules([repo["id"]]) if r["status"] == "active" and (r["scope"] != "module" or not mod or r["module_id"] == mod["id"])]
-    out += ["## 지켜야 할 규칙", *(f"- ({SCOPE[r['scope']]}{' ' + r['module'] if r['module'] else ''}) {r['text']}" for r in active)] if active \
-        else ["## 지켜야 할 규칙", "- 승인된 규칙 없음"]
+    out += [tr("## 지켜야 할 규칙"), *(f"- ({tr(SCOPE[r['scope']])}{' ' + r['module'] if r['module'] else ''}) {r['text']}" for r in active)] if active \
+        else [tr("## 지켜야 할 규칙"), tr("- 승인된 규칙 없음")]
     ms = [m for m in db.rows("""SELECT id, title, outcome, lesson, kind, ref, paths, used FROM memories WHERE repo_id=%s AND NOT retired
               ORDER BY used DESC, id DESC""", repo["id"]) if not mod or any(module_of(mods, repo["id"], p) == mod for p in m["paths"])]
 
     def section(title: str, items: list[dict]) -> None:
-        out.append(f"## {title}")
+        out.append(f"## {tr(title)}")
         for m in items[:10]:
-            tail = next((x.split(":", 1)[1].strip() for x in (m["lesson"] or "").splitlines() if x.startswith("교훈:")), "")
+            tail = next((x[k.end():].strip() for x in (m["lesson"] or "").splitlines() if (k := re.match(LESSON_LINE, x))), "")
             out.append(f"- {m['title'].splitlines()[0][:120]}" + (f" ({m['ref'][:12]})" if m["ref"] else "") + (f" → {tail}" if tail else ""))
         if not items:
-            out.append("- 기록 없음")
+            out.append(tr("- 기록 없음"))
     section("반복하면 안 되는 실패", [m for m in ms if m["outcome"] == "failure"])
     section("과거 결함·장애와 조치", [m for m in ms if m["kind"] == "incident"])
     section("자주 참고한 성공 사례", [m for m in ms if m["outcome"] == "success" and m["kind"] != "incident"])
@@ -237,7 +239,7 @@ def guide(repo: dict, module_id: int | None) -> str:
         for p in m["paths"]:
             if not mod or module_of(mods, repo["id"], p) == mod:
                 hot[p] = hot.get(p, 0) + 1
-    out += ["## 기록이 많은 파일", *(f"- `{p}` {n}건" for p, n in sorted(hot.items(), key=lambda x: (-x[1], x[0]))[:10])]
+    out += [tr("## 기록이 많은 파일"), *(tr(f"- `{p}` {n}건") for p, n in sorted(hot.items(), key=lambda x: (-x[1], x[0]))[:10])]
     if not hot:
-        out.append("- 기록 없음")
+        out.append(tr("- 기록 없음"))
     return "\n".join(out) + "\n"

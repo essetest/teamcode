@@ -701,6 +701,32 @@ async function talk(): Promise<void> {
   });
 }
 
+/** 다른 화면 언어: 진행 표시, 오류, 안내에 한국어가 남지 않고 기능은 그대로. TEAMCODE_TEST_LANG=en 또는 ja 와 함께 사용. */
+async function lang(): Promise<void> {
+  const hangul = /^[^\p{L}]*[가-힣]/u, original = read(SRC);                       // 뒤쪽의 한국어는 질문·파일 이름 등 사람이 쓴 내용일 수 있음
+  await check("진행 표시와 차단 안내 번역", async () => {
+    const seen: string[] = [];
+    for (const q of ["할인 기준이 어디 있는지 설명", "차단 확인", "할인 기준 금액 경계값 오류 수정"]) { await ask(q); seen.push(...of("step").map(e => e.text)); }
+    assert.ok(seen.length >= 5);
+    assert.deepEqual(seen.filter(x => hangul.test(x)), []);
+    return seen.join(" | ");
+  });
+  await check("수정안 수락 전 원본 유지, 바뀐 파일 안내 번역", async () => {
+    const e = api.agent.edits.pending()[0];
+    assert.deepEqual(read(SRC), original);
+    fs.appendFileSync(path.join(root, e.rel), "\n// changed\n");
+    const error = await api.agent.accept(e.id).then(() => "", (x: Error) => x.message);
+    assert.ok(error && !/[가-힣]/.test(error), error);
+    for (const x of api.agent.edits.pending()) await api.agent.reject(x.id, "test");
+    return error;
+  });
+  await check("서버 오류 번역", async () => {
+    const error = await api.gw.call("GET", "/api/tasks/999999999").then(() => "", (x: Error) => x.message);
+    assert.ok(error && !/[가-힣]/.test(error), error);
+    return error;
+  });
+}
+
 export async function run(): Promise<void> {
   root = vscode.workspace.workspaceFolders![0].uri.fsPath;
   await check("확장 시작과 서버 연결", async () => {
@@ -714,6 +740,6 @@ export async function run(): Promise<void> {
     });
     return `저장 공간 ${JSON.stringify(api.agent.store)}`;
   });
-  if (results[0].ok) await ({ mock, chat, talk, learn, reuse, team, member } as Record<string, () => Promise<void>>)[process.env.TEAMCODE_TEST_MODE ?? "mock"]();
+  if (results[0].ok) await ({ mock, chat, lang, talk, learn, reuse, team, member } as Record<string, () => Promise<void>>)[process.env.TEAMCODE_TEST_MODE ?? "mock"]();
   if (results.some(r => !r.ok)) throw new Error("시험 실패");
 }

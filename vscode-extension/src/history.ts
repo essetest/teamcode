@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import type { UiEvent } from "./agent";
+import { T } from "./i18n";
 import type { Msg } from "./text";
 
 export interface Talk0 { id: string; title: string; at: number; provider: string; model: string; last?: string }
@@ -17,7 +18,7 @@ export class History {
   static id(): string { return randomUUID(); }
 
   private file(id: string): string {
-    if (!/^[0-9a-f-]{36}$/.test(id)) throw new Error("대화 번호 오류");
+    if (!/^[0-9a-f-]{36}$/.test(id)) throw new Error(T("대화 번호 오류"));
     return path.join(this.dir!, `${id}.json`);
   }
   /** 저장은 요청한 순서대로 1건씩. 저장 도중 창을 닫아도 이전 내용이 깨지지 않도록 임시 파일에 쓴 뒤 교체. */
@@ -53,7 +54,7 @@ export class History {
   }
   async open(id: string): Promise<Conversation> {
     const c = JSON.parse(await fs.readFile(this.file(id), "utf8")) as Conversation;
-    if (c.id !== id || !Array.isArray(c.events) || !Array.isArray(c.messages)) throw new Error("대화 파일 형식 오류");
+    if (c.id !== id || !Array.isArray(c.events) || !Array.isArray(c.messages)) throw new Error(T("대화 파일 형식 오류"));
     return c;
   }
   async drop(id: string): Promise<void> { await fs.rm(this.file(id), { force: true }); }

@@ -45,14 +45,14 @@ teamcode.sh ide-off <name>                           # stops it and keeps the ho
 
 - Browser: open the printed address and enter the password
 - Installed VS Code: use the Remote-SSH extension with `ssh -p <port> dev@<server name>`. A public key is required
-- The first time, press F1 → `Team Code: 서버 연결` (Connect to server) and enter the API key
+- The first time, press F1 → `Team Code: Connect to server` and enter the API key
 - VS Code in the browser starts in Restricted Mode. Click **Restricted Mode** at the bottom left and trust the folder if you know the code. Until then, the extension does not edit files or run commands
 - Each developer gets one container, up to 62 developers. Set the limits with `IDE_CPUS` (4) and `IDE_MEMORY` (8g) in `.env`
 
 ### Option 2: source on the developer's PC, Git on the server
 
 1. Install the extension in VS Code. Download it from `https://<server name>/downloads/`
-2. F1 → `Team Code: 서버 연결` → enter `https://<server name>` and the API key
+2. F1 → `Team Code: Connect to server` → enter `https://<server name>` and the API key
 3. Clone the repository, work, commit and push
 
 ```bash
@@ -73,7 +73,7 @@ Both options share the know-how of the same repository.
 
 ### 4.1 Register
 
-Use `팀원` (Members) → `AI 팀원 등록` (Register AI teammate) in the web interface, or these commands.
+Use `Members` → `Register an AI teammate` in the web interface, or these commands.
 
 ```bash
 teamcode.sh admin ai-add <name> --runner server --sponsor <person> --about "Owns the order module" --repos <repository1> <repository2>
@@ -90,7 +90,7 @@ teamcode.sh admin ai-set <name> off       # stop. on: use again, key: reissue th
 ### 4.2 The AI a teammate uses
 
 - By default it is the same as the main AI. Each teammate can use a different AI
-- Change it with `변경` (Change) next to the teammate under `AI 연결` in the web interface, with `AI 연결 설정` in VS Code, or with these commands
+- Change it with `Change` next to the teammate under `AI connections` in the web interface, with `AI Connection Settings` in VS Code, or with these commands
 
 ```bash
 teamcode.sh ai use <AI teammate> <connection> <model>
@@ -104,8 +104,8 @@ teamcode.sh ai use <AI teammate> main          # same as the main AI
 
 1. Clone the repository into a new folder reserved for the AI
 2. Open a window for the AI: `code --user-data-dir <data folder for the AI> <cloned folder>`
-3. Install the extension, run `Team Code: 서버 연결` and enter the AI teammate's key
-4. F1 → `Team Code: AI 근무 시작` (Start AI duty)
+3. Install the extension, run `Team Code: Connect to server` and enter the AI teammate's key
+4. F1 → `Team Code: Start AI Duty`
 
 - For each task it edits in a branch named `ai/<task number>` and submits the changes to the server. If verification fails it tries again, up to three times
 - It never pushes to the remote repository
@@ -142,7 +142,7 @@ teamcode.sh admin guide <repository> --module <module> > guide.md        # guide
 teamcode.sh admin curate                                                # clean up now (runs every night)
 ```
 
-- The first line of the CSV must be `번호,제목,증상,원인,조치,파일,일자` (number, title, symptom, cause, action, files, date). Number, title and action are required. Separate several files with `;`
+- The first line of the CSV must be `number,title,symptom,cause,action,files,date`. Number, title and action are required. Separate several files with `;`
 - Change the clean-up criteria under `knowledge` in `site.yaml`
 
 ### Automatic key points from chats
@@ -151,7 +151,7 @@ Add this to `config/site.yaml`, then run `teamcode.sh up`. The main AI does the 
 
 ```yaml
 chat_notes:
-  enabled: true        # false stops it. The `중요 내용 정리` button still works
+  enabled: true        # false stops it. The `Save key points` button still works
   quiet_minutes: 10    # minutes to wait after the last message
 ```
 
@@ -191,7 +191,7 @@ We recommend semantic search. Adjust the relevance threshold with `search.min_si
 
 Know-how is stored as text in a database outside the model, so a new model can use it as soon as you connect it.
 
-- To switch to another AI service or model right away, use `teamcode.sh ai` or `AI 연결` in the web interface. The previous model is kept
+- To switch to another AI service or model right away, use `teamcode.sh ai` or `AI connections` in the web interface. The previous model is kept
 - To evaluate a new model for the default model server before you switch, follow these steps
 
 ```bash
@@ -247,7 +247,22 @@ messenger:
 
 The server only makes outgoing connections to the messenger. No incoming port is needed.
 
-## 10. Secure Coding settings
+## 10. Display language
+
+This applies to messenger replies, the output of server commands, lessons written by the nightly job, and people who have not chosen a language.
+
+```bash
+teamcode.sh lang            # current language
+teamcode.sh lang en         # ko, en or ja. Services restart automatically
+```
+
+- New installation: `teamcode.sh setup --lang en` or `scripts/pc-setup.sh --lang en`. Without the option, the installer asks
+- A server upgraded from 0.1.8 or earlier starts in Korean
+- Saved lessons are not translated. Only field names such as situation, attempt, result and lesson are shown in each person's language
+- The first line of the defect and incident CSV accepts column names in all three languages
+- To add or correct a translation, see the [development manual](development.md#5-messages-and-translations)
+
+## 11. Secure Coding settings
 
 For what the advice covers and how to use it, see the [user manual](usage.md#6-secure-coding-advice). It works without setup. To change it, edit `site.yaml`:
 
@@ -266,24 +281,24 @@ secure:
 ```
 
 - Apply it with `teamcode.sh up`. The extension does not need to be reinstalled
-- See the rules under `프로젝트` (Projects) → `Secure Coding` in the web interface. The source is `config/secure.yaml`
+- See the rules under `Projects` → `Secure Coding` in the web interface. The source is `config/secure.yaml`
 - The same page shows which weaknesses appear most and how many were fixed. No personal names are stored
 - To check existing source code, run `python -m teamcode.secure <folder>`. It exits with 1 when it finds a high-level weakness
 - find-sec-bugs in the verification image checks flows that span several methods. Rebuild `teamcode-sandbox` images made with 0.1.2 or earlier
 
-## 11. Regular checks
+## 12. Regular checks
 
 | How often | Task | Command or place |
 | --- | --- | --- |
 | Daily | Service status and nightly job results | `teamcode.sh status`, `teamcode.sh logs scheduler` |
 | Weekly | Task count, failure reasons, response time | `teamcode.sh admin stats` |
-| Weekly | Know-how to review, draft rules and skills | `노하우` (Know-how) and `스킬` (Skills) in the web interface |
-| Weekly | External transfer log, if used | `외부 전송` (External transfers) in the web interface |
+| Weekly | Know-how to review, draft rules and skills | `Know-how` and `Skills` in the web interface |
+| Weekly | External transfer log, if used | `Sent outside` in the web interface |
 | Weekly | Free disk space | `df -h`, `docker system df` |
 | Monthly | Connection mode, accepted networks, unused accounts | `teamcode.sh access` |
 | Quarterly | Restore drill | [Back up and restore](install.md#9-back-up-and-restore) |
 
-## 12. Known limitations
+## 13. Known limitations
 
 - Change impact is based on Java method names, so it cannot tell apart different methods with the same name
 - Secret masking detects known formats only

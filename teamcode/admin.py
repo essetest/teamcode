@@ -9,8 +9,9 @@ import secrets
 import sys
 from pathlib import Path
 
-from . import db, members
+from . import db, i18n, members
 from .config import data_path
+from .i18n import say, tr
 
 
 def init_db(a):
@@ -26,15 +27,15 @@ def init_db(a):
             if v not in done:
                 c.execute(f.read_text(encoding="utf-8"))
                 c.execute("INSERT INTO schema_version(version) VALUES (%s) ON CONFLICT DO NOTHING", (v,))
-                print("적용:", f.name)
-    print("DB 준비 완료")
+                say("적용:", f.name)
+    say("DB 준비 완료")
 
 
 def user_add(a):
     key = "ak-" + secrets.token_urlsafe(32)
     db.run("INSERT INTO users(name, role, key_hash) VALUES (%s,%s,%s)", a.name, a.role, hashlib.sha256(key.encode()).hexdigest())
     db.audit("admin-cli", "user.add", a.name, role=a.role)
-    print(f"API 키 (재조회 불가, 즉시 보관): {key}")
+    say(f"API 키 (재조회 불가, 즉시 보관): {key}")
 
 
 def user_off(a):
@@ -44,12 +45,12 @@ def user_off(a):
     own = db.rows("SELECT id, name FROM users WHERE active AND kind='ai' AND (name=%s OR sponsor_id=(SELECT id FROM users WHERE name=%s))", a.name, a.name)
     for u in own:
         members.change("admin-cli", u["id"], "off")
-    print("변경:", n + len(own), *(f"(AI 팀원 {u['name']} 중지)" for u in own))
+    say("변경:", n + len(own), *(f"(AI 팀원 {u['name']} 중지)" for u in own))
 
 
 def ai_add(a):
     r = members.add("admin-cli", a.name, a.runner, a.sponsor, a.model, a.provider, a.about, a.repos)
-    print(f"AI 팀원 등록: {r['name']}" + (f"\nAPI 키 (재조회 불가, 즉시 보관): {r['key']}" if r["key"] else " (서버 실행, 접속 키 없음)"))
+    say(f"AI 팀원 등록: {r['name']}" + (f"\nAPI 키 (재조회 불가, 즉시 보관): {r['key']}" if r["key"] else " (서버 실행, 접속 키 없음)"))
 
 
 def ai_set(a):
@@ -57,14 +58,14 @@ def ai_set(a):
     if not u:
         raise LookupError(f"AI 팀원 없음: {a.name}")
     r = members.change("admin-cli", u["id"], a.action, a.model, a.about, a.repos)
-    print(f"변경: {r['name']} {a.action}" + (f"\nAPI 키 (재조회 불가, 즉시 보관): {r['key']}" if r.get("key") else ""))
+    say(f"변경: {r['name']} {a.action}" + (f"\nAPI 키 (재조회 불가, 즉시 보관): {r['key']}" if r.get("key") else ""))
 
 
 def ai_list(_a):
     for m in members.listing([], True):
         if m["kind"] == "ai":
             t = m["tasks"]
-            print(f"{m['name']}  {'사용' if m['active'] else '중지'}  {m['runner_name']}  모델 {m['model'] or '서버 기본'}  {'외부 전송 ' + m['provider'] if m['external'] else '사내'}  "
+            say(f"{m['name']}  {'사용' if m['active'] else '중지'}  {m['runner_name']}  모델 {m['model'] or '서버 기본'}  {'외부 전송 ' + m['provider'] if m['external'] else '사내'}  "
                   f"책임자 {m['sponsor']}  저장소 {', '.join(m['repos']) or '없음'}\n    대기 {t['waiting']}, 진행 {t['working']}, 검토 {t['review']}, 승인 {t['approved']}, 실패·반려 {t['failed']}, 만든 노하우 {m['made']}")
 
 
@@ -75,7 +76,7 @@ def ai_off_all(_a):
         members.change("admin-cli", u["id"], "off")
     # 이전 판의 작업자는 담당을 구분하지 않으므로 남은 작업도 정리
     n = db.run("UPDATE tasks SET status='failed', learn=false, lease_until=NULL, error='이전 판으로 되돌리면서 정리', finished_at=now() WHERE assignee_id IS NOT NULL AND status IN ('queued','running','verifying')")
-    print(f"AI 팀원 {len(own)}명 중지, 작업 {n}건 정리")
+    say(f"AI 팀원 {len(own)}명 중지, 작업 {n}건 정리")
 
 
 def repo_add(a):
@@ -95,20 +96,20 @@ def grant(a):
     for u in a.users:
         n = db.run("""INSERT INTO repo_members SELECT r.id, u.id FROM repos r, users u WHERE r.name=%s AND u.name=%s
                       ON CONFLICT DO NOTHING""", a.repo, u)
-        print(f"{a.repo} ← {u}: {'권한 부여' if n else '변경 없음(이름 확인)'}")
+        say(f"{a.repo} ← {u}: {'권한 부여' if n else '변경 없음(이름 확인)'}")
         db.audit("admin-cli", "repo.grant", a.repo, user=u)
 
 
 def repo_train(a):
     """LoRA 학습 데이터에 이 저장소의 작업을 포함할지 지정. 기본은 제외."""
-    print("변경:", db.run("UPDATE repos SET train_allowed=%s WHERE name=%s", a.state == "on", a.repo))
+    say("변경:", db.run("UPDATE repos SET train_allowed=%s WHERE name=%s", a.state == "on", a.repo))
     db.audit("admin-cli", "repo.train", a.repo, state=a.state)
 
 
 def repo_alias(a):
     """개발서버 안의 경로와 개발자 PC의 ssh 주소처럼, 같은 저장소의 다른 주소를 같은 노하우 저장 공간에 연결."""
     n = db.run("UPDATE repos SET git_aliases = (SELECT array_agg(DISTINCT x) FROM unnest(git_aliases || %s) x) WHERE name=%s AND folder_key IS NULL", a.urls, a.repo)
-    print("주소 추가:", f"{a.repo} ← {', '.join(a.urls)}" if n else "저장소 없음")
+    say("주소 추가:", f"{a.repo} ← {', '.join(a.urls)}" if n else "저장소 없음")
     db.audit("admin-cli", "repo.alias", a.repo, urls=a.urls)
 
 
@@ -125,7 +126,7 @@ def repo_warm(a):
         ws.discard()
     if code:
         raise SystemExit(f"{out[-3000:]}\n의존성 수집 실패. 원인 해결 후 다시 실행: repo-warm {a.repo}")
-    print("의존성 수집 완료:", a.repo)
+    say("의존성 수집 완료:", a.repo)
 
 
 def index_cmd(a):
@@ -133,13 +134,13 @@ def index_cmd(a):
     bad = []
     for r in db.rows("SELECT * FROM repos WHERE folder_key IS NULL AND (%s::text IS NULL OR name=%s)", a.repo, a.repo):
         try:
-            print(f"{r['name']}: {index.index_repo(r, a.full)}조각 저장")
+            say(f"{r['name']}: {index.index_repo(r, a.full)}조각 저장")
         except RuntimeError as e:               # 접속되지 않는 저장소가 있어도 나머지는 계속
             bad.append(r["name"])
-            print(f"{r['name']}: 색인 실패. {str(e)[:300]}", file=sys.stderr)
+            say(f"{r['name']}: 색인 실패. {str(e)[:300]}", file=sys.stderr)
     n = index.fill_embeddings()
     if n:
-        print(f"벡터 보충 {n}건")
+        say(f"벡터 보충 {n}건")
     if bad:
         raise SystemExit(f"색인하지 못한 저장소: {', '.join(bad)}. 주소를 확인한 뒤 teamcode.sh add-repo 로 다시 등록")
 
@@ -153,7 +154,7 @@ def memory_add(a):
     from . import index
     r = db.row("SELECT id FROM repos WHERE name=%s", a.repo)
     index.add_memory(r["id"], a.title, Path(a.file).read_text(encoding="utf-8"))
-    print("사례 등록 완료")
+    say("사례 등록 완료")
 
 
 def _repo(name: str) -> dict:
@@ -179,7 +180,7 @@ def project_set(a):
         db.run("UPDATE projects SET allow_external=%s WHERE id=%s", a.allow_external, p["id"])
     db.audit("admin-cli", "project.set", a.name, repos=a.repos, allow_external=a.allow_external)
     r = db.row("SELECT p.allow_external, array(SELECT name FROM repos WHERE project_id=p.id ORDER BY name) AS repos FROM projects p WHERE id=%s", p["id"])
-    print(f"{a.name} (번호 {p['id']}): 저장소 {', '.join(r['repos']) or '없음'} / 외부 전송 허용 {', '.join(r['allow_external']) or '없음'}")
+    say(f"{a.name} (번호 {p['id']}): 저장소 {', '.join(r['repos']) or '없음'} / 외부 전송 허용 {', '.join(r['allow_external']) or '없음'}")
 
 
 def module_set(a):
@@ -189,33 +190,33 @@ def module_set(a):
         db.run("DELETE FROM module_owners WHERE module_id=%s", m["id"])
         n = db.run("INSERT INTO module_owners SELECT %s, id FROM users WHERE kind='human' AND name = ANY(%s)", m["id"], a.owners)
         if n < len(set(a.owners)):
-            print("주의: 등록되지 않은 사용자와 AI 팀원 제외")
+            say("주의: 등록되지 않은 사용자와 AI 팀원 제외")
     db.audit("admin-cli", "module.set", f"{a.repo}/{a.name}", paths=a.paths, owners=a.owners)
-    print("모듈 등록:", a.repo, a.name)
+    say("모듈 등록:", a.repo, a.name)
 
 
 def history_import(a):
     from . import history
-    print("등록:", json.dumps(history.git_history(_repo(a.repo), a.since, a.limit, a.pattern or history.FIX), ensure_ascii=False))
+    print(tr("등록:"), json.dumps(i18n.deep(history.git_history(_repo(a.repo), a.since, a.limit, a.pattern or history.FIX)), ensure_ascii=False))
     db.audit("admin-cli", "history.import", a.repo)
 
 
 def incident_import(a):
     from . import history
-    print(f"등록: {history.incidents(_repo(a.repo), a.file)}건")
+    say(f"등록: {history.incidents(_repo(a.repo), a.file)}건")
     db.audit("admin-cli", "incident.import", a.repo, file=a.file)
 
 
 def curate_cmd(_a):
     from . import curate
     n = curate.main(db.rows("SELECT * FROM repos ORDER BY id"))
-    print(f"병합 {n['merged']}건 / 확인 필요: 충돌 {n['conflict']}, 대상 파일 없음 {n['stale']}, 참고 후 실패 많음 {n['weak']}, "
+    say(f"병합 {n['merged']}건 / 확인 필요: 충돌 {n['conflict']}, 대상 파일 없음 {n['stale']}, 참고 후 실패 많음 {n['weak']}, "
           f"장기 미사용 {n['unused']}, 규칙 후보 {n['candidate']}")
 
 
 def effect_cmd(a):
     from . import curate, gate
-    print(json.dumps(gate.effect(*a.evals) if a.evals else curate.effect(a.days), ensure_ascii=False, indent=1))
+    print(json.dumps(i18n.deep(gate.effect(*a.evals) if a.evals else curate.effect(a.days)), ensure_ascii=False, indent=1))
 
 
 def guide_cmd(a):
@@ -230,37 +231,37 @@ def guide_cmd(a):
 def folder_list(_a):
     for r in db.rows("""SELECT r.id, r.label, u.name, (SELECT count(*) FROM memories WHERE repo_id=r.id) AS n
                         FROM repos r JOIN users u ON u.id=r.owner_id WHERE folder_key IS NOT NULL ORDER BY r.id"""):
-        print(f"{r['id']}\t{r['label']}\t{r['name']}\t노하우 {r['n']}건")
+        say(f"{r['id']}\t{r['label']}\t{r['name']}\t노하우 {r['n']}건")
 
 
 def folder_link(a):
     from . import knowledge
-    print(f"이동: 작업 {knowledge.link(a.folder, a.repo)}건 → {a.repo}")
+    say(f"이동: 작업 {knowledge.link(a.folder, a.repo)}건 → {a.repo}")
     db.audit("admin-cli", "folder.link", a.repo, folder=a.folder)
 
 
 def knowledge_export(a):
     from . import knowledge
-    print("저장:", json.dumps(knowledge.export(a.file), ensure_ascii=False))
+    print(tr("저장:"), json.dumps(i18n.deep(knowledge.export(a.file)), ensure_ascii=False))
     db.audit("admin-cli", "knowledge.export", a.file)
 
 
 def knowledge_import(a):
     from . import knowledge
-    print("등록:", json.dumps(knowledge.load_file(a.file, a.user), ensure_ascii=False))
+    print(tr("등록:"), json.dumps(i18n.deep(knowledge.load_file(a.file, a.user)), ensure_ascii=False))
     db.audit("admin-cli", "knowledge.import", a.file)
 
 
 def handover(a):
     from . import knowledge
-    print(knowledge.handover(a.name, a.base, a.out, a.evals, a.provider, _params(a)))
+    say(knowledge.handover(a.name, a.base, a.out, a.evals, a.provider, _params(a)))
 
 
 def reembed(a):
     from . import index
     from .config import load
-    print(f"벡터 재계산 {index.reembed(load().embed.dim)}건")
-    print("다음 순서: search-eval --compare <교체 전 결과 파일> 로 검색 품질 확인")
+    say(f"벡터 재계산 {index.reembed(load().embed.dim)}건")
+    say("다음 순서: search-eval --compare <교체 전 결과 파일> 로 검색 품질 확인")
 
 
 def search_eval(a):
@@ -271,69 +272,69 @@ def search_eval(a):
 def remask(a):
     from . import remask as r
     n = r.main(a.apply)
-    print("가림 완료:" if a.apply else "가릴 내용이 있는 행 수:", json.dumps(n, ensure_ascii=False))
+    print(tr("가림 완료:" if a.apply else "가릴 내용이 있는 행 수:"), json.dumps(i18n.deep(n), ensure_ascii=False))
     if a.apply:
         db.audit("admin-cli", "record.remask", "", **{k: v for k, v in n.items() if v})
     elif any(n.values()):
-        print("적용: DB 백업 후 remask --apply. 원문은 되돌릴 수 없음")
+        say("적용: DB 백업 후 remask --apply. 원문은 되돌릴 수 없음")
 
 
 def evaluate(a):
     from . import gate
-    print(json.dumps(gate.run_eval(a.name, a.version, a.dir, a.trials, not a.no_skills, a.workers, a.knowledge), ensure_ascii=False, indent=1))
+    print(json.dumps(i18n.deep(gate.run_eval(a.name, a.version, a.dir, a.trials, not a.no_skills, a.workers, a.knowledge)), ensure_ascii=False, indent=1))
 
 
 def compare(a):
     from . import gate
     r = gate.compare(a.old, a.new)
     for k, ok in r["checks"].items():
-        print("충족  " if ok else "미충족", k)
-    print("판정:", "배포 가능" if r["deploy"] else "배포 보류", f"(현장 과제 {r['과제 수']}개)")
+        say("충족  " if ok else "미충족", k)
+    say("판정:", "배포 가능" if r["deploy"] else "배포 보류", f"(현장 과제 {r['과제 수']}개)")
     raise SystemExit(0 if r["deploy"] else 1)
 
 
 def register(a):
     from . import gate
     gate.register(a.name, a.base, a.lora, a.dataset, a.provider, _params(a), a.offer)
-    print("등록:", a.name)
+    say("등록:", a.name)
 
 
 def deploy(a):
     from . import gate
     gate.set_stage(a.name, a.stage, "admin-cli")
-    print(f"{a.stage}: {a.name}")
+    say(f"{a.stage}: {a.name}")
 
 
 def export(a):
     from . import dataset
-    print(json.dumps({k: v for k, v in dataset.export(a.out, a.evals).items() if k != "tasks"}, ensure_ascii=False))
+    print(json.dumps(i18n.deep({k: v for k, v in dataset.export(a.out, a.evals).items() if k != "tasks"}), ensure_ascii=False))
 
 
 def stats(_a):
-    print("[최근 7일 작업]")
+    say("[최근 7일 작업]")
     for r in db.rows("""SELECT kind, count(*) AS n, count(*) FILTER (WHERE status='approved') AS ok,
         count(*) FILTER (WHERE status='failed') AS fail, round(avg(extract(epoch FROM finished_at-started_at))) AS sec
         FROM tasks WHERE created_at > now()-interval '7 days' AND source<>'eval' GROUP BY 1"""):
-        print(f"  {r['kind']}: {r['n']}건, 승인 {r['ok']}, 실패 {r['fail']}, 평균 {r['sec']}초")
-    print("[등급]", {r["grade"] or "미정": r["n"] for r in db.rows("SELECT grade, count(*) AS n FROM tasks GROUP BY 1")})
-    print("[VS Code 작업]", {r["outcome"] or "진행 중": r["n"] for r in db.rows(
+        say(f"  {r['kind']}: {r['n']}건, 승인 {r['ok']}, 실패 {r['fail']}, 평균 {r['sec']}초")
+    say("[등급]", {r["grade"] or "미정": r["n"] for r in db.rows("SELECT grade, count(*) AS n FROM tasks GROUP BY 1")})
+    say("[VS Code 작업]", {r["outcome"] or "진행 중": r["n"] for r in db.rows(
         "SELECT outcome, count(*) AS n FROM sessions WHERE created_at > now()-interval '7 days' GROUP BY 1")})
-    print("[노하우]", {f"{'AI' if r['ai'] else '사람'} {'성공' if r['outcome'] == 'success' else '실패'}": r["n"] for r in db.rows(
+    say("[노하우]", {f"{'AI' if r['ai'] else '사람'} {'성공' if r['outcome'] == 'success' else '실패'}": r["n"] for r in db.rows(
         "SELECT author_kind='ai' AS ai, outcome, count(*) AS n FROM memories GROUP BY 1,2 ORDER BY 1,2")})
     r = db.row("""SELECT count(*) AS n, percentile_cont(0.95) WITHIN GROUP (ORDER BY first_token_ms) AS p95
                   FROM chat_logs WHERE created_at > now()-interval '7 days' AND status=200""")
-    print(f"[대화] {r['n']}건, 첫 응답 95% {r['p95']}ms")
-    print("[실패 사유]")
+    say(f"[대화] {r['n']}건, 첫 응답 95% {r['p95']}ms")
+    say("[실패 사유]")
     for r in db.rows("""SELECT c->>'name' AS name, count(*) AS n FROM verifications v, jsonb_array_elements(v.checks) c
         WHERE c->>'status'='fail' AND v.created_at > now()-interval '7 days' GROUP BY 1 ORDER BY 2 DESC"""):
-        print(f"  {r['name']}: {r['n']}건")
+        say(f"  {r['name']}: {r['n']}건")
 
 
 def external_show(_a):
     """실제 적용값. site.yaml 에 직접 쓴 값이 teamcode.sh external 보다 우선."""
     from . import providers
     want, now = os.environ.get("TEAMCODE_EXTERNAL") == "on", providers.enabled()
-    print(f"외부 AI 전송: {'허용' if now else '꺼짐'}" + ("" if want == now else ". config/site.yaml 의 external.enabled 가 우선 적용됨. 그 줄을 지우면 teamcode.sh external 로 변경 가능"))
+    say(f"외부 AI 전송: {'허용' if now else '꺼짐'}" + ("" if want == now else ". config/site.yaml 의 external.enabled 가 우선 적용됨. 그 줄을 지우면 teamcode.sh external 로 변경 가능"))
 
 
 def local_needed(_a):
@@ -347,10 +348,15 @@ def config_show(_a):
     """파일 원문만 표시. 환경변수로 넣는 비밀값은 표시하지 않음."""
     print(Path(os.environ.get("TEAMCODE_DEFAULTS", "config/teamcode.yaml")).read_text(encoding="utf-8"))
     if (site := os.environ.get("TEAMCODE_CONFIG")) and Path(site).is_file():
-        print(f"# ── 이 설치에서 바꾼 값: site.yaml ──\n{Path(site).read_text(encoding='utf-8')}")
+        print(tr("# ── 이 설치에서 바꾼 값: site.yaml ──") + f"\n{Path(site).read_text(encoding='utf-8')}")
 
 
 def main():
+    with i18n.messages(i18n.default()):                    # 서버의 기본 언어(teamcode.sh lang)
+        _main()
+
+
+def _main():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)
     p = argparse.ArgumentParser(prog="teamcode-admin")
@@ -491,6 +497,7 @@ def main():
     c.add_argument("name")
     c.add_argument("--stage", required=True, choices=["canary", "active"])
     cmd("stats", stats, "주간 현황")
+    i18n.localize(p)
     a = p.parse_args()
     try:
         a.fn(a)

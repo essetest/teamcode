@@ -15,6 +15,7 @@ from fastapi.responses import JSONResponse, Response
 
 from . import __version__, db, duty, gitops, index, members, providers, secure, sessions, talk, team, verifier
 from .config import load
+from .i18n import answer, default
 from .mask import HIDE
 
 log = logging.getLogger("teamcode.mcp")
@@ -68,7 +69,7 @@ TOOLS: dict[str, tuple[str, list[str], dict]] = {
                    {"path": _PATH, "content": _t("string", "파일 전체 내용"), "task_id": _TASK}),
     "delete_file": ("서버에 있는 작업 사본의 파일 삭제", ["path"], {"path": _PATH, "task_id": _TASK}),
     "submit_work": ("변경분 제출. 서버가 격리된 환경에서 빌드·테스트로 검증한 뒤 사람이 검토", ["summary"],
-                    {"summary": _t("string", "원인, 바꾼 내용, 확인 방법 (한국어)"),
+                    {"summary": _t("string", f"원인, 바꾼 내용, 확인 방법. {answer(default())} 작성"),
                      "diff": _t("string", "내려받은 폴더에서 작업한 경우: git diff --binary <기준 커밋> 결과 전체. 생략하면 edit_file, write_file 로 만든 내용 제출"), "task_id": _TASK}),
     "give_up": ("해결할 수 없는 작업 중단. 이유는 실패 노하우로 저장", ["reason"], {"reason": _t("string", "시도한 방법과 막힌 이유"), "task_id": _TASK}),
     "share_knowledge": ("작업하며 알게 된 내용을 팀 노하우로 제안. 사람이 확인한 뒤 참고 시작", ["title", "text", "outcome"],

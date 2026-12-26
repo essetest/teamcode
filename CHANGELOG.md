@@ -4,6 +4,19 @@
 
 ## English
 
+### 0.1.9 (2026-12-26)
+
+- The VS Code extension, web interface, commands, messenger replies and installers are available in Korean, English and Japanese. AI answers use the same language
+- VS Code: setting `teamcode.language`. The default follows the display language of VS Code
+- Web interface: language list at the end of the menu
+- Server: `teamcode.sh lang ko|en|ja` sets the default language. New installations ask for it, and `--lang` sets it directly
+- Messenger commands work in all three languages, for example `status` or `状態`
+- Know-how search now recognizes Japanese words, and member names can use Japanese characters
+- The defect and incident CSV accepts column names in all three languages
+- The Windows and Mac start tools show messages in the server's language
+- English and Japanese manuals now use the labels shown on screen
+- Servers upgraded from 0.1.8 or earlier start in Korean. Run `teamcode.sh lang` to change this. The database is unchanged
+
 ### 0.1.8 (2026-12-26)
 
 - VS Code: one chat window for the connected AI, the team's know-how, and people and AI teammates. Choose the tab `AI`, `노하우` (Know-how) or `팀` (Team)
@@ -86,6 +99,19 @@ Security release. Upgrade from 0.1.1 is recommended.
 
 ## 日本語
 
+### 0.1.9 (2026-12-26)
+
+- VS Code 拡張機能、Web 画面、コマンド、メッセンジャーの返信、インストーラーが韓国語、英語、日本語に対応しました。AI の回答も同じ言語になります
+- VS Code: 設定 `teamcode.language` を追加しました。既定では VS Code の表示言語に従います
+- Web 画面: メニューの最後に言語の一覧を追加しました
+- サーバー: `teamcode.sh lang ko|en|ja` で既定の言語を変更します。新規インストールでは言語を選べます。`--lang` で直接指定することもできます
+- メッセンジャーのコマンドを 3 つの言語で使えます（例: `status`、`状態`）
+- ノウハウの検索が日本語の単語に対応しました。メンバー名に日本語の文字を使えます
+- 不具合・障害台帳の CSV で 3 つの言語の列名を使えます
+- Windows と Mac の起動ツールがサーバーの言語で表示されます
+- 英語と日本語のマニュアルの表示名を、実際の画面に合わせました
+- 0.1.8 以前からアップグレードしたサーバーは韓国語で起動します。変更するには `teamcode.sh lang` を実行してください。データベースの変更はありません
+
 ### 0.1.8 (2026-12-26)
 
 - VS Code: 接続した AI、チームのノウハウ、人と AI メンバーと、1 つのチャット画面で話せるようにしました。タブ `AI`、`노하우`（ノウハウ）、`팀`（チーム）から選びます
@@ -167,6 +193,19 @@ Security release. Upgrade from 0.1.1 is recommended.
 - AI メンバー: サーバー、VS Code、MCP 経由
 
 ## 한국어
+
+### 0.1.9 (2026-12-26)
+
+- VS Code 확장, 웹 화면, 명령, 메신저 답, 설치 도구에서 한국어·영어·일본어 선택 가능. AI의 답도 같은 언어로 작성
+- VS Code: 설정 `teamcode.language` 추가. 기본값은 VS Code의 표시 언어를 따름
+- 웹 화면: 메뉴 끝에 언어 목록 추가
+- 서버: `teamcode.sh lang ko|en|ja`로 기본 언어 변경. 새 설치에서는 언어를 물어보며 `--lang`으로 지정 가능
+- 메신저 명령을 세 언어로 사용 가능 (예: `status`, `状態`)
+- 노하우 검색에서 일본어 단어 인식. 팀원 이름에 일본어 글자 사용 가능
+- 결함·장애 대장 CSV에서 세 언어의 열 이름 사용 가능
+- Windows·Mac 켜기 도구가 서버의 언어로 표시
+- 영어·일본어 매뉴얼의 메뉴 이름을 실제 화면에 맞춤
+- 0.1.8 이하에서 업그레이드한 서버는 한국어로 시작. 변경은 `teamcode.sh lang`. DB 변경 없음
 
 ### 0.1.8 (2026-12-26)
 

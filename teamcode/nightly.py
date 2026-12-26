@@ -5,6 +5,7 @@ import re
 
 from . import curate, db, gitops, index, llm, sessions
 from .config import data_path, load
+from .i18n import answer, default
 from .mask import mask
 
 log = logging.getLogger("teamcode.nightly")
@@ -123,7 +124,7 @@ def draft_skills() -> int:
             log.warning("스킬 초안 보류: %s", e)
             continue
         msg = llm.chat([{"role": "system", "content": "검증 완료 작업에서 재사용 절차를 추출하는 담당. 첫 줄은 '# 짧은 제목'. "
-                         "이후 ## 적용 조건, ## 절차, ## 주의점, ## 확인 방법 순서. 사례에 없는 내용은 쓰지 않음. 한국어 명사형 종결."},
+                         "이후 ## 적용 조건, ## 절차, ## 주의점, ## 확인 방법 순서. 사례에 없는 내용은 쓰지 않음. " + ("한국어 명사형 종결." if default() == "ko" else f"{answer(default())} 작성.")},
                         {"role": "user", "content": cases}], version, max_tokens=1500, ctx={"purpose": "스킬 초안"})
         text = mask(msg["content"].strip())
         title = re.sub(r"^#+\s*", "", text.splitlines()[0])[:60] if text else "제목 없음"

@@ -2,7 +2,7 @@
 
 [English](../en/development.md) | **日本語** | [한국어](../ko/development.md) · [ドキュメント一覧](../../README.ja.md#ドキュメント)
 
-ソースコードのコメントとメッセージは韓国語です。
+ソースコードのコメントは韓国語です。メッセージは韓国語で書き、翻訳表で翻訳します（[5 章](#5-画面の文言と翻訳)）。
 
 ## 1. 構成
 
@@ -36,7 +36,7 @@
 ```bash
 scripts/build-images.sh sandbox     # 検証用のイメージ
 scripts/dev.sh setup                # 仮想環境、テスト用 DB、サンプルリポジトリ
-scripts/dev.sh test                 # サーバーのテスト 279 件、約 4 分。モデルは不要
+scripts/dev.sh test                 # サーバーのテスト 293 件、約 4 分。モデルは不要
 scripts/dev.sh test tests/test_team.py
 scripts/dev.sh gateway              # テスト用サーバー http://127.0.0.1:8000
 scripts/dev.sh stop
@@ -92,7 +92,24 @@ TEAMCODE_TEST_ENGINE=builtin node test/run.mjs <VS Code の実行ファイル> c
 | 接続方式 | `deploy/teamcode.sh` の `access_values`、`gateway.py` の `check_address` | `test_team.py` |
 | 画面の言語 | `web.html`、`vscode-extension/` | 拡張機能のテスト |
 
-## 5. バージョンの公開
+## 5. 画面の文言と翻訳
+
+原文は韓国語です。ソースの韓国語の文言が翻訳表のキーになります。
+
+| 対象 | ソースでの書き方 | 翻訳表 |
+| --- | --- | --- |
+| サーバー、CLI、メッセンジャー | `tr("문구")`、`say(f"문구 {値}")`。`HTTPException` の韓国語の文言は自動で翻訳されます | `teamcode/translations/{en,ja}.json` |
+| Web 画面 | `` T("문구") ``、`` T`문구 ${値}` `` | `teamcode/translations/web.{en,ja}.json`。使い方の画面は `help.{ko,en,ja}.html` |
+| VS Code 拡張機能 | `` T("문구") ``、`` T`문구 ${値}` `` | `vscode-extension/i18n/{en,ja}.json` |
+| VS Code のメニューと設定の説明 | `vscode-extension/manifest.mjs` | 同じファイルと `package.nls*.json` |
+| インストールと管理のスクリプト | `say "한국어" "English" "日本語"` | なし |
+
+- 値の位置は翻訳表に `{0}`、`{1}` と書きます。順序は変えられます
+- 翻訳がない文言は韓国語で表示され、`tests/test_i18n.py` または拡張機能の単体テストが失敗します
+- AI への指示文と、DB に保存する状態や項目の名前は韓国語のままです。表示するときに翻訳します
+- 別の言語でのテスト: `TEAMCODE_TEST_LANG=en node test/run.mjs <VS Code> lang`
+
+## 6. バージョンの公開
 
 1. 次のファイルを同じ番号に変更します: `VERSION`、`pyproject.toml`、`teamcode/__init__.py`、`deploy/sandbox/tools-pom.xml`、`vscode-extension/` の `package.json`、`package-lock.json`、`opencode-plugin/package.json`
 2. `CHANGELOG.md` と 3 言語のドキュメントを更新します

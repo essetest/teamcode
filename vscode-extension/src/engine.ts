@@ -10,6 +10,7 @@ import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { createGunzip } from "node:zlib";
 import { ClientConfig, Gateway, HttpError, Model } from "./gateway";
+import { ANSWER, T } from "./i18n";
 import { Collector, Msg, plainText } from "./text";
 
 export interface EngineHost {
@@ -39,12 +40,12 @@ export async function findBinary(gw: Gateway, dir: string, onStart: (mb: number)
   if (fs.existsSync(exe)) return exe;
   onStart(Math.round(f.size / 1e6));
   const body = await gw.file(`/downloads/opencode/${f.file}`);
-  if (!body?.body) throw new Error("OpenCode 실행 파일 내려받기 실패");
+  if (!body?.body) throw new Error(T("OpenCode 실행 파일 내려받기 실패"));
   fs.mkdirSync(home, { recursive: true });
   const part = path.join(home, `${EXE}.${process.pid}.part`), hash = createHash("sha256");
   try {
     await pipeline(Readable.fromWeb(body.body as never), new Transform({ transform(c, _e, cb) { hash.update(c); cb(null, c); } }), createGunzip(), fs.createWriteStream(part, { mode: 0o755 }));
-    if (hash.digest("hex") !== f.sha256) throw new Error("OpenCode 실행 파일 해시 불일치. 서버 관리자에게 문의");
+    if (hash.digest("hex") !== f.sha256) throw new Error(T("OpenCode 실행 파일 해시 불일치. 서버 관리자에게 문의"));
     fs.renameSync(part, exe);
   } finally { fs.rmSync(part, { force: true }); }
   return exe;
@@ -105,19 +106,19 @@ export class Engine {
     let answer = "", error = "", timer: NodeJS.Timeout | undefined, cancel = () => {};
     const done = new Promise<string>((ok, fail) => {
       const stop = (f: () => void) => { clearTimeout(timer); this.listeners.delete(on); signal.removeEventListener("abort", abort); f(); };
-      const abort = () => { for (const s of family) void this.api("POST", `/api/session/${s}/interrupt`, {}).catch(() => undefined); stop(() => fail(new Error("사용자 중단"))); };
+      const abort = () => { for (const s of family) void this.api("POST", `/api/session/${s}/interrupt`, {}).catch(() => undefined); stop(() => fail(new Error(T("사용자 중단")))); };
       const settle = () => {
         clearTimeout(timer);
         if (!busy.size) timer = setTimeout(() => stop(() => (error ? fail(new Error(error)) : ok(answer))), family.size > 1 ? 1500 : 0);
       };
       const on = (e: Ev) => {
         const d = e.data ?? {}, s = d.sessionID;
-        if (e.type === "teamcode.stopped") return stop(() => fail(new Error("OpenCode 엔진이 종료됨. 다시 시도")));
+        if (e.type === "teamcode.stopped") return stop(() => fail(new Error(T("OpenCode 엔진이 종료됨. 다시 시도"))));
         if (e.type === "session.created" && s && typeof d.parentID === "string" && family.has(d.parentID)) { family.add(s); return; }
         if (!s || !family.has(s)) return;
         if (e.type === "session.execution.started") { busy.add(s); clearTimeout(timer); if (s === id) error = ""; }
         else if (/^session\.execution\.(succeeded|failed|interrupted)$/.test(e.type)) {
-          if (s === id && !e.type.endsWith("succeeded")) error = d.error?.message ?? "OpenCode 실행 중단";
+          if (s === id && !e.type.endsWith("succeeded")) error = d.error?.message ?? T("OpenCode 실행 중단");
           busy.delete(s);
           settle();
         } else if (e.type === "session.text.ended" && s === id) answer = String(d.text ?? "");
@@ -152,7 +153,7 @@ export class Engine {
       // 파일 수정·명령의 승인은 확장 화면에서 처리
       permissions: [deny("*"), allow("teamcode_read"), allow("teamcode_write"), allow("subagent"), allow("skill")],
       agents: {
-        explore: { description: "여러 파일을 넓게 찾아 결론만 돌려주는 읽기 전용 조사 담당", system: "코드 조사 담당. 파일을 수정하지 않고 도구로 찾은 사실만 `경로:줄번호` 근거와 함께 한국어로 짧게 보고.", permissions: [deny("*"), allow("teamcode_read")] },
+        explore: { description: "여러 파일을 넓게 찾아 결론만 돌려주는 읽기 전용 조사 담당", system: "코드 조사 담당. 파일을 수정하지 않고 도구로 찾은 사실만 `경로:줄번호` 근거와 함께 짧게 보고. " + ANSWER, permissions: [deny("*"), allow("teamcode_read")] },
         general: { permissions: [deny("*"), allow("teamcode_read"), allow("teamcode_write")] },
       },
       plugins: [{ package: this.plugin, options: { relay, token: this.token, system: cfg.system, tools: cfg.tools } }],
@@ -169,7 +170,7 @@ export class Engine {
     const p = this.proc = spawn(this.exe, ["serve", "--hostname", "127.0.0.1", "--port", "0"], { cwd: root, env, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
     let out = "";
     const url = await new Promise<string>((ok, fail) => {
-      const t = setTimeout(() => fail(new Error(`OpenCode 시작 시간 초과: ${out.slice(-400)}`)), 60_000);
+      const t = setTimeout(() => fail(new Error(T`OpenCode 시작 시간 초과: ${out.slice(-400)}`)), 60_000);
       const read = (b: Buffer) => {
         out = (out + b.toString()).slice(-4000);
         const m = /listening on (http:\/\/127\.0\.0\.1:\d+)/.exec(out);
@@ -177,10 +178,10 @@ export class Engine {
       };
       p.stdout!.on("data", read);
       p.stderr!.on("data", read);
-      p.on("error", e => { clearTimeout(t); fail(new Error(`OpenCode 실행 실패: ${e.message}`)); });
+      p.on("error", e => { clearTimeout(t); fail(new Error(T`OpenCode 실행 실패: ${e.message}`)); });
       p.on("exit", c => {
         clearTimeout(t);
-        fail(new Error(`OpenCode 종료 (코드 ${c}): ${out.slice(-400)}`));
+        fail(new Error(T`OpenCode 종료 (코드 ${c}): ${out.slice(-400)}`));
         if (this.proc !== p) return;
         this.proc = undefined;
         this.emit({ type: "teamcode.stopped" });
@@ -189,13 +190,13 @@ export class Engine {
     this.url = url;
     await this.subscribe();
     this.started = key;
-    this.log(`OpenCode 실행: ${this.exe}`);
+    this.log(T`OpenCode 실행: ${this.exe}`);
   }
 
   private async api<T>(method: string, p: string, body?: unknown): Promise<T> {
     const r = await fetch(this.url + p, { method, headers: { authorization: this.auth, "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(60_000) });
     const text = await r.text();
-    if (!r.ok) throw new Error(`OpenCode 응답 ${r.status}: ${text.slice(0, 400)}`);
+    if (!r.ok) throw new Error(T`OpenCode 응답 ${r.status}: ${text.slice(0, 400)}`);
     return (text ? JSON.parse(text) : undefined) as T;
   }
   private get auth(): string { return "Basic " + Buffer.from(`opencode:${this.password}`).toString("base64"); }
@@ -204,7 +205,7 @@ export class Engine {
   private async subscribe(): Promise<void> {
     const abort = this.events = new AbortController();
     const r = await fetch(`${this.url}/api/event`, { headers: { authorization: this.auth }, signal: abort.signal });
-    if (!r.ok || !r.body) throw new Error(`OpenCode 이벤트 연결 실패: ${r.status}`);
+    if (!r.ok || !r.body) throw new Error(T`OpenCode 이벤트 연결 실패: ${r.status}`);
     void (async () => {
       const dec = new TextDecoder();
       let buf = "";
@@ -216,7 +217,7 @@ export class Engine {
             if (l) this.emit(JSON.parse(l.slice(5)));
           }
         }
-      } catch (e) { if (!abort.signal.aborted) this.log(`OpenCode 이벤트 연결 끊김: ${(e as Error).message}`); }
+      } catch (e) { if (!abort.signal.aborted) this.log(T`OpenCode 이벤트 연결 끊김: ${(e as Error).message}`); }
       if (!abort.signal.aborted) { this.started = ""; this.emit({ type: "teamcode.stopped" }); }
     })();
   }
@@ -235,19 +236,19 @@ export class Engine {
   }
 
   private async serve(q: http.IncomingMessage, r: http.ServerResponse): Promise<void> {
-    if (q.headers.authorization !== `Bearer ${this.token}`) throw new HttpError(401, "인증 오류");
+    if (q.headers.authorization !== `Bearer ${this.token}`) throw new HttpError(401, T("인증 오류"));
     const parts: Buffer[] = [];
     for await (const c of q) parts.push(c as Buffer);
     const body = JSON.parse(Buffer.concat(parts).toString() || "{}"), run = this.run;
-    if (!run || run.signal.aborted) throw new HttpError(400, "진행 중인 작업 없음");
+    if (!run || run.signal.aborted) throw new HttpError(400, T("진행 중인 작업 없음"));
     if (q.url === "/tool") {
       const text = await run.host.tool(body.name, body.args ?? {}, String(body.call), body.session !== this.session?.id);
       r.writeHead(200, { "content-type": "application/json" });
       r.end(JSON.stringify({ text }));
       return;
     }
-    if (q.url !== "/v1/chat/completions") throw new HttpError(404, "없는 주소");
-    if (++run.steps > run.max * 2) throw new HttpError(400, `최대 단계 ${run.max * 2}회 초과`);
+    if (q.url !== "/v1/chat/completions") throw new HttpError(404, T("없는 주소"));
+    if (++run.steps > run.max * 2) throw new HttpError(400, T`최대 단계 ${run.max * 2}회 초과`);
     const child = q.headers["x-opencode-session"] !== this.session?.id, primary = (q.headers["x-teamcode-kind"] ?? "primary") === "primary";
     const messages = (body.messages as Record<string, unknown>[]).map(m => this.toGateway(m));
     const up = await this.gw.open("/v1/chat/completions", { model: body.model, session_id: run.sid, messages, ...(body.tools?.length ? { tools: body.tools } : {}),

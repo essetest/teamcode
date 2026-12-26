@@ -1,5 +1,6 @@
 // 글 처리 공용 함수. VS Code API 미사용(단위 시험 대상)
 import { createTwoFilesPatch } from "diff";
+import { T } from "./i18n";
 
 export const lf = (s: string) => s.replace(/\r\n?/g, "\n");
 
@@ -92,7 +93,7 @@ export class Collector {
     const raw = line.slice(5).trim();
     if (!raw || raw === "[DONE]") return "";
     const d = JSON.parse(raw);
-    if (d.error) throw new Error(`모델 서버 오류: ${d.error.message ?? JSON.stringify(d.error)}`);
+    if (d.error) throw new Error(T`모델 서버 오류: ${d.error.message ?? JSON.stringify(d.error)}`);
     if (d.provider_state) this.state = d.provider_state;
     if (d.usage?.total_tokens) this.tokens = d.usage.total_tokens;
     const c = d.choices?.[0];

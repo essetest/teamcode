@@ -9,7 +9,7 @@ An AI development environment that keeps your team's know-how, even when you cha
 - Know-how lives in your team's database, not in the model, so it survives a model change
 - You host the whole server yourself. It also runs on networks without internet access
 
-> The user interface, command output and AI prompts are currently in Korean only. The documentation is available in English, Japanese and Korean, and the English manual explains the Korean labels.
+> The user interface, command output, AI answers and documentation are available in English, Japanese and Korean.
 
 ## Features
 
@@ -38,7 +38,7 @@ scripts/pc-setup.sh
 - Run it in a WSL terminal on Windows, or in Terminal on a Mac. It installs to `~/teamcode`
 - The last step asks which AI to use. To change it later: `~/teamcode/teamcode.sh ai`
 - Open `http://127.0.0.1:18000`. Show your API key with `~/teamcode/teamcode.sh key`
-- Install `vscode-extension/team-code-<version>.vsix` in VS Code, press F1 and run `Team Code: 서버 연결` (Connect to server)
+- Install `vscode-extension/team-code-<version>.vsix` in VS Code, press F1 and run `Team Code: Connect to server`
 - To connect each kind of AI, see [section 6 of the installation manual](docs/en/install.md#6-connect-an-ai-required). For all steps, see the [installation manual](docs/en/install.md)
 
 To try the test suite without a model: `scripts/build-images.sh sandbox`, then `scripts/dev.sh setup`, then `scripts/dev.sh test`.
@@ -75,7 +75,7 @@ sudo deploy/teamcode.sh setup --access direct --name teamcode.example.com --allo
 
 TeamCode is an early version (0.1.x). Test it yourself before relying on it in production.
 
-- The interface, command output and AI prompts are in Korean only
+- AI prompts are written in Korean. The AI answers in the language you choose
 - Automatic verification on the server supports Java with Maven only. Chat work in VS Code has no language restriction
 - The connection to Ollama was tested with a small model on a CPU
 - LM Studio, vLLM, OpenRouter, OpenAI, Anthropic, Gemini, Telegram, Slack, Mattermost, Claude Code and Codex have been tested against mock servers or the protocol only, not the real services

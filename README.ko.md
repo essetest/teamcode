@@ -73,7 +73,7 @@ sudo deploy/teamcode.sh setup --access direct --name teamcode.example.com --allo
 
 초기 버전(0.1.x). 운영 적용 전 자체 시험 필요
 
-- 화면, 명령 출력, AI 지시문은 한국어만 지원. 문서는 영어·일본어·한국어
+- AI 지시문은 한국어로 작성. 답은 선택한 언어로 표시
 - 서버의 자동 검증은 Maven 기반 Java만 지원. VS Code 대화 작업은 언어 제한 없음
 - 실제 Ollama 연결은 CPU에서 작은 모델로 시험
 - 실제 LM Studio·vLLM, OpenRouter·OpenAI·Anthropic·Gemini, Telegram·Slack·Mattermost, Claude Code·Codex 연결은 모의 서버 또는 연결 규격으로만 시험

@@ -5,12 +5,15 @@
 - 서버·VS Code 팀원의 답은 이 서버가 그 팀원의 모델로 작성. 외부 AI 프로그램(MCP)은 접속했을 때 team_messages 로 읽고 답함
 - AI 에게 전달하는 자료: 그 대화의 최근 글, 승인 규칙, 관련 코드와 노하우. 다른 사람의 1:1 대화는 전달하지 않음
 """
+import contextvars
 import logging
 import re
 from concurrent.futures import ThreadPoolExecutor
 
 from . import db, harvest, index, llm, members, providers, team
 from .config import load
+from .i18n import answer as answer_in
+from .i18n import tr
 from .mask import mask, mask_obj
 
 log = logging.getLogger("teamcode.talk")
@@ -51,6 +54,11 @@ def mentioned(text: str, everyone: list[dict]) -> tuple[list[dict], bool]:
     return found, main
 
 
+def later(fn, *args) -> None:
+    """답 작성 예약. 질문한 사람의 언어를 함께 전달."""
+    _pool.submit(contextvars.copy_context().run, fn, *args)
+
+
 # ── 쓰기 ───────────────────────────────────────────────
 def send(u: dict, repo_id: int, text: str, to: str | None = None, refs: list[dict] = (), reply_to: int | None = None, via_ai: bool = False) -> dict:
     """글 저장 후, 부른 AI 의 답 작성 예약. 반환: 저장한 글 번호와 답할 AI 이름."""
@@ -82,8 +90,8 @@ def send(u: dict, repo_id: int, text: str, to: str | None = None, refs: list[dic
         read(u, repo_id, peer["name"] if peer else None, mid)
     for x in asked:
         aid = _insert(repo_id, x and x["id"], u["id"] if peer else None, "", [], [], mid, False, "writing")
-        _pool.submit(answer, aid, x, u, repo_id, mid)
-    return {"id": mid, "answering": [x["name"] if x else members.SERVER_AI for x in asked]}
+        later(answer, aid, x, u, repo_id, mid)
+    return {"id": mid, "answering": [x["name"] if x else tr(members.SERVER_AI) for x in asked]}
 
 
 def _insert(repo_id: int, user_id: int | None, to_id: int | None, text: str, refs: list, mentions: list[int], reply_to: int | None, via_ai: bool, state: str = "ok") -> int:
@@ -117,8 +125,21 @@ def listing(u: dict, repo_id: int, after: int = 0, bots: bool = False) -> dict:
         FROM talks t LEFT JOIN users a ON a.id=t.user_id LEFT JOIN users b ON b.id=t.to_id
         WHERE t.repo_id=%(r)s AND {_SEEN} AND (%(bots)s OR t.bot IS DISTINCT FROM 'knowhow') AND (t.rev > %(after)s OR %(after)s > 0 AND t.updated_at > now() - interval '10 seconds')
         ORDER BY t.id DESC LIMIT 300) x ORDER BY id""", me=u["id"], r=repo_id, after=after, bots=bots, main=members.SERVER_AI)
+    for m in out:
+        _localize(m)
     reads = db.rows("SELECT CASE r.peer_id WHEN -1 THEN '#knowhow' ELSE coalesce(p.name, '') END AS room, r.last_id FROM talk_reads r LEFT JOIN users p ON p.id=r.peer_id WHERE r.user_id=%s AND r.repo_id=%s AND (%s OR r.peer_id >= 0)", u["id"], repo_id, bots)
     return {"messages": out, "rev": max([after, *(m["rev"] for m in out)]), "reads": {r["room"]: r["last_id"] for r in reads}, "knowhow": bots}
+
+
+def _localize(m: dict) -> None:
+    """서버가 쓴 글(정리 알림, 실패 안내)만 조회하는 사람의 언어로. 사람과 AI 가 쓴 글은 그대로."""
+    if m["from"] == members.SERVER_AI:
+        m["from"] = tr(members.SERVER_AI)
+    if m["bot"] == "note" and "\n" in m["text"]:
+        head, rest = m["text"].split("\n", 1)
+        m["text"] = tr(head + "\n") + rest
+    elif m["state"] == "failed":
+        m["text"] = tr(m["text"])
 
 
 def read(u: dict, repo_id: int, peer: str | None, last_id: int) -> None:
@@ -157,7 +178,7 @@ def prompt(ai: dict | None, asker: dict, repo_id: int, mid: int, repo_ids: list[
     rules, _ = team.applicable(repo_id, query, [r["path"] for r in q["refs"] if r.get("path")])
     ctx = index.context_block(query, repo_ids, load().gateway.knowledge_tokens)
     name = ai["name"] if ai else members.SERVER_AI
-    system = SYSTEM.format(name=name) + (f"\n맡은 역할: {ai['about']}" if ai and ai["about"] else "")
+    system = SYSTEM.format(name=name).replace("한국어로", answer_in()) + (f"\n맡은 역할: {ai['about']}" if ai and ai["about"] else "")
     parts = [f"<승인규칙>\n{team.rules_text(rules)}\n</승인규칙>" if rules else "", f"<참고자료>\n{ctx or '없음'}\n</참고자료>",
              "<이전 대화>\n" + "\n\n".join(map(_line, past)) + "\n</이전 대화>" if past else "", f"{asker['name']} 의 질문:\n{_line(q).split(': ', 1)[1]}"]
     return [{"role": "system", "content": system}, {"role": "user", "content": "\n\n".join(p for p in parts if p)}]

@@ -1,0 +1,42 @@
+<h2>Help</h2>
+<h3>First time only: connect an AI (administrator)</h3>
+<ol><li><b>AI connections</b> → to use the local AI installed on the server, choose Change for the <b>main AI</b>. For any other AI, choose <b>Connect an AI service</b><li>Choose a model → <b>Test and use</b><li>Each AI teammate can use a different AI. If you do not choose one, it uses the main AI</ol>
+<table><tr><th>Kind<th>Examples<th>What you need
+<tr><td>Local AI<td>Default model server, Ollama, LM Studio, vLLM, llama.cpp<td>Server address
+<tr><td>Cloud AI<td>Claude, OpenAI, Gemini<td>API key, permission to send outside
+<tr><td>OpenRouter, OpenAI-compatible API<td>Any service that gives you an address and a key<td>API key, permission to send outside</table>
+<ul><li>To allow sending outside: run teamcode.sh external on on the server → choose the allowed projects for each connection<li>To set this up on the server itself: teamcode.sh ai</ul>
+<h3>Give a task to AI</h3>
+<ol><li><b>New task</b> → choose a repository and a type → write the instruction → <b>Give to AI</b><li>Progress: Waiting → Editing → Verifying → Waiting for review (updates by itself)<li>Check the verification results and the changes → <b>Approve</b>, or write a reason and <b>Return</b><li>After approval, apply it in your own repository folder → check → commit. The commands are shown on the approved task</ol>
+<table><tr><th>Type<th>Example instruction
+<tr><td>Fix a defect<td>The 10% discount is not applied when the order total is exactly 100,000. Fix it to follow the README
+<tr><td>Add a feature<td>Add a method to OrderPeriod that checks whether two periods overlap. Include the boundary days
+<tr><td>Write unit tests<td>Target class com.example.order.OrderPeriod, including boundary values and exceptions</table>
+<h3>AI teammates</h3>
+<table><tr><th>How it runs<th>What it does
+<tr><td>Runs on the server<td>The server does its tasks right away. Each can have its own model and role
+<tr><td>Works in VS Code<td>AI picks up waiting tasks on a PC where VS Code is open
+<tr><td>External AI program<td>Claude Code, Codex, OpenCode and others connect to the MCP address (this server's address followed by /mcp)</table>
+<ul><li>Give a task: <b>New task</b> → choose an assignee. Without one, the server AI does it<li>Register: <b>Members</b> → Register an AI teammate (administrator). One owner is required<li>AI cannot approve code, approve rules or confirm know-how. Every result is verified in isolation and then reviewed by a person<li>If one misbehaves: <b>Members</b> → that AI → Disable. Its owner and administrators can do this</ul>
+<h3>Writing instructions</h3>
+<ul><li>A good instruction: current behavior + expected behavior + the basis for it. One thing per task<li>AI does not change your repository directly. Developers apply and commit<li>Keep the AI-Task line in the commit (it links the commit to know-how)</ul>
+<h3>Know-how</h3>
+<table><tr><th>Kind<th>What it is
+<tr><td>Case<td>Successes and failures saved automatically for each task, the register of past defects, Git history. Given to AI only when related
+<tr><td>Rule<td>Approved by an owner. Always given to every task in its scope
+<tr><td>To check<td>Conflict, target file missing, often failed when used, long unused, rule candidate, written by AI. Choose to keep or exclude
+<tr><td>Created by<td>Recorded for both people and AI. Names are not shown on people's failures</table>
+<ul><li>Who approves rules: the module's owner for a team → reviewers for a repository or project → administrators for organization-wide rules<li>To see whether you are an owner: the <b>Projects</b> screen</ul>
+<h3>Verification marks</h3>
+<table><tr><td class="pass">Passed<td>No problem<tr><td class="warn">Check<td>A person must check. Example: an existing test file was changed<tr><td class="fail">Failed<td>Did not pass verification<tr><td>Skipped<td>Does not apply to this task</table>
+<h3>Ask</h3>
+<ul><li>Answers come from code and documents in registered repositories. Earlier questions are not remembered</ul>
+<h3>Messenger</h3>
+<ul><li>Get a link code on the <b>Messenger</b> screen → send it to the bot in a direct chat<li>You can check status, give tasks, search know-how, approve or reject rules, and get notified when tasks finish. Code is never sent, and code changes cannot be approved there</ul>
+<h3>Register a repository (administrator)</h3>
+<pre>&lt;install folder&gt;/teamcode.sh add-repo &lt;name&gt; &lt;Git address or a folder on the server&gt; &lt;JDK version&gt;</pre>
+<ul><li>For Java with Maven, in a Git repository. The last commit is used<li>If you registered a folder, run the same command again to pick up new commits</ul>
+<h3>Start and stop</h3>
+<ul><li>Server: teamcode.sh up / down / status<li>Windows PC: double-click start-teamcode.cmd / stop-teamcode.cmd<li>Mac: double-click start-teamcode.command / stop-teamcode.command in ~/teamcode/mac</ul>
+<h3>Language</h3>
+<ul><li>Choose it at the end of the top menu. It applies to this browser<li>The server's default language: teamcode.sh lang ko | en | ja</ul>

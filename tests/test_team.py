@@ -206,6 +206,10 @@ def test_import_existing_assets(env, tmp_path):
     f = tmp_path / "결함.csv"
     f.write_bytes("번호,제목,증상,원인,조치,파일,일자\nD-1,이중 결제,버튼 두 번 클릭 시 결제 2건,중복 확인 없음,결제 번호로 중복 확인,PayService.java,2025-03-02\n,번호없음,,,x,,\n".encode("cp949"))
     assert history.incidents(repo, str(f)) == 1
+    f.write_bytes("番号,タイトル,症状,原因,対処,ファイル,日付\nJ-1,二重決済,ボタンの連打で決済2件,重複確認なし,決済番号で重複確認,PayService.java,2025-03-02\n".encode("cp932"))
+    assert history.incidents(repo, str(f)) == 1
+    f.write_text("Number,Title,Symptom,Cause,Action,Files,Date\nE-1,Double payment,Two payments,No check,Check the number,PayService.java,2025-03-02\n")
+    assert history.incidents(repo, str(f)) == 1
     ref = start(env, "b", "pay", "버튼 두 번 클릭 시 이중 결제 발생")[1]
     assert ref["refs"][0]["kind"] == "incident" and "과거 결함 조치" in ref["knowledge"]
 
@@ -332,7 +336,7 @@ def test_export_import_team_data(env, tmp_path):
     assert n["repo"] == 2 and n["project"] == 1 and r["git_aliases"]
     after = {k: db.row(f"SELECT count(*) AS n FROM {tb} WHERE repo_id=%s", r["id"])["n"] for k, tb in (("사례", "memories"), ("규칙", "rules"), ("모듈", "modules"))}
     assert after == before
-    assert db.row("SELECT count(*) AS n FROM memories WHERE repo_id=%s AND kind='incident'", db.row("SELECT id FROM repos WHERE name=%s", f"pay-{t}")["id"])["n"] == 1
+    assert db.row("SELECT count(*) AS n FROM memories WHERE repo_id=%s AND kind='incident'", db.row("SELECT id FROM repos WHERE name=%s", f"pay-{t}")["id"])["n"] == 3
     assert team.modules([r["id"]])[1]["owners"] == [f"a-{t}"]
     # 다른 주소로 연 폴더도 같은 저장 공간
     got = http.post("/api/workspace/resolve", headers=env["h"]["b"], json={"folder_key": "ef" * 16, "label": "x", "remotes": ["https://b:pw@teamcode.internal/git/a/order"]}).json()

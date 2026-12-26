@@ -12,7 +12,11 @@ from urllib.parse import quote
 
 import httpx
 
+from . import i18n
+from .i18n import ask, say, tr
+
 SAVED = Path.home() / ".teamcode" / "connection.json"
+LANG = SAVED.with_name("language")
 
 
 def server() -> tuple[str, str]:
@@ -30,7 +34,7 @@ def server() -> tuple[str, str]:
 def api(method: str, path: str, **kw):
     url, key = server()
     try:
-        r = httpx.request(method, url.rstrip("/") + path, headers={"Authorization": f"Bearer {key}"}, timeout=600,
+        r = httpx.request(method, url.rstrip("/") + path, headers={"Authorization": f"Bearer {key}", "X-TeamCode-Lang": i18n.current()}, timeout=600,
                           verify=ssl.create_default_context(cafile=os.environ.get("SSL_CERT_FILE")), **kw)
     except httpx.HTTPError as e:
         raise SystemExit(f"게이트웨이 접속 실패: {e}") from e
@@ -59,12 +63,12 @@ def submit(a):
 def team(_a):
     for m in api("GET", "/api/members"):
         note = f"{m['runner_name']}  진행 {m['tasks']['working']}, 대기 {m['tasks']['waiting']}, 검토 {m['tasks']['review']}" if m["kind"] == "ai" else m["role"]
-        print(f"{'AI  ' if m['kind'] == 'ai' else '사람'}  {m['name']:<16} {note}  [{', '.join(m['repos'])}]")
+        print(f"{'AI  ' if m['kind'] == 'ai' else tr('사람')}  {m['name']:<16} {tr(note)}  [{', '.join(m['repos'])}]")
 
 
 def start(a):
     tid = api("POST", "/api/tasks", json={"repo": a.repo, "instruction": a.instruction, "kind": a.kind, "target": a.target, "source": "manual"})["id"]
-    print(f"{tid}\n수정 후: teamcode verify {tid}\n커밋 시: git commit --trailer 'AI-Task: {tid}'")
+    say(f"{tid}\n수정 후: teamcode verify {tid}\n커밋 시: git commit --trailer 'AI-Task: {tid}'")
 
 
 def verify(a):
@@ -76,15 +80,15 @@ def verify(a):
 
 
 def show(t: dict, full: bool = False):
-    print(f"{t['id']}  {t['status']}  등급 {t['grade'] or '-'}  {t['repo']}  {t['kind']}  단계 {t['step_count']}")
-    print("지시:", t["instruction"])
+    say(f"{t['id']}  {t['status']}  등급 {t['grade'] or '-'}  {t['repo']}  {t['kind']}  단계 {t['step_count']}")
+    print(tr("지시:"), t["instruction"])
     if t["summary"]:
-        print("요약:", t["summary"])
+        print(tr("요약:"), t["summary"])
     if t["error"]:
-        print("오류:", t["error"])
+        say("오류:", t["error"])
     marks = {"pass": "통과", "fail": "실패", "warn": "확인", "skip": "생략"}
     for c in (t["verification"] or {}).get("checks", []):
-        print(f"  [{marks[c['status']]}] {c['name']}  " + c["detail"].replace("\n", "\n         ")[:2000 if full else 400])
+        print(f"  [{tr(marks[c['status']])}] {c['name']}  " + c["detail"].replace("\n", "\n         ")[:2000 if full else 400])
 
 
 def status(a):
@@ -92,7 +96,7 @@ def status(a):
         show(api("GET", f"/api/tasks/{a.id}"), True)
     else:
         for t in api("GET", "/api/tasks"):
-            print(f"{t['id']}  {t['status']:<9} {t['grade'] or '-'}  {t['repo']:<16} {t['assignee'] or '직접':<10} {t['instruction'][:60]}")
+            print(f"{t['id']}  {t['status']:<9} {t['grade'] or '-'}  {t['repo']:<16} {t['assignee'] or tr('직접'):<10} {t['instruction'][:60]}")
 
 
 def watch(a):
@@ -101,7 +105,7 @@ def watch(a):
         t = api("GET", f"/api/tasks/{a.id}")
         now = (t["status"], t["step_count"])
         if now != last:
-            print(f"{time.strftime('%H:%M:%S')} {t['status']} 단계 {t['step_count']}", flush=True)
+            say(f"{time.strftime('%H:%M:%S')} {t['status']} 단계 {t['step_count']}", flush=True)
             last = now
         if t["status"] not in ("queued", "running", "verifying"):
             show(t)
@@ -118,7 +122,7 @@ def apply(a):
     if not d:
         raise SystemExit("변경분 없음")
     git("apply", "--index", "--3way", "-", data=d)
-    print(f"적용 완료. 확인 후: git commit -m '제목' --trailer 'AI-Task: {a.id}'")
+    say(f"적용 완료. 확인 후: git commit -m '제목' --trailer 'AI-Task: {a.id}'")
 
 
 def review(a):
@@ -128,12 +132,12 @@ def review(a):
 def search(a):
     r = api("POST", "/api/search", json={"query": a.query, "repo": a.repo})
     for h in r["code"]:
-        print(f"{h['path']}:{h['line_start']}-{h['line_end']}  {h['symbol'] or ''}")
+        say(f"{h['path']}:{h['line_start']}-{h['line_end']}  {h['symbol'] or ''}")
     for m in r["memories"]:
-        print(f"[사례 {m['task_id'] or m['id']}] {m['title']}")
+        print(tr(f"[사례 {m['task_id'] or m['id']}]"), m["title"])
 
 
-def ask(a):
+def question(a):
     r = api("POST", "/v1/chat/completions", json={"model": "teamcode-rag", "messages": [{"role": "user", "content": a.question}]})
     print(r["choices"][0]["message"]["content"])
 
@@ -146,29 +150,42 @@ def logs(a):
 # ── 서버 연결 ──────────────────────────────────────────
 def login(a):
     """TeamCode 서버 주소와 API 키를 확인한 뒤 이 계정만 읽을 수 있는 파일에 저장."""
-    url = (a.url or input("TeamCode 서버 주소 (예: http://127.0.0.1:18000): ")).strip().rstrip("/")
+    url = (a.url or ask("TeamCode 서버 주소 (예: http://127.0.0.1:18000): ")).strip().rstrip("/")
     u = httpx.URL(url)
     if u.scheme not in ("http", "https") or not u.host:
         raise SystemExit("http 또는 https 주소 필요")
     if u.scheme == "http" and u.host not in ("127.0.0.1", "localhost", "::1"):
-        print("주의: 암호화하지 않은 연결(http). API 키와 코드가 그대로 전송됨. https 권장", file=sys.stderr)
+        say("주의: 암호화하지 않은 연결(http). API 키와 코드가 그대로 전송됨. https 권장", file=sys.stderr)
     os.environ["TEAMCODE_URL"], os.environ["TEAMCODE_KEY"] = url, secret("TeamCode API 키", a.key_stdin)
     me = api("GET", "/api/me")
     SAVED.parent.mkdir(mode=0o700, exist_ok=True)
     SAVED.unlink(missing_ok=True)
     with open(os.open(SAVED, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8") as f:
         json.dump({"url": url, "key": os.environ["TEAMCODE_KEY"]}, f)
-    print(f"연결 완료: {url} ({me['name']}). 다음: teamcode ai")
+    say(f"연결 완료: {url} ({me['name']}). 다음: teamcode ai")
 
 
 def logout(_a):
     SAVED.unlink(missing_ok=True)
-    print("저장한 서버 주소와 키 삭제 완료")
+    say("저장한 서버 주소와 키 삭제 완료")
+
+
+def language(a):
+    """이 계정에서 쓸 화면 언어 저장. auto: 이 PC 의 언어."""
+    if a.lang:
+        LANG.parent.mkdir(mode=0o700, exist_ok=True)
+        LANG.unlink(missing_ok=True) if a.lang == "auto" else LANG.write_text(a.lang + "\n", encoding="utf-8")
+        i18n.use(i18n.cli_lang(saved_lang()))
+    say(f"화면 언어: {i18n.LANGS[i18n.current()]}")
+
+
+def saved_lang() -> str | None:
+    return LANG.read_text(encoding="utf-8") if LANG.is_file() else None
 
 
 def secret(title: str, stdin: bool = False) -> str:
     """키 입력. 명령 옵션으로 받으면 명령 이력에 남으므로 화면 입력(표시 안 됨) 또는 표준 입력만 사용."""
-    return (sys.stdin.readline() if stdin or not sys.stdin.isatty() else getpass.getpass(f"{title} (입력해도 화면에 표시되지 않음): ")).strip()
+    return (sys.stdin.readline() if stdin or not sys.stdin.isatty() else getpass.getpass(tr(f"{title} (입력해도 화면에 표시되지 않음): "))).strip()
 
 
 # ── AI 연결 ────────────────────────────────────────────
@@ -190,19 +207,19 @@ def _who(x: dict | None) -> str:
 
 def _blocked(x: dict) -> None:
     if x.get("blocked"):
-        print(f"      외부 전송이 허용되지 않아 사용할 수 없는 저장소: {', '.join(x['blocked'][:10])}{' …' if len(x['blocked']) > 10 else ''}")
+        say(f"      외부 전송이 허용되지 않아 사용할 수 없는 저장소: {', '.join(x['blocked'][:10])}{' …' if len(x['blocked']) > 10 else ''}")
 
 
 def ai_status(_a=None):
     s = api("GET", "/api/ai")
-    print(f"외부 AI 전송: {'허용' if s['external_enabled'] else '꺼짐 (서버에서 teamcode.sh external on 으로 변경)'}\n\n[누가 어떤 AI 를 쓰는지]\n  메인 AI: {_who(s['main'])}")
+    say(f"외부 AI 전송: {'허용' if s['external_enabled'] else '꺼짐 (서버에서 teamcode.sh external on 으로 변경)'}\n\n[누가 어떤 AI 를 쓰는지]\n  메인 AI: {_who(s['main'])}")
     _blocked(s["main"])
     for m in s["members"]:
-        print(f"  {m['name']} ({m['runner_name']}{'' if m['active'] else ', 중지'}): {'메인 AI 와 동일 → ' if m['inherits'] else ''}{_who(m['ai'])}")
+        say(f"  {m['name']} ({m['runner_name']}{'' if m['active'] else ', 중지'}): {'메인 AI 와 동일 → ' if m['inherits'] else ''}{_who(m['ai'])}")
         _blocked(m)
-    print("\n[연결된 AI 서비스]")
+    say("\n[연결된 AI 서비스]")
     for c in s["connections"]:
-        print(f"  {c['name']}: {c['title']}  {'외부' if c['external'] else '사내'}  {c.get('base_url', '')}{'' if c['ready'] else '  [사용 불가: ' + ('키 다시 입력 필요' if c.get('key_error') else '외부 전송 꺼짐' if c['external'] and not s['external_enabled'] else '키 없음' if c['external'] else '모델 서버 응답 없음') + ']'}")
+        say(f"  {c['name']}: {c['title']}  {'외부' if c['external'] else '사내'}  {c.get('base_url', '')}{'' if c['ready'] else '  [사용 불가: ' + ('키 다시 입력 필요' if c.get('key_error') else '외부 전송 꺼짐' if c['external'] and not s['external_enabled'] else '키 없음' if c['external'] else '모델 서버 응답 없음') + ']'}")
     return s
 
 
@@ -217,22 +234,22 @@ def ai_menu(a):
 
 def _choose(title: str, items: list[tuple], more: str = "") -> object:
     """번호로 선택. 빈 입력은 None."""
-    print(f"\n{title}")
+    say(f"\n{title}")
     for i, (_, text) in enumerate(items, 1):
-        print(f"  {i}) {text}")
+        say(f"  {i}) {text}")
     while True:
-        x = input(f"번호{more} (Enter: 그만두기): ").strip()
+        x = ask(f"번호{more} (Enter: 그만두기): ").strip()
         if not x:
             return None
         if x.isdigit() and 1 <= int(x) <= len(items):
             return items[int(x) - 1][0]
         if more:
             return x
-        print("목록의 번호 입력")
+        say("목록의 번호 입력")
 
 
 def _yes(q: str) -> bool:
-    return input(f"{q} (y/N): ").strip().lower() in ("y", "yes", "예")
+    return ask(f"{q} (y/N): ").strip().lower() in ("y", "yes", "예", "はい")
 
 
 def _note(m: dict) -> str:
@@ -244,7 +261,7 @@ def _pick_model(name: str) -> dict | None:
     try:
         found = api("GET", _conn(name) + "/models")
     except SystemExit as e:
-        print(f"모델 목록을 가져오지 못함: {e}")
+        say(f"모델 목록을 가져오지 못함: {e}")
         if not _yes("모델 이름을 직접 입력해 계속할까요?"):
             return None
         found = []
@@ -259,22 +276,22 @@ def _pick_model(name: str) -> dict | None:
             return exact
         word = x
         if not any(word.lower() in m["id"].lower() for m in found):
-            print(f"찾을 수 없음: {word}")
+            say(f"찾을 수 없음: {word}")
             word = ""
-    mid = input("모델 이름 (Enter: 그만두기): ").strip()
+    mid = ask("모델 이름 (Enter: 그만두기): ").strip()
     return {"id": mid} if mid else None
 
 
 def _ping(name: str, model: str) -> bool:
-    print(f"시험 중: {name} / {model or '기본 모델'} …", flush=True)
+    say(f"시험 중: {name} / {model or '기본 모델'} …", flush=True)
     r = api("POST", _conn(name) + "/test", json={"model": model})
-    print(f"답변 정상 ({r['seconds']}초). 도구 호출 {'정상' if r['tools'] else '안 됨: 질문은 가능하지만 코드 수정과 작업 처리는 실패할 수 있음. 다른 모델 또는 모델 서버 설정 확인'}")
+    say(f"답변 정상 ({r['seconds']}초). 도구 호출 {'정상' if r['tools'] else '안 됨: 질문은 가능하지만 코드 수정과 작업 처리는 실패할 수 있음. 다른 모델 또는 모델 서버 설정 확인'}")
     return r["tools"]
 
 
 def _use(target: str, name: str, m: dict, **kw) -> None:
     api("POST", "/api/ai/assign", json={"target": target, "connection": name, "model": m["id"], "context": m.get("context"), "price_in": m.get("price_in"), "price_out": m.get("price_out"), **kw})
-    print(f"지정 완료: {'메인 AI' if target == 'main' else '선택 가능 모델' if target == 'offer' else target} → {name} / {m['id'] or '기본 모델'}")
+    say(f"지정 완료: {'메인 AI' if target == 'main' else '선택 가능 모델' if target == 'offer' else target} → {name} / {m['id'] or '기본 모델'}")
 
 
 def ai_setup(a):
@@ -286,12 +303,12 @@ def ai_setup(a):
     if not pick:
         return
     if pick in KIND:
-        pick = _choose("서비스 선택", [(x["id"], x["title"]) for x in s["services"] if x["group"] == KIND[pick]])
+        pick = _choose("서비스 선택", [(x["id"], x["title"]) for x in s["services"] if x["group"] in (KIND[pick], tr(KIND[pick]))])
         if not pick:
             return
     if pick == "local":
         name = "local"
-        print(f"기본 모델 서버: {next(c for c in s['connections'] if c['name'] == 'local')['base_url']}")
+        say(f"기본 모델 서버: {next(c for c in s['connections'] if c['name'] == 'local')['base_url']}")
     else:
         x = next((x for x in s["services"] if x["id"] == pick), None)
         if not x:
@@ -299,14 +316,14 @@ def ai_setup(a):
         external = bool(x.get("preset") or x.get("external"))
         if external and not s["external_enabled"]:
             raise SystemExit("외부 AI 전송이 꺼져 있음. 서버에서 teamcode.sh external on 실행 후 다시 시도")
-        print(f"\n{x['title']}: {x['note']}")
+        say(f"\n{x['title']}: {x['note']}")
         have = [c["name"] for c in s["connections"] if c["name"] == pick]
         if have and not _yes(f"이미 있는 연결 '{pick}' 사용. 주소나 키를 새로 입력할까요?"):
             name = pick
         else:
             body = {}
             if not x.get("preset"):
-                body["base_url"] = input(f"서버 주소{' [' + x['url'] + ']' if x.get('url') else ' (예: https://…/v1)'}: ").strip() or x.get("url")
+                body["base_url"] = ask(f"서버 주소{' [' + x['url'] + ']' if x.get('url') else ' (예: https://…/v1)'}: ").strip() or x.get("url")
             body["api_key"] = secret("API 키" if external else "API 키. 없으면 Enter")
             if have:
                 api("POST", _conn(pick), json={k: v for k, v in body.items() if v})
@@ -314,45 +331,45 @@ def ai_setup(a):
             else:
                 r = api("POST", "/api/ai/connections", json={"service": pick, **body})
                 name = r["name"]
-                print(f"등록 완료: {name} {r['base_url'] or ''}")
+                say(f"등록 완료: {name} {r['base_url'] or ''}")
     m = _pick_model(name)
     if not m:
-        return print("연결만 저장. 모델은 나중에 teamcode ai 또는 웹 화면 'AI 연결'에서 지정")
+        return say("연결만 저장. 모델은 나중에 teamcode ai 또는 웹 화면 'AI 연결'에서 지정")
     try:
         good = _ping(name, m["id"])
     except SystemExit as e:
-        print(f"시험 실패: {e}")
+        say(f"시험 실패: {e}")
         good = False
     if not good and not _yes("그래도 이 모델을 사용할까요?"):
         return None
     who = _choose("이 AI 를 누가 사용할까요?", [("main", "메인 AI (질문, 코드 수정, 담당을 정하지 않은 작업)"), *((t["name"], f"AI 팀원 {t['name']}") for t in s["members"] if t["runner"] != "mcp")])
     if not who:
-        return print("연결만 저장")
+        return say("연결만 저장")
     _use(who, name, m)
     now = api("GET", "/api/ai")
     c = next(c for c in now["connections"] if c["name"] == name)
     if c["external"]:
-        print(f"\n{c['title']} 로 보내도 되는 범위 지정. 허용한 저장소의 지시, 코드, 노하우가 그 서비스로 전송됨")
+        say(f"\n{c['title']} 로 보내도 되는 범위 지정. 허용한 저장소의 지시, 코드, 노하우가 그 서비스로 전송됨")
         if not c["allow_default"] and _yes("프로젝트에 속하지 않은 저장소와 개인 폴더의 전송을 허용할까요?"):
             api("POST", _conn(name), json={"allow_default": True})
         ok = list(c["projects"])
         ok += [p["name"] for p in now["projects"] if p["name"] not in ok and _yes(f"프로젝트 '{p['name']}' ({', '.join(p['repos']) or '저장소 없음'}) 의 전송을 허용할까요?")]
         if ok != c["projects"]:
             api("POST", _conn(name), json={"projects": ok})
-    print("\n완료. 현재 상태\n")
+    say("\n완료. 현재 상태\n")
     ai_status()
 
 
 def ai_services(_a):
     for x in api("GET", "/api/ai")["services"]:
-        print(f"{x['id']:<12} {x['title']}  {x.get('url') or ''}\n             {x['note']}")
+        say(f"{x['id']:<12} {x['title']}  {x.get('url') or ''}\n             {x['note']}")
 
 
 def ai_add(a):
     x = next((x for x in api("GET", "/api/ai")["services"] if x["id"] == a.service), {})
     key = "" if a.no_key else secret("API 키" if x.get("preset") or x.get("external") else "API 키. 없으면 Enter", a.key_stdin)
     r = api("POST", "/api/ai/connections", json={"service": a.service, "name": a.name, "base_url": a.url, "api_key": key})
-    print(f"등록 완료: {r['name']} {r['base_url'] or ''}\n다음: teamcode ai models {r['name']}")
+    say(f"등록 완료: {r['name']} {r['base_url'] or ''}\n다음: teamcode ai models {r['name']}")
 
 
 def ai_edit(a):
@@ -360,7 +377,7 @@ def ai_edit(a):
     if key is None and a.url is None:
         raise SystemExit("--key 또는 --url 필요")
     api("POST", _conn(a.connection), json={k: v for k, v in {"base_url": a.url, "api_key": key}.items() if v is not None})
-    print("변경 완료:", a.connection)
+    say("변경 완료:", a.connection)
 
 
 def ai_models(a):
@@ -376,7 +393,7 @@ def ai_test(a):
 def ai_use(a):
     if a.connection == "main":
         api("POST", "/api/ai/assign", json={"target": a.target})
-        return print(f"지정 완료: {a.target} → 메인 AI 와 동일")
+        return say(f"지정 완료: {a.target} → 메인 AI 와 동일")
     m = {"id": a.model}
     if a.connection != "local":
         try:                                    # 문맥 길이와 단가를 서비스가 알려 주면 함께 저장
@@ -394,12 +411,12 @@ def ai_allow(a):
         raise SystemExit("--projects 또는 --others 필요")
     api("POST", _conn(a.connection), json=body)
     c = next(c for c in api("GET", "/api/ai")["connections"] if c["name"] == a.connection)
-    print(f"{a.connection} 전송 허용: 프로젝트 {', '.join(c['projects']) or '없음'} / 프로젝트에 속하지 않은 저장소와 개인 폴더 {'허용' if c['allow_default'] else '금지'}")
+    say(f"{a.connection} 전송 허용: 프로젝트 {', '.join(c['projects']) or '없음'} / 프로젝트에 속하지 않은 저장소와 개인 폴더 {'허용' if c['allow_default'] else '금지'}")
 
 
 def ai_remove(a):
     api("DELETE", _conn(a.connection))
-    print("삭제 완료:", a.connection)
+    say("삭제 완료:", a.connection)
 
 
 def ai_commands(s) -> None:
@@ -442,6 +459,11 @@ def ai_commands(s) -> None:
 
 
 def main():
+    with i18n.messages(i18n.cli_lang(saved_lang())):
+        _main()
+
+
+def _main():
     p = argparse.ArgumentParser(prog="teamcode")
     s = p.add_subparsers(required=True, metavar="명령")
 
@@ -463,6 +485,7 @@ def main():
     c.add_argument("url", nargs="?")
     c.add_argument("--key-stdin", action="store_true", help="키를 표준 입력으로 전달")
     cmd("logout", logout, "저장한 서버 주소와 키 삭제")
+    cmd("lang", language, "화면 언어 확인·변경: ko, en, ja, auto").add_argument("lang", nargs="?", choices=[*i18n.LANGS, "auto"])
     ai_commands(s)
     cmd("team", team, "같은 저장소를 쓰는 사람과 AI 팀원 목록")
     c = cmd("verify", verify, "내 변경분 검증 요청", "id")
@@ -475,9 +498,10 @@ def main():
     c.add_argument("decision", choices=["approve", "reject"])
     c.add_argument("--reason", default="")
     cmd("search", search, "코드·사례 검색", "query").add_argument("--repo")
-    cmd("ask", ask, "저장소 근거 질의응답", "question")
+    cmd("ask", question, "저장소 근거 질의응답", "question")
     c = cmd("logs", logs, "로그 분석", "repo", "file")
     c.add_argument("--note", default="", help="발생 상황")
+    i18n.localize(p)
     a = p.parse_args()
     try:
         a.fn(a)

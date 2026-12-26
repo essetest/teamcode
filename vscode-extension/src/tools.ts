@@ -7,6 +7,7 @@ import type { Todo } from "./agent";
 import { Edit, Edits, readText } from "./edits";
 import { Gateway, Impact, Person, Store, TalkMsg } from "./gateway";
 import { Guard, unify } from "./guard";
+import { T } from "./i18n";
 import { program } from "./program";
 import { hidden, numbered, replaceOnce, summarizeFiles } from "./text";
 
@@ -123,7 +124,7 @@ export class Tools {
         const who = s("assignee").replace(/^@/, "").trim(), text = s("instruction").trim();
         if (text.length < 5) throw new Error("instruction 필요");
         if (who && !(await this.people(h)).some(p => p.name === who && p.kind === "ai")) throw new Error(`AI 팀원 없음: ${who}. list_team 으로 확인`);
-        if (!await h.confirm?.("task", text, `${who || "서버 AI"} 에게 작업 맡기기`)) return "개발자가 거부함. 다시 요청하지 말고 진행";
+        if (!await h.confirm?.("task", text, T`${who || T("서버 AI")} 에게 작업 맡기기`)) return T("개발자가 거부함. 다시 요청하지 말고 진행");
         const { id } = await this.gw.call<{ id: string }>("POST", "/api/tasks", { repo: h.store.repo, instruction: text, kind: "fix", assignee: who || null });
         return `작업 ${id} 등록. 결과는 검증 후 팀원 목록에 표시되며 지금 기다리지 않음`;
       }
@@ -139,7 +140,7 @@ export class Tools {
     if (!text) throw new Error("text 필요");
     if (to && !(await this.people(h)).some(p => p.name === to && !p.me)) throw new Error(`구성원 없음: ${to}. list_team 으로 확인`);
     this.team(h);
-    if (!await h.confirm?.("message", text, to ? `${to} 에게 1:1 보내기` : "팀 전체 대화방에 보내기")) return "개발자가 전송을 거부함. 다시 요청하지 말고 진행";
+    if (!await h.confirm?.("message", text, to ? T`${to} 에게 1:1 보내기` : T("팀 전체 대화방에 보내기"))) return T("개발자가 전송을 거부함. 다시 요청하지 말고 진행");
     const r = await this.gw.call<{ id: number; answering: string[] }>("POST", "/api/talk", { store_id: h.store.store_id, text: text.slice(0, 12_000), to: to || null, via_ai: true });
     if (!r.answering.length) return "전송 완료. 답은 팀 대화 화면에 표시되며 지금 기다리지 않음";
     for (const end = Date.now() + 120_000; Date.now() < end;) {

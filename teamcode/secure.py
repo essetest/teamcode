@@ -160,7 +160,7 @@ _FAKE = re.compile(r"(?i)^(?:x{3,}|\*{3,}|\.{3,}|-+|<.*>|\[.*\]|(?:your|example|
 
 def _is_secret(name: str, value: str) -> bool:
     v = value.strip()
-    if _LABEL.search(name) or _FAKE.match(v) or re.search(r"^\$\w+$|\$\{|\$\(|\{\{|#\{|\{\w*\}|%[sd(]|<%|\bENC\(|\{cipher\}|[가-힣]|\s", v) or re.match(r"https?:|/|\./|classpath:|file:|env:|vault:", v):
+    if _LABEL.search(name) or _FAKE.match(v) or re.search(r"^\$\w+$|\$\{|\$\(|\{\{|#\{|\{\w*\}|%[sd(]|<%|\bENC\(|\{cipher\}|[가-힣ぁ-ヴ一-龥]|\s", v) or re.match(r"https?:|/|\./|classpath:|file:|env:|vault:", v):
         return False
     if re.search(r"(?i)passw|passwd|pwd|passphrase", name):
         # 화면 항목 이름, 설정 이름 등: "password", "user.password", "newPwd"
@@ -183,7 +183,7 @@ def _secrets(code: str, notes: list, lang: str, line_of, hit, test: bool) -> Non
                     hit("hardcoded-secret", line_of(m.start("value2" if g.get("value2") else "value")), f"{name.strip('. ')[-60:]} 의 값")
     for pos, note in notes:
         for m in re.finditer(r"(?i)(?:password|passwd|pwd|비밀번호|비번|패스워드|암호)[ \t]*(?:는|은)?[ \t]*[:=][ \t]*[\"'`]?(?=\S{0,60}[\d!@#$%^&*])([^\s\"'`<>${}()]{6,60})", note):
-            if not re.search(r"[가-힣]", m[1]):
+            if not re.search(r"[가-힣ぁ-ヴ一-龥]", m[1]):
                 hit("comment-secret", line_of(pos + m.start()))
         if len(note) >= 16 and shaped(note):
             hit("comment-secret", line_of(pos), "실제 키 형식의 값")

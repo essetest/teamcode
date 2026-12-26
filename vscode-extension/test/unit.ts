@@ -4,7 +4,11 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { test } from "node:test";
+import * as ts from "typescript";
+import en from "../i18n/en.json";
+import ja from "../i18n/ja.json";
 import { Guard } from "../src/guard";
+import { langOf, setLang, T } from "../src/i18n";
 import { program } from "../src/program";
 import { allowedCommand, Collector, commandFile, compact, countLines, estimate, fillCommand, fuzzy, hidden, ignoreComment, Msg, needsCheck, numbered, pathMark, pathMarks, replaceOnce, safeUrl, summarizeFiles, transcript, unified } from "../src/text";
 
@@ -159,4 +163,38 @@ test("이전 대화 전달: 최근 내용부터, 시스템 지시 제외", () =>
   const all = transcript(ms, 10_000);
   assert.match(all, /^개발자: 오래된 질문\n\nAI: \[도구 read_file \{\}\]\n\n도구 결과: 가{400}\n\nAI: 마지막 답$/);
   assert.equal(transcript(ms, 20), "AI: 마지막 답");
+});
+
+test("화면 언어: 설정과 VS Code 표시 언어", () => {
+  assert.deepEqual([langOf("ja", "en"), langOf("auto", "ko"), langOf(undefined, "ja-JP"), langOf("auto", "de"), langOf("xx", "en-US")], ["ja", "ko", "ja", "en", "en"]);
+  const f = "a.ts", n = 3;
+  assert.equal(T`${f}:${n} 선택`, "a.ts:3 선택");
+  setLang("en");
+  assert.equal(T`${f}:${n} 선택`, "a.ts:3 selected");
+  assert.equal(T("보내기"), "Send");
+  assert.equal(T`없는 문구 ${n}`, "없는 문구 3");
+  assert.equal(T`${"{1}"} 에게 답장: ${"값"}`, "Reply to {1}: 값");           // 값에 들어 있는 {1} 은 바꾸지 않음
+  setLang("ko");
+});
+
+test("번역 누락·자리 표시 오류 없음", () => {
+  const root = path.join(__dirname, "../.."), used = new Set<string>(), hangul = /[가-힣]/, slots = (s: string) => (s.match(/\{\d+\}/g) ?? []).sort().join();
+  for (const file of [...fs.readdirSync(path.join(root, "src")).map(x => path.join(root, "src", x)), path.join(root, "media/chat.js")]) {
+    const visit = (n: ts.Node): void => {
+      if (ts.isTaggedTemplateExpression(n) && n.tag.getText() === "T")
+        used.add(ts.isTemplateExpression(n.template) ? n.template.head.text + n.template.templateSpans.map((x, i) => `{${i}}${x.literal.text}`).join("") : n.template.text);
+      if (ts.isCallExpression(n) && n.expression.getText() === "T" && ts.isStringLiteralLike(n.arguments[0])) used.add(n.arguments[0].text);
+      ts.forEachChild(n, visit);
+    };
+    visit(ts.createSourceFile(file, fs.readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true));
+  }
+  assert.ok(used.size > 500);
+  for (const table of [en, ja] as Record<string, string>[]) {
+    assert.deepEqual([...used].filter(k => !table[k]?.trim()), [], "번역 없음");
+    assert.deepEqual(Object.keys(table).filter(k => !used.has(k)), [], "쓰지 않는 번역");
+    assert.deepEqual(Object.keys(table).filter(k => slots(k) !== slots(table[k]) || hangul.test(table[k].replace("한국어", ""))), [], "자리 표시 또는 한국어 남음");
+  }
+  const nls = ["package.nls.json", "package.nls.ko.json", "package.nls.ja.json"].map(f => JSON.parse(fs.readFileSync(path.join(root, f), "utf8")));
+  const keys = [...new Set([...fs.readFileSync(path.join(root, "package.json"), "utf8").matchAll(/"%([\w.]+)%"/g)].map(m => m[1]))].sort();
+  for (const t of nls) assert.deepEqual(Object.keys(t).sort(), keys);
 });

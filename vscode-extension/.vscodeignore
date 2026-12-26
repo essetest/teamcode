@@ -3,6 +3,8 @@ test/**
 node_modules/**
 dist/test/**
 build.mjs
+manifest.mjs
+i18n/**
 tsconfig.json
 package-lock.json
 *.vsix

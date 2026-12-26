@@ -59,7 +59,7 @@ def _assign(m: re.Match) -> str:
         v = m["quoted"]
         if re.fullmatch(rf"[A-Z_]*{_NAME}[A-Z_]*", v, re.I) and v.isupper():
             return m[0]                         # KEY_TOKEN = "SERVER_TOKEN" 같은 항목 이름
-        message = " " in v and (re.search(r"[가-힣]", v) or re.search(_NAME, v, re.I))
+        message = " " in v and (re.search(r"[가-힣ぁ-ヴ一-龥]", v) or re.search(_NAME, v, re.I))
         return m[0] if message else m["head"] + q + HIDE
     v, after = m["value"], m.string[m.end():m.end() + 1]
     name = v.rstrip("?!")

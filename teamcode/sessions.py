@@ -9,7 +9,7 @@ import re
 import threading
 from collections import Counter
 
-from . import db, gitops, harvest, index, llm, members, providers, secure, team
+from . import db, gitops, harvest, i18n, index, llm, members, providers, secure, team
 from .config import load
 from .mask import mask, mask_obj
 
@@ -307,6 +307,12 @@ LESSON = """개발 작업 기록에서 다음 작업에 쓸 교훈을 뽑는 담
 _distilling = threading.Lock()
 
 
+def _lesson_lang() -> str:
+    """교훈은 여러 사람이 함께 보므로 서버의 기본 언어로 작성. 항목 이름은 표시할 때 번역(i18n.record)."""
+    lang = i18n.default()
+    return "" if lang == "ko" else f"\n내용은 {i18n.answer(lang)} 작성. 줄 앞의 항목 이름(상황, 시도, 결과, 교훈)은 한국어 그대로 표시."
+
+
 def distill(memory_id: int) -> bool:
     """사례 1건을 짧은 교훈으로 요약. 실패해도 원문 사례는 이미 저장된 상태."""
     m = db.row("SELECT id, repo_id, content, lesson FROM memories WHERE id=%s", memory_id)
@@ -318,7 +324,7 @@ def distill(memory_id: int) -> bool:
         quick = {"chat_template_kwargs": {"reasoning_effort": "low"}} if v.get("provider", "local") == "local" and load().model.get("reasoning_effort") else {}
         with _distilling:
             for limit in (600, 4000):           # 추론 강도를 조절할 수 없는 모델이 생각만 하다 끝나면 한도를 늘려 1회 재시도
-                msg = llm.chat([{"role": "system", "content": LESSON}, {"role": "user", "content": f"<기록>\n{m['content'][:8000]}\n</기록>"}],
+                msg = llm.chat([{"role": "system", "content": LESSON + _lesson_lang()}, {"role": "user", "content": f"<기록>\n{m['content'][:8000]}\n</기록>"}],
                                v, max_tokens=limit, **quick, ctx={"repo_id": m["repo_id"], "purpose": "교훈 요약", "ref": str(memory_id)})
                 if (msg.get("content") or "").strip():
                     break

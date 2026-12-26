@@ -3,6 +3,7 @@ import re
 
 from . import secure
 from .config import load
+from .i18n import answer
 
 MIN_EXTENSION = "0.0.3"             # 0.0.3 확장도 사용 가능. 수정 직전 과거 실패 제공은 0.0.4 확장부터
 
@@ -94,7 +95,7 @@ def config(member: dict | None = None, ext: str = "") -> dict:
     k = c.get("client") or {}
     new = _version(ext) >= (0, 1, 7)
     tools = TOOLS + ((TODO if member else WITH_USER) if new else [])
-    system = SYSTEM + (SYSTEM_017 if new and not member else "") + (DUTY + (f"\n맡은 역할: {member['about']}" if member["about"] else "") if member else "")
+    system = SYSTEM.replace("한국어로", answer()) + (SYSTEM_017 if new and not member else "") + (DUTY + (f"\n맡은 역할: {member['about']}" if member["about"] else "") if member else "")
     return {"min_extension": MIN_EXTENSION, "system": system, "tools": tools, "max_context": c.model.max_context,
             "max_steps": k.get("max_steps", 40), "compact_ratio": c.agent.compact_ratio,
             "blocked": k.get("blocked", []), "max_tokens": k.get("max_tokens", 16384),

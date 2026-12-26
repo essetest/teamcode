@@ -126,7 +126,8 @@ def test_web_headers(env, caplog):
     csp, body = r.headers["content-security-policy"], r.text
     code = body.split("<script>")[1].split("</script>")[0]
     assert "unsafe-inline" not in csp and base64.b64encode(hashlib.sha256(code.encode()).digest()).decode() in csp
-    assert body.count("<script") == 1 and body.count("<style") == 1 and " style=" not in body and " onclick=" not in body
+    assert body.count("<script") == 2 and body.count('<script type="application/json" id="l10n">') == 1       # 번역표는 실행하지 않는 자료
+    assert body.count("<style") == 1 and " style=" not in body and " onclick=" not in body
     assert (r.headers["cache-control"], r.headers["x-content-type-options"]) == ("no-store", "nosniff")
     assert http.get("/openapi.json").status_code == 404
     with caplog.at_level("WARNING"):

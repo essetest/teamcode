@@ -4,7 +4,7 @@
 
 - Replace anything in `<angle brackets>` with your own value
 - `teamcode.sh` means `<install folder>/teamcode.sh`. The default install folder is `~/teamcode` on a PC and `/srv/teamcode` on a server
-- Commands print their output in Korean. This manual quotes the Korean text where you need to recognize it
+- Commands print their output in the language chosen during installation. This manual quotes the English text
 
 ## 1. Choose an installation
 
@@ -39,8 +39,9 @@ scripts/pc-setup.sh --embed
 - On Windows, run it in a WSL Ubuntu terminal. On a Mac, run it in Terminal
 - `--embed` downloads the semantic search model (635 MB) and turns it on. You can add it later with the same command
 - The script builds the images, creates the settings, starts TeamCode and checks the connection. Running it again keeps your settings and know-how
-- At the end it asks `어떤 AI 에 연결할까요?` (Which AI do you want to connect?). Choose one as described in [section 6](#6-connect-an-ai-required)
-- If you use the model server in 2.2 or 2.3, press Enter to skip the menu and then start the model server. Until then, `메인 AI: 연결 안 됨` (main AI: not connected) is normal
+- The installer first asks for the language: Korean, English or Japanese. To set it directly, use `scripts/pc-setup.sh --lang en`. To change it later: `~/teamcode/teamcode.sh lang en`
+- At the end it asks `Which AI do you want to connect to?`. Choose one as described in [section 6](#6-connect-an-ai-required)
+- If you use the model server in 2.2 or 2.3, press Enter to skip the menu and then start the model server. Until then, `Main AI: not connected` is normal
 - If you only use Ollama, LM Studio, cloud AI or OpenRouter, skip 2.2 to 2.4
 - To apply source changes: `scripts/pc-setup.sh --rebuild`
 - If port 18000 is in use: `TEAMCODE_PORT=<other port> scripts/pc-setup.sh`
@@ -87,10 +88,10 @@ TEAMCODE_LLM_URL=http://<address>:<port> TEAMCODE_LLM_KEY=<key> scripts/pc-setup
 
 ### 2.5 Connect VS Code
 
-1. Extensions view → `...` → Install from VSIX → `vscode-extension/team-code-0.1.8.vsix`
-2. F1 → `Team Code: 서버 연결` (Connect to server) → `http://127.0.0.1:18000` → enter the API key
+1. Extensions view → `...` → Install from VSIX → `vscode-extension/team-code-0.1.9.vsix`
+2. F1 → `Team Code: Connect to server` → `http://127.0.0.1:18000` → enter the API key
 3. Show the API key with `~/teamcode/teamcode.sh key`. This is the key for TeamCode, not for an AI service
-4. If a message says that the main AI is not connected, choose `AI 연결 설정` (AI connection settings)
+4. If a message says that the main AI is not connected, choose `AI Connection Settings`
 
 - If you open folders in WSL, repeat step 1 in the WSL window
 - On your first question, the extension downloads the OpenCode program from this server
@@ -127,7 +128,7 @@ Start and check
 ```bash
 /srv/teamcode/teamcode.sh up
 /srv/teamcode/teamcode.sh ai          # choose an AI (required). See section 6
-/srv/teamcode/teamcode.sh status      # check for 메인 AI: 연결됨
+/srv/teamcode/teamcode.sh status      # check for Main AI: connected
 /srv/teamcode/teamcode.sh key
 ```
 
@@ -231,14 +232,14 @@ docker restart teamcode-proxy-1
 
 - Without an AI connection, questions, edits and AI teammate tasks all fail
 - You register a connection once, on the server. The web interface, VS Code, the command line and AI teammates all use it
-- To check, run `teamcode.sh status` and look for `메인 AI: 연결됨` (main AI: connected)
+- To check, run `teamcode.sh status` and look for `Main AI: connected`
 
 > **To use cloud AI (Claude, OpenAI, Gemini), OpenRouter or another external OpenAI-compatible API, follow these steps in order**
 >
 > 1. On the machine where the server is installed, allow sending data outside. Everything is blocked by default
 >    - PC installation: `~/teamcode/teamcode.sh external on`
 >    - Server installation: `/srv/teamcode/teamcode.sh external on`
-> 2. Connect the AI with `teamcode.sh ai`, the `AI 연결` (AI connections) screen in the web interface, or `/connect` in the VS Code input box
+> 2. Connect the AI with `teamcode.sh ai`, the `AI connections` screen in the web interface, or `/connect` in the VS Code input box
 > 3. While connecting, **allow the projects whose code may be sent**. In other projects the AI does not appear in the list
 >
 > If you use only local AI, skip steps 1 and 3. For details, see [6.3](#63-cloud-ai-openrouter-and-openai-compatible-apis)
@@ -268,7 +269,7 @@ After you choose a number:
 5. For an external service, choose the repositories it may receive
 
 - If you press Enter without choosing a model, only the connection is saved. You can choose the model later in the web interface, in VS Code or with `teamcode.sh ai`
-- If the main AI is not connected, the web interface opens the `AI 연결` (AI connections) screen right after you sign in
+- If the main AI is not connected, the web interface opens the `AI connections` screen right after you sign in
 
 ### 6.2 Prepare a local AI
 
@@ -310,13 +311,13 @@ teamcode.sh external off      # block again. Connections are kept but cannot be 
 
 You choose what each connection may receive. The AI cannot be used in a repository you have not allowed.
 
-| Target | Web: `AI 연결` → the connection → `외부 전송 허용 범위` (allowed transfers) | Command |
+| Target | Web: `AI connections` → the connection → `What may be sent outside` | Command |
 | --- | --- | --- |
 | Repositories in a project | Choose the project | `teamcode.sh ai allow <connection> --projects <project>` |
-| Other repositories and personal folders | `프로젝트에 속하지 않은 저장소와 개인 폴더` | `teamcode.sh ai allow <connection> --others on` |
+| Other repositories and personal folders | `Repositories outside any project and personal folders` | `teamcode.sh ai allow <connection> --others on` |
 
 - Instructions, code, know-how and rules from the allowed repositories are sent to the service
-- Controls: passwords and keys are masked, requests with the phrases you specify are blocked, each user has a daily limit, and every transfer is logged (`외부 전송` in the web interface)
+- Controls: passwords and keys are masked, requests with the phrases you specify are blocked, each user has a daily limit, and every transfer is logged (`Sent outside` in the web interface)
 - The server needs internet access. On a closed network, use only 1 and 2
 
 ### 6.4 The main AI and the AI for each teammate
@@ -329,8 +330,8 @@ You choose what each connection may receive. The AI cannot be used in a reposito
 
 | Where | How |
 | --- | --- |
-| Web | `AI 연결` → `변경` (Change) next to the main AI or a teammate |
-| VS Code | In the input box: `/ai` (status and changes), `/connect` (new connection), `/models` (choose the model for the chat). F1 → `Team Code: AI 연결 설정` also works |
+| Web | `AI connections` → `Change` next to the main AI or a teammate |
+| VS Code | In the input box: `/ai` (status and changes), `/connect` (new connection), `/models` (choose the model for the chat). F1 → `Team Code: AI Connection Settings` also works |
 | Command line | The commands below |
 
 ```bash
@@ -355,7 +356,7 @@ teamcode.sh ai remove openrouter
 
 - API keys are encrypted in the server database. They are never stored on developers' PCs or in VS Code
 - The encryption key is `TEAMCODE_SECRET_KEY` in `secrets.env`. `teamcode.sh up` creates it. If you change or delete it, you have to enter every API key again
-- To change a key, choose the connection under `AI 연결` in the web interface, or run `teamcode.sh ai edit <connection> --key`
+- To change a key, choose the connection under `AI connections` in the web interface, or run `teamcode.sh ai edit <connection> --key`
 - Writing keys such as `OPENROUTER_API_KEY` directly in `secrets.env` still works
 
 ### 6.6 The default model server
@@ -387,14 +388,14 @@ The server default is Qwen3.8-27B-UD-Q4_K_M.gguf from unsloth/Qwen3.8-27B-GGUF. 
 
 | Message | What to do |
 | --- | --- |
-| `메인 AI: 연결 안 됨` (main AI not connected) | Choose a service with `teamcode.sh ai`. If you use the default model server, check `teamcode.sh logs llm`. On Windows, see `state\llama.err.log`. On a Mac, see `~/teamcode/mac/state/omlx.log`. If memory is short, reduce `SLOTS` or `CTX` |
-| `접속 실패` (cannot connect) | Check that the model program is running and that the port and `/v1` are right. On Linux, check that it listens on `0.0.0.0` |
-| `도구 호출 안 됨` (no tool calls) | Check how you run the program (6.2), or choose a model that supports tool calls |
+| `Main AI: not connected` | Choose a service with `teamcode.sh ai`. If you use the default model server, check `teamcode.sh logs llm`. On Windows, see `state\llama.err.log`. On a Mac, see `~/teamcode/mac/state/omlx.log`. If memory is short, reduce `SLOTS` or `CTX` |
+| `Connection failed` | Check that the model program is running and that the port and `/v1` are right. On Linux, check that it listens on `0.0.0.0` |
+| `no tool calling` | Check how you run the program (6.2), or choose a model that supports tool calls |
 | Response 401 or 403 | Check the API key, the billing status and your access to the model |
-| `외부 AI 연결이 꺼져 있음` (external AI is off) | `teamcode.sh external on` |
-| `사용할 수 없는 저장소` (repositories that cannot use it) | Add the project to the allowed transfers of that connection |
+| `External AI connections are off` | `teamcode.sh external on` |
+| `Repositories that cannot use this` | Add the project to the allowed transfers of that connection |
 | Context length errors in long tasks | Raise the context length of the model server, or set `--context` to the real value |
-| `키 다시 입력 필요` (enter the key again) | `TEAMCODE_SECRET_KEY` has changed. Enter the key of each connection again |
+| `key must be entered again` | `TEAMCODE_SECRET_KEY` has changed. Enter the key of each connection again |
 
 ## 7. Offline bundle
 
@@ -428,7 +429,7 @@ sudo ./teamcode.sh setup --vpn 10.8.0.0/24 --bind 10.8.0.1 --name teamcode.inter
 /srv/teamcode/teamcode.sh up
 ```
 
-- Expected output: `Good signature` and `확인 완료: 전체 파일 일치` (verified: all files match)
+- Expected output: `Good signature` and `Checked: all files match`
 - Stop if you see `FAILED`, an unlisted file or a signature error
 
 ## 8. Upgrade and roll back

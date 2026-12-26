@@ -9,6 +9,7 @@ import httpx
 
 from . import db, index, llm, members, providers, sandbox, search, secure, sessions, team, verifier
 from .config import load
+from .i18n import answer, default
 from .gitops import Workspace
 from .mask import mask, mask_obj
 
@@ -54,7 +55,7 @@ TOOLS = [
     _tool("run_build", "컴파일 확인"),
     _tool("run_tests", "테스트 실행", tests=_s("테스트 클래스 이름, 쉼표 구분. 생략 시 전체", optional=True)),
     _tool("show_diff", "현재까지의 변경분 확인"),
-    _tool("finish", "작업 종료 선언", summary=_s("원인, 수정 내용, 확인 방법 요약 (한국어)")),
+    _tool("finish", "작업 종료 선언", summary=_s(f"원인, 수정 내용, 확인 방법 요약. {answer(default())} 작성")),
 ]
 
 _llm_slots: threading.Semaphore | None = None

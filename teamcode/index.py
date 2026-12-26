@@ -13,16 +13,19 @@ _JAVA = Parser(Language(tree_sitter_java.language()))
 _TEXT = {".xml", ".properties", ".yml", ".yaml", ".sql", ".js", ".ts", ".tsx", ".jsp", ".html", ".py", ".sh", ".kt", ".gradle"}
 _DOC = {".md", ".txt", ".adoc"}
 _TYPES = {"class_declaration", "interface_declaration", "enum_declaration", "record_declaration"}
-_WORD = re.compile(r"[A-Za-z][A-Za-z0-9]*|\d{2,}|[가-힣]+")
+_WORD = re.compile(r"[A-Za-z][A-Za-z0-9]*|\d{2,}|[가-힣]+|[一-龥々]+|[ァ-ヴー]{2,}")      # 일본어: 한자와 가타카나. 히라가나는 조사와 어미가 많아 제외
 _CAMEL = re.compile(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|\d+")
 
 
 def tokens(text: str) -> list[str]:
-    """영문 식별자: 전체 + camelCase 분해. 한글: 전체 + 2글자 조각(조사 영향 제거)."""
+    """영문 식별자: 전체 + camelCase 분해. 한글·한자: 전체 + 2글자 조각(조사 영향 제거)."""
     out = []
     for w in _WORD.findall(text):
+        w = w.replace("ー", "")                 # 장음 표시는 DB 검색에서 글자로 취급하지 않음
+        if not w:
+            continue
         out.append(w.lower())
-        if re.match(r"[가-힣]", w):
+        if re.match(r"[가-힣一-龥々]", w):
             if len(w) > 2:
                 out += [w[i:i + 2] for i in range(len(w) - 1)]
         else:
@@ -188,7 +191,10 @@ def search(query: str, repo_ids: list[int], top_k: int | None = None) -> list[di
 
 
 # 거의 모든 기록에 나오는 말. 관련도 계산에서 제외
-_COMMON = set(tokens("수정 변경 확인 오류 추가 작성 삭제 해줘 다시 파일 코드 화면 폴더 함수 클래스 결과 지시 시도 상황 교훈 실패 성공 명령 반영 거절 설명 사용자"))
+_COMMON = set(tokens("수정 변경 확인 오류 추가 작성 삭제 해줘 다시 파일 코드 화면 폴더 함수 클래스 결과 지시 시도 상황 교훈 실패 성공 명령 반영 거절 설명 사용자 "
+                     "修正 変更 確認 追加 作成 削除 画面 関数 結果 指示 状況 教訓 失敗 成功 実行 拒否 説明 ファイル コード エラー フォルダー クラス ユーザー "
+                     "the a an is are was were be been do does did to of in on at for from with and or not it its this that these those we you they our your i my "
+                     "how what why when where which who can could should would will have has had if then there as by about after before"))
 
 
 def words(text: str) -> set[str]:

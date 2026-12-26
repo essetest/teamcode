@@ -2,14 +2,15 @@
 # 컨테이너 이미지 생성 (인터넷 필요). 사용: build-images.sh [server|proxy|sandbox|ide ...]   생략 시 전체
 # 사내 TLS 검사 장비 사용 시: EXTRA_CA=<인증서 파일>  추가 docker build 옵션: BUILD_OPTS
 set -euo pipefail
+L=${TEAMCODE_SHOW_LANG:-ko}; say() { case $L in en) echo "${2:-$1}" ;; ja) echo "${3:-$1}" ;; *) echo "$1" ;; esac; }      # 한국어, 영어, 일본어 순서. 화면 언어 1개만 출력
 root=$(cd "$(dirname "$0")/.." && pwd); source "$root/deploy/versions.env"; v=$(cat "$root/VERSION")
 read -ra opt <<< "${BUILD_OPTS:-}"; ca=(); [[ -z ${EXTRA_CA:-} ]] || ca=(--secret "id=extra_ca,src=$EXTRA_CA"); cd "$root/deploy/images"
 targets=("$@"); ((${#targets[@]})) || targets=(server proxy sandbox ide)
-arch=$(docker version -f '{{.Server.Arch}}'); case $arch in amd64) ocarch=x64;; arm64) ocarch=arm64;; *) echo "지원하지 않는 CPU: $arch"; exit 1;; esac   # Apple Silicon Mac = arm64
+arch=$(docker version -f '{{.Server.Arch}}'); case $arch in amd64) ocarch=x64;; arm64) ocarch=arm64;; *) say "지원하지 않는 CPU: $arch" "Unsupported CPU: $arch" "対応していないCPU: $arch"; exit 1;; esac   # Apple Silicon Mac = arm64
 vsix=$root/vscode-extension/team-code-$v.vsix
 make_vsix() {   # VS Code 확장 묶음. 없거나 소스가 더 새로우면 Node 컨테이너에서 생성 (Node.js 설치 불필요). 사내 npm 저장소 등 추가 옵션: NPM_OPTS
-  [[ ! -f $vsix || -n $(cd "$root/vscode-extension" && find src media opencode-plugin package.json package-lock.json README.md THIRD-PARTY-NOTICES.md -newer "$vsix" | head -1) ]] || return 0
-  echo "== VS Code 확장"; docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$root/vscode-extension:/w" -w /w ${NPM_OPTS:-} node:22 sh -c 'npm ci --no-audit --no-fund && npm run package'
+  [[ ! -f $vsix || -n $(cd "$root/vscode-extension" && find src media i18n opencode-plugin manifest.mjs package.nls*.json package.json package-lock.json README.md THIRD-PARTY-NOTICES.md -newer "$vsix" | head -1) ]] || return 0
+  say "== VS Code 확장" "== VS Code extension" "== VS Code拡張機能"; docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$root/vscode-extension:/w" -w /w ${NPM_OPTS:-} node:22 sh -c 'npm ci --no-audit --no-fund && npm run package'
 }
 for t in "${targets[@]}"; do
   echo "== $t"
@@ -30,6 +31,6 @@ for t in "${targets[@]}"; do
         "https://github.com/coder/code-server/releases/download/v$CODE_SERVER/code-server-$CODE_SERVER-linux-$arch.tar.gz"; echo "$CODE_SERVER-$arch" > code-server.version; }
       "$root/scripts/fetch-opencode.sh"; gunzip -c "downloads/opencode/opencode-$OPENCODE-linux-$ocarch.gz" > opencode.bin
       docker build -q ${opt[@]+"${opt[@]}"} -f ide.Dockerfile -t "teamcode-ide:$v" . ;;
-    *) echo "대상 오류: $t"; exit 1 ;;
+    *) say "대상 오류: $t" "Unknown target: $t" "対象エラー: $t"; exit 1 ;;
   esac
 done

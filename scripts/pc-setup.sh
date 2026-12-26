@@ -1,29 +1,36 @@
 #!/usr/bin/env bash
 # 개발 PC(Windows WSL, Mac) 설치: 이미지 생성 → 설정 → 이전 버전(aidev) 노하우 가져오기 → 시작 → 접속 확인. 여러 번 실행해도 안전
-# 사용: scripts/pc-setup.sh [--rebuild] [--embed]      --embed: 의미 검색용 모델 내려받기(635MB)와 사용 설정
+# 사용: scripts/pc-setup.sh [--lang ko|en|ja] [--rebuild] [--embed]      --embed: 의미 검색용 모델 내려받기(635MB)와 사용 설정
 # 설치 폴더: ~/teamcode (TEAMCODE_HOME 으로 변경 가능)
 set -euo pipefail
 cd "$(dirname "$0")/.."; root=$PWD v=$(cat VERSION); export TEAMCODE_HOME=${TEAMCODE_HOME:-$HOME/teamcode}; H=$TEAMCODE_HOME
 mac=0; [[ $(uname) != Darwin ]] || mac=1
-rebuild=0 embed=0; for a in "$@"; do case $a in --rebuild) rebuild=1;; --embed) embed=1;; *) echo "옵션 오류: $a"; exit 1;; esac; done
+L=$(sed -n 's/^TEAMCODE_LANG=//p' "$H/.env" 2>/dev/null | tail -1 || true)
+say() { case $L in en) echo "${2:-$1}" ;; ja) echo "${3:-$1}" ;; *) echo "$1" ;; esac; }      # 한국어, 영어, 일본어 순서. 화면 언어 1개만 출력
+rebuild=0 embed=0
+while (($#)); do case $1 in --rebuild) rebuild=1;; --embed) embed=1;; --lang) L=${2:-}; shift; case $L in ko|en|ja) ;; *) echo "--lang ko | en | ja"; exit 1;; esac;; *) say "옵션 오류: $1" "Unknown option: $1" "オプションのエラー: $1"; exit 1;; esac; shift; done
+if [[ -z $L && ! -f $H/.env && -t 0 && -t 1 ]]; then      # 처음 설치: 언어 선택
+  read -rp "Language / 언어 / 言語   1) 한국어  2) English  3) 日本語 [1]: " a; case $a in 2|en) L=en ;; 3|ja) L=ja ;; *) L=ko ;; esac
+fi
+export TEAMCODE_SHOW_LANG=${L:-ko}
 if ! docker info >/dev/null 2>&1; then
-  if ((mac)); then echo "Docker Desktop 실행 필요"; else echo "Docker Desktop 실행과 WSL 연동 설정 필요 (Settings > Resources > WSL integration)"; fi; exit 1
+  if ((mac)); then say "Docker Desktop 실행 필요" "Start Docker Desktop first" "Docker Desktop を起動してください"; else say "Docker Desktop 실행과 WSL 연동 설정 필요 (Settings > Resources > WSL integration)" "Start Docker Desktop and turn on WSL integration (Settings > Resources > WSL integration)" "Docker Desktop の起動とWSL連携の設定が必要です (Settings > Resources > WSL integration)"; fi; exit 1
 fi
 port=${TEAMCODE_PORT:-18000} old=${OLD_DB:-aidev-db-1}
 mine() { docker ps -q --filter "label=com.docker.compose.project=${TEAMCODE_PROJECT:-teamcode}" --filter label=com.docker.compose.service=proxy | grep -q .; }
 if ! mine && curl -s -o /dev/null --noproxy '*' "http://127.0.0.1:$port/"; then
-  echo "$port 포트를 다른 프로그램이 사용 중. 이전 버전이면 stop-aidev.cmd 로 먼저 끄기 (삭제하지 않음). 다른 프로그램이면 TEAMCODE_PORT=<다른 번호> 지정 후 재실행"; exit 1
+  say "$port 포트를 다른 프로그램이 사용 중. 이전 버전이면 stop-aidev.cmd 로 먼저 끄기 (삭제하지 않음). 다른 프로그램이면 TEAMCODE_PORT=<다른 번호> 지정 후 재실행" "Port $port is used by another program. If it is an older version, stop it with stop-aidev.cmd (do not delete it). Otherwise set TEAMCODE_PORT=<another number> and run again" "ポート $port を別のプログラムが使用中です。以前のバージョンなら stop-aidev.cmd で先に停止してください (削除はしません)。別のプログラムなら TEAMCODE_PORT=<別の番号> を指定して再実行してください"; exit 1
 fi
 missing=0; for i in teamcode-server:$v teamcode-proxy:$v teamcode-ide:$v teamcode-sandbox-java:21; do docker image inspect "$i" >/dev/null 2>&1 || missing=1; done
-if ((missing || rebuild)); then echo "[1/4] 이미지 생성 (최초 1회, 인터넷 필요)"; scripts/build-images.sh; else echo "[1/4] 이미지 있음. 소스 변경 후에는 --rebuild"; fi
+if ((missing || rebuild)); then say "[1/4] 이미지 생성 (최초 1회, 인터넷 필요)" "[1/4] Building images (first time only, internet needed)" "[1/4] イメージの作成 (初回のみ、インターネットが必要)"; scripts/build-images.sh; else say "[1/4] 이미지 있음. 소스 변경 후에는 --rebuild" "[1/4] Images found. After changing the source, use --rebuild" "[1/4] イメージあり。ソース変更後は --rebuild"; fi
 
-echo "[2/4] 설정"
-TEAMCODE_LLM_URL=${TEAMCODE_LLM_URL:-http://host.docker.internal:18080} deploy/teamcode.sh setup --pc
+say "[2/4] 설정" "[2/4] Settings" "[2/4] 設定"
+TEAMCODE_LLM_URL=${TEAMCODE_LLM_URL:-http://host.docker.internal:18080} deploy/teamcode.sh setup --pc ${L:+--lang "$L"}
 if ! grep -q '^model:' "$H/config/site.yaml"; then
-  if ((mac)); then . scripts/mac/settings.sh; printf 'model:                               # oMLX 는 모델 폴더 이름으로 구분. scripts/mac/settings.sh 의 MODEL_PATH 와 일치 필요\n  name: %s\n' "$(basename "$MODEL_PATH")" >> "$H/config/site.yaml"
+  if ((mac)); then . scripts/mac/settings.sh; printf 'model:                               # MODEL_PATH: mac/settings.sh\n  name: %s\n' "$(basename "$MODEL_PATH")" >> "$H/config/site.yaml"
   else echo 'model:' >> "$H/config/site.yaml"; fi
   cat >> "$H/config/site.yaml" <<'Y'
-  # 아래는 Muse Glimmer 1.5 권장값. 다른 모델 사용 시 변경 후 teamcode.sh up
+  # Muse Glimmer 1.5. 다른 모델 사용 시 변경 / Change for another model / 別モデルの場合は変更: teamcode.sh up
   label: muse-glimmer-1.5-30b
   max_context: 65536
   temperature: 1.0
@@ -32,8 +39,7 @@ if ! grep -q '^model:' "$H/config/site.yaml"; then
   reasoning_effort: high
 Y
   if ((mac)); then cat >> "$H/config/site.yaml" <<'Y'
-  timeout_s: 1800                      # Mac 은 생성 속도가 느려 기본값(600초)보다 길게
-# Mac 은 한 번에 1건씩 처리해야 화면 응답이 유지됨. Docker Desktop 메모리(기본 약 8GB)에 맞춰 격리 검증도 줄임
+  timeout_s: 1800                      # Mac
 agent:
   llm_concurrency: 1
   max_minutes: 90
@@ -51,8 +57,8 @@ if ((embed)); then
   source deploy/versions.env; f=$H/models/$EMBED_FILE
   command -v sha256sum >/dev/null || sha256sum() { shasum -a 256 "$@"; }
   if [[ ! -f $f ]]; then
-    echo "  의미 검색 모델 내려받기: $EMBED_FILE"; curl -fL --retry 3 -C - --progress-bar -o "$f.part" "https://huggingface.co/$EMBED_REPO/resolve/main/$EMBED_FILE"
-    [[ $(sha256sum "$f.part" | cut -d' ' -f1) == "$EMBED_SHA256" ]] || { rm -f "$f.part"; echo "해시 불일치: $EMBED_FILE. 다시 실행"; exit 1; }
+    say "  의미 검색 모델 내려받기: $EMBED_FILE" "  Downloading the semantic search model: $EMBED_FILE" "  意味検索モデルのダウンロード: $EMBED_FILE"; curl -fL --retry 3 -C - --progress-bar -o "$f.part" "https://huggingface.co/$EMBED_REPO/resolve/main/$EMBED_FILE"
+    [[ $(sha256sum "$f.part" | cut -d' ' -f1) == "$EMBED_SHA256" ]] || { rm -f "$f.part"; say "해시 불일치: $EMBED_FILE. 다시 실행" "Hash mismatch: $EMBED_FILE. Run again" "ハッシュ不一致: ${EMBED_FILE}。再実行してください"; exit 1; }
     mv "$f.part" "$f"
   fi
   docker image inspect "$LLAMA_CPU_IMAGE" >/dev/null 2>&1 || docker pull -q "$LLAMA_CPU_IMAGE"
@@ -61,28 +67,28 @@ if ((embed)); then
   [[ ,$p, == *,embed,* ]] || put "s/^COMPOSE_PROFILES=.*/COMPOSE_PROFILES=${p:+$p,}embed/" "$H/.env"
   if ! sed -n '/^embed:/,/^[^ ]/p' "$H/config/site.yaml" | grep -q 'enabled: true'; then
     put '/^embed:/,/^[^ ]/s/enabled: false/enabled: true/' "$H/config/site.yaml"; embed_new=1
-    sed -n '/^embed:/,/^[^ ]/p' "$H/config/site.yaml" | grep -q 'enabled: true' || { echo "$H/config/site.yaml 의 embed.enabled 를 true 로 직접 변경 필요"; exit 1; }
+    sed -n '/^embed:/,/^[^ ]/p' "$H/config/site.yaml" | grep -q 'enabled: true' || { say "$H/config/site.yaml 의 embed.enabled 를 true 로 직접 변경 필요" "Set embed.enabled to true in $H/config/site.yaml yourself" "$H/config/site.yaml の embed.enabled を true に直接変更してください"; exit 1; }
   fi
 fi
-echo "[3/4] 이전 버전 노하우"
-if [[ -s $H/key ]]; then echo "  이미 설치됨. 건너뜀"
+say "[3/4] 이전 버전 노하우" "[3/4] Know-how from an older version" "[3/4] 以前のバージョンのノウハウ"
+if [[ -s $H/key ]]; then say "  이미 설치됨. 건너뜀" "  Already installed. Skipped" "  インストール済み。省略"
 elif docker container inspect "$old" >/dev/null 2>&1; then "$H/teamcode.sh" import-old "$old" ${OLD_DATA:+"$OLD_DATA"}
-else echo "  이전 DB 없음. 새로 시작"; fi
-echo "[4/4] 시작"; "$H/teamcode.sh" up
+else say "  이전 DB 없음. 새로 시작" "  No older DB. Starting fresh" "  以前のDBなし。新規に開始"; fi
+say "[4/4] 시작" "[4/4] Starting" "[4/4] 起動"; "$H/teamcode.sh" up
 # Docker 종류에 따라 접속 주소가 다르게 보임. 이 PC 안에서만 열린 포트이므로 실제 보이는 주소를 허용 목록에 추가
 web=http; [[ $(sed -n 's/^TEAMCODE_TLS=//p' "$H/.env" | tail -1) != on ]] || web=https       # 일반 접속으로 바꾼 PC 는 HTTPS
 # teamcode:ignore cert-validation 이 PC 안의 주소에 응답 코드만 확인
 code() { curl -sk -o /dev/null -w '%{http_code}' --noproxy '*' "$web://127.0.0.1:$port/"; }
 if [[ $(code) == 403 ]]; then
   ip=$(docker logs --tail 20 "$(docker ps -q --filter "label=com.docker.compose.project=${TEAMCODE_PROJECT:-teamcode}" --filter label=com.docker.compose.service=proxy)" 2>&1 | grep ' 403 ' | tail -1 | grep -oE '([0-9]{1,3}\.){3}[0-9]{1,3}' | head -1)
-  if [[ -n $ip ]] && grep -q '^TEAMCODE_BIND=127.0.0.1$' "$H/.env"; then echo "접속 주소 추가: $ip"; (umask 077; sed "s#^\(TEAMCODE_VPN_NETWORKS=.*\)#\1,$ip/32#" "$H/.env" > "$H/.env.new"); cat "$H/.env.new" > "$H/.env"; rm -f "$H/.env.new"; "$H/teamcode.sh" up; fi
+  if [[ -n $ip ]] && grep -q '^TEAMCODE_BIND=127.0.0.1$' "$H/.env"; then say "접속 주소 추가: $ip" "Address added: $ip" "接続アドレスを追加: $ip"; (umask 077; sed "s#^\(TEAMCODE_VPN_NETWORKS=.*\)#\1,$ip/32#" "$H/.env" > "$H/.env.new"); cat "$H/.env.new" > "$H/.env"; rm -f "$H/.env.new"; "$H/teamcode.sh" up; fi
 fi
-[[ $(code) == 200 ]] || { echo "웹 화면 접속 실패. 확인: $H/teamcode.sh logs proxy"; exit 1; }
-if ((embed_new)); then echo "기존 노하우·코드의 의미 검색 자료 생성"; "$H/teamcode.sh" admin reembed; "$H/teamcode.sh" admin index --full || echo "  위 저장소를 제외하고 계속"; fi
-if ((mac)); then echo "모델 서버와 함께 켜기: $H/mac/start-teamcode.command (터미널에서 실행)"; fi
+[[ $(code) == 200 ]] || { say "웹 화면 접속 실패. 확인: $H/teamcode.sh logs proxy" "The web UI did not open. Check: $H/teamcode.sh logs proxy" "Web画面に接続できません。確認: $H/teamcode.sh logs proxy"; exit 1; }
+if ((embed_new)); then say "기존 노하우·코드의 의미 검색 자료 생성" "Preparing semantic search for existing know-how and code" "既存のノウハウ・コードの意味検索データを作成"; "$H/teamcode.sh" admin reembed; "$H/teamcode.sh" admin index --full || say "  위 저장소를 제외하고 계속" "  Continuing without the repositories above" "  上のリポジトリを除いて続行"; fi
+if ((mac)); then say "모델 서버와 함께 켜기: $H/mac/start-teamcode.command (터미널에서 실행)" "To start together with the model server: $H/mac/start-teamcode.command (run it in Terminal)" "モデルサーバーと一緒に起動: $H/mac/start-teamcode.command (ターミナルで実行)"; fi
 # AI 가 연결되지 않으면 질문과 작업이 모두 실패하므로 설치 직후 선택 안내
-if ! "$H/teamcode.sh" status | grep -q '^메인 AI: 연결됨'; then
-  echo; echo "사용할 AI 연결 필요"
-  if [[ -t 0 && -t 1 ]]; then "$H/teamcode.sh" ai || true; else echo "  $H/teamcode.sh ai 실행 → 로컬 AI, 클라우드 AI, OpenRouter, OpenAI 호환 API 중 선택"; fi
+if ! TEAMCODE_SHOW_LANG=ko "$H/teamcode.sh" status | grep -q '^메인 AI: 연결됨'; then
+  echo; say "사용할 AI 연결 필요" "Connect an AI to use TeamCode" "使用するAIの接続が必要です"
+  if [[ -t 0 && -t 1 ]]; then "$H/teamcode.sh" ai || true; else say "  $H/teamcode.sh ai 실행 → 로컬 AI, 클라우드 AI, OpenRouter, OpenAI 호환 API 중 선택" "  Run $H/teamcode.sh ai → choose a local AI, cloud AI, OpenRouter or an OpenAI-compatible API" "  $H/teamcode.sh ai を実行 → ローカルAI、クラウドAI、OpenRouter、OpenAI互換APIから選択"; fi
 fi
-echo "설치 완료. 확장 설치 파일: $root/vscode-extension/team-code-$v.vsix"
+say "설치 완료. 확장 설치 파일: $root/vscode-extension/team-code-$v.vsix" "Installed. Extension file: $root/vscode-extension/team-code-$v.vsix" "インストール完了。拡張機能のファイル: $root/vscode-extension/team-code-$v.vsix"

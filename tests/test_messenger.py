@@ -1,6 +1,7 @@
 """메신저 연동 시험. 실제 서비스 대신 같은 형식의 모의 서버 사용. 실행: scripts/dev.sh test tests/test_messenger.py"""
 import json
 import os
+import re
 import threading
 import time
 import uuid
@@ -145,6 +146,19 @@ def test_commands(people):
     assert "사용할 수 있는 말" in say("d", "안녕") and "해제 완료" in say("d", "해제") and "연결되지 않은" in say("d", "상태")
     db.run("UPDATE users SET active=false WHERE id=%s", rev["id"])
     assert "연결되지 않은" in say("r", "상태")                                                                           # 중지한 사용자 즉시 차단
+
+
+def test_languages(people, monkeypatch):
+    """영어·일본어 명령은 서버 언어와 관계없이 사용 가능, 답은 서버의 기본 언어."""
+    t = people["tag"] if isinstance(people, dict) else people
+    say = lambda text: messenger.handle("mattermost", f"none{t}", "c-none", text, True)        # noqa: E731
+    ko = say("상태")
+    assert say("status") == say("状態") == ko
+    monkeypatch.setenv("TEAMCODE_LANG", "en")
+    en = say("status")
+    monkeypatch.setenv("TEAMCODE_LANG", "ja")
+    ja = say("status")
+    assert len({ko, en, ja}) == 3 and not re.search("[가-힣]", en + ja)
 
 
 def test_code_guess_limit(people):

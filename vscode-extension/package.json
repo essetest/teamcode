@@ -1,9 +1,9 @@
 {
   "name": "team-code",
   "displayName": "Team Code",
-  "description": "조직의 노하우가 사라지지 않고, 모델을 바꿔도 이어지는 AI 개발 도구. 내부 TeamCode 서버 필요",
+  "description": "%description%",
   "publisher": "teamcode",
-  "version": "0.1.8",
+  "version": "0.1.9",
   "private": true,
   "engines": {
     "vscode": "^1.106.0"
@@ -23,7 +23,7 @@
     "virtualWorkspaces": false,
     "untrustedWorkspaces": {
       "supported": "limited",
-      "description": "신뢰하지 않은 폴더: 읽기·질문만 가능. 수정·명령 실행 차단"
+      "description": "%untrusted%"
     }
   },
   "contributes": {
@@ -41,18 +41,18 @@
         {
           "type": "webview",
           "id": "teamcode.chat",
-          "name": "대화",
+          "name": "%view.chat%",
           "icon": "media/icon.svg"
         },
         {
           "id": "teamcode.knowledge",
-          "name": "노하우",
+          "name": "%view.knowledge%",
           "icon": "media/icon.svg",
           "visibility": "collapsed"
         },
         {
           "id": "teamcode.team",
-          "name": "팀원",
+          "name": "%view.team%",
           "icon": "media/icon.svg",
           "visibility": "collapsed",
           "when": "teamcode.kind != ai"
@@ -62,233 +62,708 @@
     "commands": [
       {
         "command": "teamcode.connect",
-        "title": "서버 연결",
+        "title": "Connect to Server",
         "category": "Team Code",
         "icon": "$(plug)"
       },
       {
         "command": "teamcode.ai",
-        "title": "AI 연결 설정",
+        "title": "AI Connection Settings",
         "category": "Team Code",
         "icon": "$(settings-gear)"
       },
       {
         "command": "teamcode.ai.connect",
-        "title": "새 AI 서비스 연결",
+        "title": "Connect a New AI Service",
         "category": "Team Code",
         "icon": "$(plug)"
       },
       {
         "command": "teamcode.know",
-        "title": "노하우에 질문",
+        "title": "Ask the Know-how",
         "category": "Team Code",
         "icon": "$(lightbulb)"
       },
       {
         "command": "teamcode.newChat",
-        "title": "새 대화",
+        "title": "New Conversation",
         "category": "Team Code",
         "icon": "$(add)"
       },
       {
         "command": "teamcode.explain",
-        "title": "선택 코드 설명",
+        "title": "Explain Selected Code",
         "category": "Team Code"
       },
       {
         "command": "teamcode.fix",
-        "title": "선택 코드 수정",
+        "title": "Change Selected Code",
         "category": "Team Code"
       },
       {
         "command": "teamcode.tests",
-        "title": "단위 테스트 만들기",
+        "title": "Write Unit Tests",
         "category": "Team Code"
       },
       {
         "command": "teamcode.analyze",
-        "title": "이 파일·폴더 분석",
+        "title": "Analyze This File or Folder",
         "category": "Team Code"
       },
       {
         "command": "teamcode.knowledge.refresh",
-        "title": "노하우 새로고침",
+        "title": "Refresh Know-how",
         "category": "Team Code",
         "icon": "$(refresh)"
       },
       {
         "command": "teamcode.knowledge.delete",
-        "title": "잘못된 노하우 삭제",
+        "title": "Delete Wrong Know-how",
         "category": "Team Code",
         "icon": "$(trash)"
       },
       {
         "command": "teamcode.knowledge.open",
-        "title": "노하우 내용 보기",
+        "title": "Show Know-how",
         "category": "Team Code"
       },
       {
         "command": "teamcode.model",
-        "title": "모델 선택",
+        "title": "Select Model",
         "category": "Team Code",
         "icon": "$(server-process)"
       },
       {
         "command": "teamcode.rule.add",
-        "title": "규칙 등록·제안",
+        "title": "Add or Propose a Rule",
         "category": "Team Code",
         "icon": "$(law)"
       },
       {
         "command": "teamcode.rule.approve",
-        "title": "규칙 승인",
+        "title": "Approve Rule",
         "category": "Team Code",
         "icon": "$(check)"
       },
       {
         "command": "teamcode.rule.retire",
-        "title": "규칙 폐기",
+        "title": "Retire Rule",
         "category": "Team Code",
         "icon": "$(close)"
       },
       {
         "command": "teamcode.knowledge.lesson",
-        "title": "교훈 수정",
+        "title": "Edit Lesson",
         "category": "Team Code"
       },
       {
         "command": "teamcode.knowledge.keep",
-        "title": "확인 완료",
+        "title": "Mark as Reviewed",
         "category": "Team Code"
       },
       {
         "command": "teamcode.knowledge.retire",
-        "title": "참고 제외",
+        "title": "Exclude from Reference",
         "category": "Team Code"
       },
       {
         "command": "teamcode.knowledge.share",
-        "title": "팀 저장소로 공유",
+        "title": "Share to a Team Repository",
         "category": "Team Code"
       },
       {
         "command": "teamcode.task.new",
-        "title": "AI 팀원에게 맡기기",
+        "title": "Assign to AI Teammate",
         "category": "Team Code",
         "icon": "$(hubot)"
       },
       {
         "command": "teamcode.team.refresh",
-        "title": "팀원 새로고침",
+        "title": "Refresh Teammates",
         "category": "Team Code",
         "icon": "$(refresh)"
       },
       {
         "command": "teamcode.task.open",
-        "title": "작업 결과 보기",
+        "title": "Show Task Result",
         "category": "Team Code"
       },
       {
         "command": "teamcode.task.approve",
-        "title": "작업 승인",
+        "title": "Approve Task",
         "category": "Team Code",
         "icon": "$(check)"
       },
       {
         "command": "teamcode.task.reject",
-        "title": "작업 반려",
+        "title": "Return Task",
         "category": "Team Code",
         "icon": "$(close)"
       },
       {
         "command": "teamcode.task.cancel",
-        "title": "작업 취소",
+        "title": "Cancel Task",
         "category": "Team Code",
         "icon": "$(circle-slash)"
       },
       {
         "command": "teamcode.task.apply",
-        "title": "변경분을 이 폴더에 적용",
+        "title": "Apply Changes to This Folder",
         "category": "Team Code",
         "icon": "$(git-pull-request-go-to-changes)"
       },
       {
         "command": "teamcode.member.start",
-        "title": "AI 근무 시작",
+        "title": "Start AI Duty",
         "category": "Team Code",
         "icon": "$(debug-start)"
       },
       {
         "command": "teamcode.member.stop",
-        "title": "AI 근무 종료",
+        "title": "Stop AI Duty",
         "category": "Team Code",
         "icon": "$(debug-stop)"
       },
       {
         "command": "teamcode.knowledge.add",
-        "title": "노하우 직접 쓰기",
+        "title": "Write Know-how",
         "category": "Team Code",
         "icon": "$(edit)"
       },
       {
         "command": "teamcode.secure.fix",
-        "title": "안전하게 고치기 (AI)",
+        "title": "Fix Safely (AI)",
         "category": "Team Code"
       },
       {
         "command": "teamcode.secure.explain",
-        "title": "보안 조언 자세히",
+        "title": "Security Advice Details",
         "category": "Team Code"
       },
       {
         "command": "teamcode.secure.ignore",
-        "title": "보안 조언 예외로 표시",
+        "title": "Mark Security Advice as Exception",
         "category": "Team Code"
       },
       {
         "command": "teamcode.secure.scan",
-        "title": "폴더 보안 점검",
+        "title": "Security Check of Folder",
         "category": "Team Code",
         "icon": "$(shield)"
       },
       {
         "command": "teamcode.history",
-        "title": "지난 대화",
+        "title": "Past Conversations",
         "category": "Team Code",
         "icon": "$(history)"
       },
       {
         "command": "teamcode.mode",
-        "title": "작업 방식 변경",
+        "title": "Change Working Mode",
         "category": "Team Code"
       },
       {
         "command": "teamcode.compact",
-        "title": "대화 요약해 줄이기",
+        "title": "Summarize Conversation",
         "category": "Team Code"
       },
       {
         "command": "teamcode.focus",
-        "title": "대화 입력창으로 이동",
+        "title": "Go to Chat Input",
         "category": "Team Code"
       },
       {
         "command": "teamcode.mention",
-        "title": "대화에 추가",
+        "title": "Add to Conversation",
         "category": "Team Code",
         "icon": "$(mention)"
       },
       {
         "command": "teamcode.talk",
-        "title": "팀 대화 열기",
+        "title": "Open Team Chat",
         "category": "Team Code",
         "icon": "$(comment-discussion)"
       },
       {
         "command": "teamcode.share",
+        "title": "Share Last AI Answer with Team",
+        "category": "Team Code",
+        "icon": "$(live-share)"
+      },
+      {
+        "command": "teamcode.language",
+        "title": "Select Language (언어, 言語)",
+        "category": "Team Code"
+      },
+      {
+        "command": "teamcode.connect.ko",
+        "title": "서버 연결",
+        "category": "Team Code",
+        "icon": "$(plug)"
+      },
+      {
+        "command": "teamcode.ai.ko",
+        "title": "AI 연결 설정",
+        "category": "Team Code",
+        "icon": "$(settings-gear)"
+      },
+      {
+        "command": "teamcode.ai.connect.ko",
+        "title": "새 AI 서비스 연결",
+        "category": "Team Code",
+        "icon": "$(plug)"
+      },
+      {
+        "command": "teamcode.know.ko",
+        "title": "노하우에 질문",
+        "category": "Team Code",
+        "icon": "$(lightbulb)"
+      },
+      {
+        "command": "teamcode.newChat.ko",
+        "title": "새 대화",
+        "category": "Team Code",
+        "icon": "$(add)"
+      },
+      {
+        "command": "teamcode.explain.ko",
+        "title": "선택 코드 설명",
+        "category": "Team Code"
+      },
+      {
+        "command": "teamcode.fix.ko",
+        "title": "선택 코드 수정",
+        "category": "Team Code"
+      },
+      {
+        "command": "teamcode.tests.ko",
+        "title": "단위 테스트 만들기",
+        "category": "Team Code"
+      },
+      {
+        "command": "teamcode.analyze.ko",
+        "title": "이 파일·폴더 분석",
+        "category": "Team Code"
+      },
+      {
+        "command": "teamcode.knowledge.refresh.ko",
+        "title": "노하우 새로고침",
+        "category": "Team Code",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "teamcode.knowledge.delete.ko",
+        "title": "잘못된 노하우 삭제",
+        "category": "Team Code",
+        "icon": "$(trash)"
+      },
+      {
+        "command": "teamcode.knowledge.open.ko",
+        "title": "노하우 내용 보기",
+        "category": "Team Code"
+      },
+      {
+        "command": "teamcode.model.ko",
+        "title": "모델 선택",
+        "category": "Team Code",
+        "icon": "$(server-process)"
+      },
+      {
+        "command": "teamcode.rule.add.ko",
+        "title": "규칙 등록·제안",
+        "category": "Team Code",
+        "icon": "$(law)"
+      },
+      {
+        "command": "teamcode.rule.approve.ko",
+        "title": "규칙 승인",
+        "category": "Team Code",
+        "icon": "$(check)"
+      },
+      {
+        "command": "teamcode.rule.retire.ko",
+        "title": "규칙 폐기",
+        "category": "Team Code",
+        "icon": "$(close)"
+      },
+      {
+        "command": "teamcode.knowledge.lesson.ko",
+        "title": "교훈 수정",
+        "category": "Team Code"
+      },
+      {
+        "command": "teamcode.knowledge.keep.ko",
+        "title": "확인 완료",
+        "category": "Team Code"
+      },
+      {
+        "command": "teamcode.knowledge.retire.ko",
+        "title": "참고 제외",
+        "category": "Team Code"
+      },
+      {
+        "command": "teamcode.knowledge.share.ko",
+        "title": "팀 저장소로 공유",
+        "category": "Team Code"
+      },
+      {
+        "command": "teamcode.task.new.ko",
+        "title": "AI 팀원에게 맡기기",
+        "category": "Team Code",
+        "icon": "$(hubot)"
+      },
+      {
+        "command": "teamcode.team.refresh.ko",
+        "title": "팀원 새로고침",
+        "category": "Team Code",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "teamcode.task.open.ko",
+        "title": "작업 결과 보기",
+        "category": "Team Code"
+      },
+      {
+        "command": "teamcode.task.approve.ko",
+        "title": "작업 승인",
+        "category": "Team Code",
+        "icon": "$(check)"
+      },
+      {
+        "command": "teamcode.task.reject.ko",
+        "title": "작업 반려",
+        "category": "Team Code",
+        "icon": "$(close)"
+      },
+      {
+        "command": "teamcode.task.cancel.ko",
+        "title": "작업 취소",
+        "category": "Team Code",
+        "icon": "$(circle-slash)"
+      },
+      {
+        "command": "teamcode.task.apply.ko",
+        "title": "변경분을 이 폴더에 적용",
+        "category": "Team Code",
+        "icon": "$(git-pull-request-go-to-changes)"
+      },
+      {
+        "command": "teamcode.member.start.ko",
+        "title": "AI 근무 시작",
+        "category": "Team Code",
+        "icon": "$(debug-start)"
+      },
+      {
+        "command": "teamcode.member.stop.ko",
+        "title": "AI 근무 종료",
+        "category": "Team Code",
+        "icon": "$(debug-stop)"
+      },
+      {
+        "command": "teamcode.knowledge.add.ko",
+        "title": "노하우 직접 쓰기",
+        "category": "Team Code",
+        "icon": "$(edit)"
+      },
+      {
+        "command": "teamcode.secure.fix.ko",
+        "title": "안전하게 고치기 (AI)",
+        "category": "Team Code"
+      },
+      {
+        "command": "teamcode.secure.explain.ko",
+        "title": "보안 조언 자세히",
+        "category": "Team Code"
+      },
+      {
+        "command": "teamcode.secure.ignore.ko",
+        "title": "보안 조언 예외로 표시",
+        "category": "Team Code"
+      },
+      {
+        "command": "teamcode.secure.scan.ko",
+        "title": "폴더 보안 점검",
+        "category": "Team Code",
+        "icon": "$(shield)"
+      },
+      {
+        "command": "teamcode.history.ko",
+        "title": "지난 대화",
+        "category": "Team Code",
+        "icon": "$(history)"
+      },
+      {
+        "command": "teamcode.mode.ko",
+        "title": "작업 방식 변경",
+        "category": "Team Code"
+      },
+      {
+        "command": "teamcode.compact.ko",
+        "title": "대화 요약해 줄이기",
+        "category": "Team Code"
+      },
+      {
+        "command": "teamcode.focus.ko",
+        "title": "대화 입력창으로 이동",
+        "category": "Team Code"
+      },
+      {
+        "command": "teamcode.mention.ko",
+        "title": "대화에 추가",
+        "category": "Team Code",
+        "icon": "$(mention)"
+      },
+      {
+        "command": "teamcode.talk.ko",
+        "title": "팀 대화 열기",
+        "category": "Team Code",
+        "icon": "$(comment-discussion)"
+      },
+      {
+        "command": "teamcode.share.ko",
         "title": "마지막 AI 답변을 팀에 공유",
         "category": "Team Code",
         "icon": "$(live-share)"
+      },
+      {
+        "command": "teamcode.language.ko",
+        "title": "언어 선택 (Language)",
+        "category": "Team Code"
+      },
+      {
+        "command": "teamcode.connect.ja",
+        "title": "サーバー接続",
+        "category": "Team Code",
+        "icon": "$(plug)"
+      },
+      {
+        "command": "teamcode.ai.ja",
+        "title": "AI接続設定",
+        "category": "Team Code",
+        "icon": "$(settings-gear)"
+      },
+      {
+        "command": "teamcode.ai.connect.ja",
+        "title": "新しいAIサービスを接続",
+        "category": "Team Code",
+        "icon": "$(plug)"
+      },
+      {
+        "command": "teamcode.know.ja",
+        "title": "ノウハウに質問",
+        "category": "Team Code",
+        "icon": "$(lightbulb)"
+      },
+      {
+        "command": "teamcode.newChat.ja",
+        "title": "新しい会話",
+        "category": "Team Code",
+        "icon": "$(add)"
+      },
+      {
+        "command": "teamcode.explain.ja",
+        "title": "選択コードの説明",
+        "category": "Team Code"
+      },
+      {
+        "command": "teamcode.fix.ja",
+        "title": "選択コードの修正",
+        "category": "Team Code"
+      },
+      {
+        "command": "teamcode.tests.ja",
+        "title": "単体テストを作成",
+        "category": "Team Code"
+      },
+      {
+        "command": "teamcode.analyze.ja",
+        "title": "このファイル・フォルダーを分析",
+        "category": "Team Code"
+      },
+      {
+        "command": "teamcode.knowledge.refresh.ja",
+        "title": "ノウハウを更新",
+        "category": "Team Code",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "teamcode.knowledge.delete.ja",
+        "title": "誤ったノウハウを削除",
+        "category": "Team Code",
+        "icon": "$(trash)"
+      },
+      {
+        "command": "teamcode.knowledge.open.ja",
+        "title": "ノウハウの内容を見る",
+        "category": "Team Code"
+      },
+      {
+        "command": "teamcode.model.ja",
+        "title": "モデルの選択",
+        "category": "Team Code",
+        "icon": "$(server-process)"
+      },
+      {
+        "command": "teamcode.rule.add.ja",
+        "title": "ルールの登録・提案",
+        "category": "Team Code",
+        "icon": "$(law)"
+      },
+      {
+        "command": "teamcode.rule.approve.ja",
+        "title": "ルールを承認",
+        "category": "Team Code",
+        "icon": "$(check)"
+      },
+      {
+        "command": "teamcode.rule.retire.ja",
+        "title": "ルールを廃止",
+        "category": "Team Code",
+        "icon": "$(close)"
+      },
+      {
+        "command": "teamcode.knowledge.lesson.ja",
+        "title": "教訓を修正",
+        "category": "Team Code"
+      },
+      {
+        "command": "teamcode.knowledge.keep.ja",
+        "title": "確認完了",
+        "category": "Team Code"
+      },
+      {
+        "command": "teamcode.knowledge.retire.ja",
+        "title": "参照から除外",
+        "category": "Team Code"
+      },
+      {
+        "command": "teamcode.knowledge.share.ja",
+        "title": "チームリポジトリに共有",
+        "category": "Team Code"
+      },
+      {
+        "command": "teamcode.task.new.ja",
+        "title": "AIメンバーに依頼",
+        "category": "Team Code",
+        "icon": "$(hubot)"
+      },
+      {
+        "command": "teamcode.team.refresh.ja",
+        "title": "メンバーを更新",
+        "category": "Team Code",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "teamcode.task.open.ja",
+        "title": "タスクの結果を見る",
+        "category": "Team Code"
+      },
+      {
+        "command": "teamcode.task.approve.ja",
+        "title": "タスクを承認",
+        "category": "Team Code",
+        "icon": "$(check)"
+      },
+      {
+        "command": "teamcode.task.reject.ja",
+        "title": "タスクを差し戻し",
+        "category": "Team Code",
+        "icon": "$(close)"
+      },
+      {
+        "command": "teamcode.task.cancel.ja",
+        "title": "タスクを取消",
+        "category": "Team Code",
+        "icon": "$(circle-slash)"
+      },
+      {
+        "command": "teamcode.task.apply.ja",
+        "title": "変更をこのフォルダーに適用",
+        "category": "Team Code",
+        "icon": "$(git-pull-request-go-to-changes)"
+      },
+      {
+        "command": "teamcode.member.start.ja",
+        "title": "AI勤務開始",
+        "category": "Team Code",
+        "icon": "$(debug-start)"
+      },
+      {
+        "command": "teamcode.member.stop.ja",
+        "title": "AI勤務終了",
+        "category": "Team Code",
+        "icon": "$(debug-stop)"
+      },
+      {
+        "command": "teamcode.knowledge.add.ja",
+        "title": "ノウハウを直接書く",
+        "category": "Team Code",
+        "icon": "$(edit)"
+      },
+      {
+        "command": "teamcode.secure.fix.ja",
+        "title": "安全に修正 (AI)",
+        "category": "Team Code"
+      },
+      {
+        "command": "teamcode.secure.explain.ja",
+        "title": "セキュリティ助言の詳細",
+        "category": "Team Code"
+      },
+      {
+        "command": "teamcode.secure.ignore.ja",
+        "title": "セキュリティ助言を例外として表示",
+        "category": "Team Code"
+      },
+      {
+        "command": "teamcode.secure.scan.ja",
+        "title": "フォルダーのセキュリティ点検",
+        "category": "Team Code",
+        "icon": "$(shield)"
+      },
+      {
+        "command": "teamcode.history.ja",
+        "title": "過去の会話",
+        "category": "Team Code",
+        "icon": "$(history)"
+      },
+      {
+        "command": "teamcode.mode.ja",
+        "title": "作業モードの変更",
+        "category": "Team Code"
+      },
+      {
+        "command": "teamcode.compact.ja",
+        "title": "会話を要約して短縮",
+        "category": "Team Code"
+      },
+      {
+        "command": "teamcode.focus.ja",
+        "title": "チャット入力欄へ移動",
+        "category": "Team Code"
+      },
+      {
+        "command": "teamcode.mention.ja",
+        "title": "会話に追加",
+        "category": "Team Code",
+        "icon": "$(mention)"
+      },
+      {
+        "command": "teamcode.talk.ja",
+        "title": "チームチャットを開く",
+        "category": "Team Code",
+        "icon": "$(comment-discussion)"
+      },
+      {
+        "command": "teamcode.share.ja",
+        "title": "最後のAI回答をチームに共有",
+        "category": "Team Code",
+        "icon": "$(live-share)"
+      },
+      {
+        "command": "teamcode.language.ja",
+        "title": "言語の選択 (Language)",
+        "category": "Team Code"
       }
     ],
     "submenus": [
@@ -305,179 +780,564 @@
         },
         {
           "command": "teamcode.mention",
-          "when": "editorTextFocus && teamcode.kind != ai",
+          "when": "editorTextFocus && teamcode.kind != ai && teamcode.lang != ko && teamcode.lang != ja",
+          "group": "1_teamcode@2"
+        },
+        {
+          "command": "teamcode.mention.ko",
+          "when": "editorTextFocus && teamcode.kind != ai && teamcode.lang == ko",
+          "group": "1_teamcode@2"
+        },
+        {
+          "command": "teamcode.mention.ja",
+          "when": "editorTextFocus && teamcode.kind != ai && teamcode.lang == ja",
           "group": "1_teamcode@2"
         }
       ],
       "teamcode.editor": [
         {
           "command": "teamcode.explain",
+          "when": "teamcode.lang != ko && teamcode.lang != ja",
+          "group": "1@1"
+        },
+        {
+          "command": "teamcode.explain.ko",
+          "when": "teamcode.lang == ko",
+          "group": "1@1"
+        },
+        {
+          "command": "teamcode.explain.ja",
+          "when": "teamcode.lang == ja",
           "group": "1@1"
         },
         {
           "command": "teamcode.fix",
+          "when": "teamcode.lang != ko && teamcode.lang != ja",
+          "group": "1@2"
+        },
+        {
+          "command": "teamcode.fix.ko",
+          "when": "teamcode.lang == ko",
+          "group": "1@2"
+        },
+        {
+          "command": "teamcode.fix.ja",
+          "when": "teamcode.lang == ja",
           "group": "1@2"
         },
         {
           "command": "teamcode.tests",
+          "when": "teamcode.lang != ko && teamcode.lang != ja",
+          "group": "1@3"
+        },
+        {
+          "command": "teamcode.tests.ko",
+          "when": "teamcode.lang == ko",
+          "group": "1@3"
+        },
+        {
+          "command": "teamcode.tests.ja",
+          "when": "teamcode.lang == ja",
           "group": "1@3"
         },
         {
           "command": "teamcode.task.new",
-          "when": "teamcode.kind != ai",
+          "when": "teamcode.kind != ai && teamcode.lang != ko && teamcode.lang != ja",
+          "group": "2@1"
+        },
+        {
+          "command": "teamcode.task.new.ko",
+          "when": "teamcode.kind != ai && teamcode.lang == ko",
+          "group": "2@1"
+        },
+        {
+          "command": "teamcode.task.new.ja",
+          "when": "teamcode.kind != ai && teamcode.lang == ja",
           "group": "2@1"
         }
       ],
       "explorer/context": [
         {
           "command": "teamcode.analyze",
+          "when": "teamcode.lang != ko && teamcode.lang != ja",
+          "group": "7_teamcode@1"
+        },
+        {
+          "command": "teamcode.analyze.ko",
+          "when": "teamcode.lang == ko",
+          "group": "7_teamcode@1"
+        },
+        {
+          "command": "teamcode.analyze.ja",
+          "when": "teamcode.lang == ja",
           "group": "7_teamcode@1"
         },
         {
           "command": "teamcode.secure.scan",
+          "when": "teamcode.lang != ko && teamcode.lang != ja",
+          "group": "7_teamcode@2"
+        },
+        {
+          "command": "teamcode.secure.scan.ko",
+          "when": "teamcode.lang == ko",
+          "group": "7_teamcode@2"
+        },
+        {
+          "command": "teamcode.secure.scan.ja",
+          "when": "teamcode.lang == ja",
           "group": "7_teamcode@2"
         },
         {
           "command": "teamcode.mention",
-          "when": "teamcode.kind != ai",
+          "when": "teamcode.kind != ai && teamcode.lang != ko && teamcode.lang != ja",
+          "group": "7_teamcode@0"
+        },
+        {
+          "command": "teamcode.mention.ko",
+          "when": "teamcode.kind != ai && teamcode.lang == ko",
+          "group": "7_teamcode@0"
+        },
+        {
+          "command": "teamcode.mention.ja",
+          "when": "teamcode.kind != ai && teamcode.lang == ja",
           "group": "7_teamcode@0"
         }
       ],
       "view/title": [
         {
           "command": "teamcode.newChat",
-          "when": "view == teamcode.chat",
+          "when": "view == teamcode.chat && teamcode.lang != ko && teamcode.lang != ja",
+          "group": "navigation@1"
+        },
+        {
+          "command": "teamcode.newChat.ko",
+          "when": "view == teamcode.chat && teamcode.lang == ko",
+          "group": "navigation@1"
+        },
+        {
+          "command": "teamcode.newChat.ja",
+          "when": "view == teamcode.chat && teamcode.lang == ja",
           "group": "navigation@1"
         },
         {
           "command": "teamcode.connect",
-          "when": "view == teamcode.chat",
+          "when": "view == teamcode.chat && teamcode.lang != ko && teamcode.lang != ja",
+          "group": "navigation@5"
+        },
+        {
+          "command": "teamcode.connect.ko",
+          "when": "view == teamcode.chat && teamcode.lang == ko",
+          "group": "navigation@5"
+        },
+        {
+          "command": "teamcode.connect.ja",
+          "when": "view == teamcode.chat && teamcode.lang == ja",
           "group": "navigation@5"
         },
         {
           "command": "teamcode.ai",
-          "when": "view == teamcode.chat && teamcode.kind != ai",
+          "when": "view == teamcode.chat && teamcode.kind != ai && teamcode.lang != ko && teamcode.lang != ja",
+          "group": "navigation@4"
+        },
+        {
+          "command": "teamcode.ai.ko",
+          "when": "view == teamcode.chat && teamcode.kind != ai && teamcode.lang == ko",
+          "group": "navigation@4"
+        },
+        {
+          "command": "teamcode.ai.ja",
+          "when": "view == teamcode.chat && teamcode.kind != ai && teamcode.lang == ja",
           "group": "navigation@4"
         },
         {
           "command": "teamcode.knowledge.refresh",
-          "when": "view == teamcode.knowledge",
+          "when": "view == teamcode.knowledge && teamcode.lang != ko && teamcode.lang != ja",
+          "group": "navigation@1"
+        },
+        {
+          "command": "teamcode.knowledge.refresh.ko",
+          "when": "view == teamcode.knowledge && teamcode.lang == ko",
+          "group": "navigation@1"
+        },
+        {
+          "command": "teamcode.knowledge.refresh.ja",
+          "when": "view == teamcode.knowledge && teamcode.lang == ja",
           "group": "navigation@1"
         },
         {
           "command": "teamcode.model",
-          "when": "view == teamcode.chat",
+          "when": "view == teamcode.chat && teamcode.lang != ko && teamcode.lang != ja",
+          "group": "model@1"
+        },
+        {
+          "command": "teamcode.model.ko",
+          "when": "view == teamcode.chat && teamcode.lang == ko",
+          "group": "model@1"
+        },
+        {
+          "command": "teamcode.model.ja",
+          "when": "view == teamcode.chat && teamcode.lang == ja",
           "group": "model@1"
         },
         {
           "command": "teamcode.rule.add",
-          "when": "view == teamcode.knowledge",
+          "when": "view == teamcode.knowledge && teamcode.lang != ko && teamcode.lang != ja",
+          "group": "navigation@2"
+        },
+        {
+          "command": "teamcode.rule.add.ko",
+          "when": "view == teamcode.knowledge && teamcode.lang == ko",
+          "group": "navigation@2"
+        },
+        {
+          "command": "teamcode.rule.add.ja",
+          "when": "view == teamcode.knowledge && teamcode.lang == ja",
           "group": "navigation@2"
         },
         {
           "command": "teamcode.task.new",
-          "when": "view == teamcode.team",
+          "when": "view == teamcode.team && teamcode.lang != ko && teamcode.lang != ja",
+          "group": "navigation@1"
+        },
+        {
+          "command": "teamcode.task.new.ko",
+          "when": "view == teamcode.team && teamcode.lang == ko",
+          "group": "navigation@1"
+        },
+        {
+          "command": "teamcode.task.new.ja",
+          "when": "view == teamcode.team && teamcode.lang == ja",
           "group": "navigation@1"
         },
         {
           "command": "teamcode.team.refresh",
-          "when": "view == teamcode.team",
+          "when": "view == teamcode.team && teamcode.lang != ko && teamcode.lang != ja",
+          "group": "navigation@2"
+        },
+        {
+          "command": "teamcode.team.refresh.ko",
+          "when": "view == teamcode.team && teamcode.lang == ko",
+          "group": "navigation@2"
+        },
+        {
+          "command": "teamcode.team.refresh.ja",
+          "when": "view == teamcode.team && teamcode.lang == ja",
           "group": "navigation@2"
         },
         {
           "command": "teamcode.knowledge.add",
-          "when": "view == teamcode.knowledge",
+          "when": "view == teamcode.knowledge && teamcode.lang != ko && teamcode.lang != ja",
+          "group": "navigation@3"
+        },
+        {
+          "command": "teamcode.knowledge.add.ko",
+          "when": "view == teamcode.knowledge && teamcode.lang == ko",
+          "group": "navigation@3"
+        },
+        {
+          "command": "teamcode.knowledge.add.ja",
+          "when": "view == teamcode.knowledge && teamcode.lang == ja",
           "group": "navigation@3"
         },
         {
           "command": "teamcode.member.start",
-          "when": "view == teamcode.chat && teamcode.kind == ai",
+          "when": "view == teamcode.chat && teamcode.kind == ai && teamcode.lang != ko && teamcode.lang != ja",
+          "group": "navigation@0"
+        },
+        {
+          "command": "teamcode.member.start.ko",
+          "when": "view == teamcode.chat && teamcode.kind == ai && teamcode.lang == ko",
+          "group": "navigation@0"
+        },
+        {
+          "command": "teamcode.member.start.ja",
+          "when": "view == teamcode.chat && teamcode.kind == ai && teamcode.lang == ja",
           "group": "navigation@0"
         },
         {
           "command": "teamcode.member.stop",
-          "when": "view == teamcode.chat && teamcode.kind == ai",
+          "when": "view == teamcode.chat && teamcode.kind == ai && teamcode.lang != ko && teamcode.lang != ja",
+          "group": "navigation@0"
+        },
+        {
+          "command": "teamcode.member.stop.ko",
+          "when": "view == teamcode.chat && teamcode.kind == ai && teamcode.lang == ko",
+          "group": "navigation@0"
+        },
+        {
+          "command": "teamcode.member.stop.ja",
+          "when": "view == teamcode.chat && teamcode.kind == ai && teamcode.lang == ja",
           "group": "navigation@0"
         },
         {
           "command": "teamcode.ai",
-          "when": "view == teamcode.team",
+          "when": "view == teamcode.team && teamcode.lang != ko && teamcode.lang != ja",
+          "group": "navigation@3"
+        },
+        {
+          "command": "teamcode.ai.ko",
+          "when": "view == teamcode.team && teamcode.lang == ko",
+          "group": "navigation@3"
+        },
+        {
+          "command": "teamcode.ai.ja",
+          "when": "view == teamcode.team && teamcode.lang == ja",
           "group": "navigation@3"
         },
         {
           "command": "teamcode.history",
-          "when": "view == teamcode.chat && teamcode.kind != ai",
+          "when": "view == teamcode.chat && teamcode.kind != ai && teamcode.lang != ko && teamcode.lang != ja",
+          "group": "navigation@2"
+        },
+        {
+          "command": "teamcode.history.ko",
+          "when": "view == teamcode.chat && teamcode.kind != ai && teamcode.lang == ko",
+          "group": "navigation@2"
+        },
+        {
+          "command": "teamcode.history.ja",
+          "when": "view == teamcode.chat && teamcode.kind != ai && teamcode.lang == ja",
           "group": "navigation@2"
         }
       ],
       "view/item/context": [
         {
           "command": "teamcode.rule.add",
-          "when": "view == teamcode.knowledge && viewItem =~ /^memory/",
+          "when": "view == teamcode.knowledge && viewItem =~ /^memory/ && teamcode.lang != ko && teamcode.lang != ja",
+          "group": "1@1"
+        },
+        {
+          "command": "teamcode.rule.add.ko",
+          "when": "view == teamcode.knowledge && viewItem =~ /^memory/ && teamcode.lang == ko",
+          "group": "1@1"
+        },
+        {
+          "command": "teamcode.rule.add.ja",
+          "when": "view == teamcode.knowledge && viewItem =~ /^memory/ && teamcode.lang == ja",
           "group": "1@1"
         },
         {
           "command": "teamcode.knowledge.lesson",
-          "when": "view == teamcode.knowledge && viewItem =~ /^memory/",
+          "when": "view == teamcode.knowledge && viewItem =~ /^memory/ && teamcode.lang != ko && teamcode.lang != ja",
+          "group": "1@2"
+        },
+        {
+          "command": "teamcode.knowledge.lesson.ko",
+          "when": "view == teamcode.knowledge && viewItem =~ /^memory/ && teamcode.lang == ko",
+          "group": "1@2"
+        },
+        {
+          "command": "teamcode.knowledge.lesson.ja",
+          "when": "view == teamcode.knowledge && viewItem =~ /^memory/ && teamcode.lang == ja",
           "group": "1@2"
         },
         {
           "command": "teamcode.knowledge.keep",
-          "when": "view == teamcode.knowledge && viewItem =~ /^memory/",
+          "when": "view == teamcode.knowledge && viewItem =~ /^memory/ && teamcode.lang != ko && teamcode.lang != ja",
+          "group": "1@3"
+        },
+        {
+          "command": "teamcode.knowledge.keep.ko",
+          "when": "view == teamcode.knowledge && viewItem =~ /^memory/ && teamcode.lang == ko",
+          "group": "1@3"
+        },
+        {
+          "command": "teamcode.knowledge.keep.ja",
+          "when": "view == teamcode.knowledge && viewItem =~ /^memory/ && teamcode.lang == ja",
           "group": "1@3"
         },
         {
           "command": "teamcode.knowledge.share",
-          "when": "view == teamcode.knowledge && viewItem == memory-folder",
+          "when": "view == teamcode.knowledge && viewItem == memory-folder && teamcode.lang != ko && teamcode.lang != ja",
+          "group": "1@4"
+        },
+        {
+          "command": "teamcode.knowledge.share.ko",
+          "when": "view == teamcode.knowledge && viewItem == memory-folder && teamcode.lang == ko",
+          "group": "1@4"
+        },
+        {
+          "command": "teamcode.knowledge.share.ja",
+          "when": "view == teamcode.knowledge && viewItem == memory-folder && teamcode.lang == ja",
           "group": "1@4"
         },
         {
           "command": "teamcode.knowledge.retire",
-          "when": "view == teamcode.knowledge && viewItem =~ /^memory/",
+          "when": "view == teamcode.knowledge && viewItem =~ /^memory/ && teamcode.lang != ko && teamcode.lang != ja",
+          "group": "2@1"
+        },
+        {
+          "command": "teamcode.knowledge.retire.ko",
+          "when": "view == teamcode.knowledge && viewItem =~ /^memory/ && teamcode.lang == ko",
+          "group": "2@1"
+        },
+        {
+          "command": "teamcode.knowledge.retire.ja",
+          "when": "view == teamcode.knowledge && viewItem =~ /^memory/ && teamcode.lang == ja",
           "group": "2@1"
         },
         {
           "command": "teamcode.knowledge.delete",
-          "when": "view == teamcode.knowledge && viewItem =~ /^memory/",
+          "when": "view == teamcode.knowledge && viewItem =~ /^memory/ && teamcode.lang != ko && teamcode.lang != ja",
+          "group": "2@2"
+        },
+        {
+          "command": "teamcode.knowledge.delete.ko",
+          "when": "view == teamcode.knowledge && viewItem =~ /^memory/ && teamcode.lang == ko",
+          "group": "2@2"
+        },
+        {
+          "command": "teamcode.knowledge.delete.ja",
+          "when": "view == teamcode.knowledge && viewItem =~ /^memory/ && teamcode.lang == ja",
           "group": "2@2"
         },
         {
           "command": "teamcode.rule.approve",
-          "when": "view == teamcode.knowledge && viewItem == rule-draft-own",
+          "when": "view == teamcode.knowledge && viewItem == rule-draft-own && teamcode.lang != ko && teamcode.lang != ja",
+          "group": "inline@1"
+        },
+        {
+          "command": "teamcode.rule.approve.ko",
+          "when": "view == teamcode.knowledge && viewItem == rule-draft-own && teamcode.lang == ko",
+          "group": "inline@1"
+        },
+        {
+          "command": "teamcode.rule.approve.ja",
+          "when": "view == teamcode.knowledge && viewItem == rule-draft-own && teamcode.lang == ja",
           "group": "inline@1"
         },
         {
           "command": "teamcode.rule.retire",
-          "when": "view == teamcode.knowledge && viewItem =~ /^rule-.*-own$/",
+          "when": "view == teamcode.knowledge && viewItem =~ /^rule-.*-own$/ && teamcode.lang != ko && teamcode.lang != ja",
+          "group": "inline@2"
+        },
+        {
+          "command": "teamcode.rule.retire.ko",
+          "when": "view == teamcode.knowledge && viewItem =~ /^rule-.*-own$/ && teamcode.lang == ko",
+          "group": "inline@2"
+        },
+        {
+          "command": "teamcode.rule.retire.ja",
+          "when": "view == teamcode.knowledge && viewItem =~ /^rule-.*-own$/ && teamcode.lang == ja",
           "group": "inline@2"
         },
         {
           "command": "teamcode.task.new",
-          "when": "view == teamcode.team && viewItem == member-ai",
+          "when": "view == teamcode.team && viewItem == member-ai && teamcode.lang != ko && teamcode.lang != ja",
+          "group": "1@1"
+        },
+        {
+          "command": "teamcode.task.new.ko",
+          "when": "view == teamcode.team && viewItem == member-ai && teamcode.lang == ko",
+          "group": "1@1"
+        },
+        {
+          "command": "teamcode.task.new.ja",
+          "when": "view == teamcode.team && viewItem == member-ai && teamcode.lang == ja",
           "group": "1@1"
         },
         {
           "command": "teamcode.task.approve",
-          "when": "view == teamcode.team && viewItem == task-review",
+          "when": "view == teamcode.team && viewItem == task-review && teamcode.lang != ko && teamcode.lang != ja",
+          "group": "inline@1"
+        },
+        {
+          "command": "teamcode.task.approve.ko",
+          "when": "view == teamcode.team && viewItem == task-review && teamcode.lang == ko",
+          "group": "inline@1"
+        },
+        {
+          "command": "teamcode.task.approve.ja",
+          "when": "view == teamcode.team && viewItem == task-review && teamcode.lang == ja",
           "group": "inline@1"
         },
         {
           "command": "teamcode.task.reject",
-          "when": "view == teamcode.team && viewItem == task-review",
+          "when": "view == teamcode.team && viewItem == task-review && teamcode.lang != ko && teamcode.lang != ja",
+          "group": "inline@2"
+        },
+        {
+          "command": "teamcode.task.reject.ko",
+          "when": "view == teamcode.team && viewItem == task-review && teamcode.lang == ko",
+          "group": "inline@2"
+        },
+        {
+          "command": "teamcode.task.reject.ja",
+          "when": "view == teamcode.team && viewItem == task-review && teamcode.lang == ja",
           "group": "inline@2"
         },
         {
           "command": "teamcode.task.apply",
-          "when": "view == teamcode.team && viewItem =~ /^task-(review|approved)$/",
+          "when": "view == teamcode.team && viewItem =~ /^task-(review|approved)$/ && teamcode.lang != ko && teamcode.lang != ja",
+          "group": "1@1"
+        },
+        {
+          "command": "teamcode.task.apply.ko",
+          "when": "view == teamcode.team && viewItem =~ /^task-(review|approved)$/ && teamcode.lang == ko",
+          "group": "1@1"
+        },
+        {
+          "command": "teamcode.task.apply.ja",
+          "when": "view == teamcode.team && viewItem =~ /^task-(review|approved)$/ && teamcode.lang == ja",
           "group": "1@1"
         },
         {
           "command": "teamcode.task.cancel",
-          "when": "view == teamcode.team && viewItem == task-active",
+          "when": "view == teamcode.team && viewItem == task-active && teamcode.lang != ko && teamcode.lang != ja",
+          "group": "1@2"
+        },
+        {
+          "command": "teamcode.task.cancel.ko",
+          "when": "view == teamcode.team && viewItem == task-active && teamcode.lang == ko",
+          "group": "1@2"
+        },
+        {
+          "command": "teamcode.task.cancel.ja",
+          "when": "view == teamcode.team && viewItem == task-active && teamcode.lang == ja",
           "group": "1@2"
         }
       ],
       "commandPalette": [
+        {
+          "command": "teamcode.connect",
+          "when": "teamcode.lang != ko && teamcode.lang != ja"
+        },
+        {
+          "command": "teamcode.ai",
+          "when": "teamcode.kind != ai && teamcode.lang != ko && teamcode.lang != ja"
+        },
+        {
+          "command": "teamcode.ai.connect",
+          "when": "teamcode.kind != ai && teamcode.lang != ko && teamcode.lang != ja"
+        },
+        {
+          "command": "teamcode.know",
+          "when": "teamcode.kind != ai && teamcode.lang != ko && teamcode.lang != ja"
+        },
+        {
+          "command": "teamcode.newChat",
+          "when": "teamcode.lang != ko && teamcode.lang != ja"
+        },
+        {
+          "command": "teamcode.explain",
+          "when": "teamcode.lang != ko && teamcode.lang != ja"
+        },
+        {
+          "command": "teamcode.fix",
+          "when": "teamcode.lang != ko && teamcode.lang != ja"
+        },
+        {
+          "command": "teamcode.tests",
+          "when": "teamcode.lang != ko && teamcode.lang != ja"
+        },
+        {
+          "command": "teamcode.analyze",
+          "when": "false"
+        },
+        {
+          "command": "teamcode.knowledge.refresh",
+          "when": "teamcode.lang != ko && teamcode.lang != ja"
+        },
         {
           "command": "teamcode.knowledge.delete",
           "when": "false"
@@ -487,7 +1347,19 @@
           "when": "false"
         },
         {
-          "command": "teamcode.analyze",
+          "command": "teamcode.model",
+          "when": "teamcode.lang != ko && teamcode.lang != ja"
+        },
+        {
+          "command": "teamcode.rule.add",
+          "when": "teamcode.lang != ko && teamcode.lang != ja"
+        },
+        {
+          "command": "teamcode.rule.approve",
+          "when": "false"
+        },
+        {
+          "command": "teamcode.rule.retire",
           "when": "false"
         },
         {
@@ -507,12 +1379,12 @@
           "when": "false"
         },
         {
-          "command": "teamcode.rule.approve",
-          "when": "false"
+          "command": "teamcode.task.new",
+          "when": "teamcode.kind != ai && teamcode.lang != ko && teamcode.lang != ja"
         },
         {
-          "command": "teamcode.rule.retire",
-          "when": "false"
+          "command": "teamcode.team.refresh",
+          "when": "teamcode.lang != ko && teamcode.lang != ja"
         },
         {
           "command": "teamcode.task.open",
@@ -536,15 +1408,15 @@
         },
         {
           "command": "teamcode.member.start",
-          "when": "teamcode.kind == ai"
+          "when": "teamcode.kind == ai && teamcode.lang != ko && teamcode.lang != ja"
         },
         {
           "command": "teamcode.member.stop",
-          "when": "teamcode.kind == ai"
+          "when": "teamcode.kind == ai && teamcode.lang != ko && teamcode.lang != ja"
         },
         {
-          "command": "teamcode.task.new",
-          "when": "teamcode.kind != ai"
+          "command": "teamcode.knowledge.add",
+          "when": "teamcode.lang != ko && teamcode.lang != ja"
         },
         {
           "command": "teamcode.secure.fix",
@@ -559,39 +1431,412 @@
           "when": "false"
         },
         {
-          "command": "teamcode.ai.connect",
-          "when": "teamcode.kind != ai"
-        },
-        {
-          "command": "teamcode.know",
-          "when": "teamcode.kind != ai"
-        },
-        {
-          "command": "teamcode.ai",
-          "when": "teamcode.kind != ai"
-        },
-        {
-          "command": "teamcode.talk",
-          "when": "teamcode.kind != ai"
-        },
-        {
-          "command": "teamcode.share",
-          "when": "teamcode.kind != ai"
+          "command": "teamcode.secure.scan",
+          "when": "teamcode.lang != ko && teamcode.lang != ja"
         },
         {
           "command": "teamcode.history",
-          "when": "teamcode.kind != ai"
+          "when": "teamcode.kind != ai && teamcode.lang != ko && teamcode.lang != ja"
+        },
+        {
+          "command": "teamcode.mode",
+          "when": "teamcode.lang != ko && teamcode.lang != ja"
+        },
+        {
+          "command": "teamcode.compact",
+          "when": "teamcode.lang != ko && teamcode.lang != ja"
+        },
+        {
+          "command": "teamcode.focus",
+          "when": "teamcode.lang != ko && teamcode.lang != ja"
+        },
+        {
+          "command": "teamcode.mention",
+          "when": "teamcode.lang != ko && teamcode.lang != ja"
+        },
+        {
+          "command": "teamcode.talk",
+          "when": "teamcode.kind != ai && teamcode.lang != ko && teamcode.lang != ja"
+        },
+        {
+          "command": "teamcode.share",
+          "when": "teamcode.kind != ai && teamcode.lang != ko && teamcode.lang != ja"
+        },
+        {
+          "command": "teamcode.language",
+          "when": "teamcode.lang != ko && teamcode.lang != ja"
+        },
+        {
+          "command": "teamcode.connect.ko",
+          "when": "teamcode.lang == ko"
+        },
+        {
+          "command": "teamcode.ai.ko",
+          "when": "teamcode.kind != ai && teamcode.lang == ko"
+        },
+        {
+          "command": "teamcode.ai.connect.ko",
+          "when": "teamcode.kind != ai && teamcode.lang == ko"
+        },
+        {
+          "command": "teamcode.know.ko",
+          "when": "teamcode.kind != ai && teamcode.lang == ko"
+        },
+        {
+          "command": "teamcode.newChat.ko",
+          "when": "teamcode.lang == ko"
+        },
+        {
+          "command": "teamcode.explain.ko",
+          "when": "teamcode.lang == ko"
+        },
+        {
+          "command": "teamcode.fix.ko",
+          "when": "teamcode.lang == ko"
+        },
+        {
+          "command": "teamcode.tests.ko",
+          "when": "teamcode.lang == ko"
+        },
+        {
+          "command": "teamcode.analyze.ko",
+          "when": "false"
+        },
+        {
+          "command": "teamcode.knowledge.refresh.ko",
+          "when": "teamcode.lang == ko"
+        },
+        {
+          "command": "teamcode.knowledge.delete.ko",
+          "when": "false"
+        },
+        {
+          "command": "teamcode.knowledge.open.ko",
+          "when": "false"
+        },
+        {
+          "command": "teamcode.model.ko",
+          "when": "teamcode.lang == ko"
+        },
+        {
+          "command": "teamcode.rule.add.ko",
+          "when": "teamcode.lang == ko"
+        },
+        {
+          "command": "teamcode.rule.approve.ko",
+          "when": "false"
+        },
+        {
+          "command": "teamcode.rule.retire.ko",
+          "when": "false"
+        },
+        {
+          "command": "teamcode.knowledge.lesson.ko",
+          "when": "false"
+        },
+        {
+          "command": "teamcode.knowledge.keep.ko",
+          "when": "false"
+        },
+        {
+          "command": "teamcode.knowledge.retire.ko",
+          "when": "false"
+        },
+        {
+          "command": "teamcode.knowledge.share.ko",
+          "when": "false"
+        },
+        {
+          "command": "teamcode.task.new.ko",
+          "when": "teamcode.kind != ai && teamcode.lang == ko"
+        },
+        {
+          "command": "teamcode.team.refresh.ko",
+          "when": "teamcode.lang == ko"
+        },
+        {
+          "command": "teamcode.task.open.ko",
+          "when": "false"
+        },
+        {
+          "command": "teamcode.task.approve.ko",
+          "when": "false"
+        },
+        {
+          "command": "teamcode.task.reject.ko",
+          "when": "false"
+        },
+        {
+          "command": "teamcode.task.cancel.ko",
+          "when": "false"
+        },
+        {
+          "command": "teamcode.task.apply.ko",
+          "when": "false"
+        },
+        {
+          "command": "teamcode.member.start.ko",
+          "when": "teamcode.kind == ai && teamcode.lang == ko"
+        },
+        {
+          "command": "teamcode.member.stop.ko",
+          "when": "teamcode.kind == ai && teamcode.lang == ko"
+        },
+        {
+          "command": "teamcode.knowledge.add.ko",
+          "when": "teamcode.lang == ko"
+        },
+        {
+          "command": "teamcode.secure.fix.ko",
+          "when": "false"
+        },
+        {
+          "command": "teamcode.secure.explain.ko",
+          "when": "false"
+        },
+        {
+          "command": "teamcode.secure.ignore.ko",
+          "when": "false"
+        },
+        {
+          "command": "teamcode.secure.scan.ko",
+          "when": "teamcode.lang == ko"
+        },
+        {
+          "command": "teamcode.history.ko",
+          "when": "teamcode.kind != ai && teamcode.lang == ko"
+        },
+        {
+          "command": "teamcode.mode.ko",
+          "when": "teamcode.lang == ko"
+        },
+        {
+          "command": "teamcode.compact.ko",
+          "when": "teamcode.lang == ko"
+        },
+        {
+          "command": "teamcode.focus.ko",
+          "when": "teamcode.lang == ko"
+        },
+        {
+          "command": "teamcode.mention.ko",
+          "when": "teamcode.lang == ko"
+        },
+        {
+          "command": "teamcode.talk.ko",
+          "when": "teamcode.kind != ai && teamcode.lang == ko"
+        },
+        {
+          "command": "teamcode.share.ko",
+          "when": "teamcode.kind != ai && teamcode.lang == ko"
+        },
+        {
+          "command": "teamcode.language.ko",
+          "when": "teamcode.lang == ko"
+        },
+        {
+          "command": "teamcode.connect.ja",
+          "when": "teamcode.lang == ja"
+        },
+        {
+          "command": "teamcode.ai.ja",
+          "when": "teamcode.kind != ai && teamcode.lang == ja"
+        },
+        {
+          "command": "teamcode.ai.connect.ja",
+          "when": "teamcode.kind != ai && teamcode.lang == ja"
+        },
+        {
+          "command": "teamcode.know.ja",
+          "when": "teamcode.kind != ai && teamcode.lang == ja"
+        },
+        {
+          "command": "teamcode.newChat.ja",
+          "when": "teamcode.lang == ja"
+        },
+        {
+          "command": "teamcode.explain.ja",
+          "when": "teamcode.lang == ja"
+        },
+        {
+          "command": "teamcode.fix.ja",
+          "when": "teamcode.lang == ja"
+        },
+        {
+          "command": "teamcode.tests.ja",
+          "when": "teamcode.lang == ja"
+        },
+        {
+          "command": "teamcode.analyze.ja",
+          "when": "false"
+        },
+        {
+          "command": "teamcode.knowledge.refresh.ja",
+          "when": "teamcode.lang == ja"
+        },
+        {
+          "command": "teamcode.knowledge.delete.ja",
+          "when": "false"
+        },
+        {
+          "command": "teamcode.knowledge.open.ja",
+          "when": "false"
+        },
+        {
+          "command": "teamcode.model.ja",
+          "when": "teamcode.lang == ja"
+        },
+        {
+          "command": "teamcode.rule.add.ja",
+          "when": "teamcode.lang == ja"
+        },
+        {
+          "command": "teamcode.rule.approve.ja",
+          "when": "false"
+        },
+        {
+          "command": "teamcode.rule.retire.ja",
+          "when": "false"
+        },
+        {
+          "command": "teamcode.knowledge.lesson.ja",
+          "when": "false"
+        },
+        {
+          "command": "teamcode.knowledge.keep.ja",
+          "when": "false"
+        },
+        {
+          "command": "teamcode.knowledge.retire.ja",
+          "when": "false"
+        },
+        {
+          "command": "teamcode.knowledge.share.ja",
+          "when": "false"
+        },
+        {
+          "command": "teamcode.task.new.ja",
+          "when": "teamcode.kind != ai && teamcode.lang == ja"
+        },
+        {
+          "command": "teamcode.team.refresh.ja",
+          "when": "teamcode.lang == ja"
+        },
+        {
+          "command": "teamcode.task.open.ja",
+          "when": "false"
+        },
+        {
+          "command": "teamcode.task.approve.ja",
+          "when": "false"
+        },
+        {
+          "command": "teamcode.task.reject.ja",
+          "when": "false"
+        },
+        {
+          "command": "teamcode.task.cancel.ja",
+          "when": "false"
+        },
+        {
+          "command": "teamcode.task.apply.ja",
+          "when": "false"
+        },
+        {
+          "command": "teamcode.member.start.ja",
+          "when": "teamcode.kind == ai && teamcode.lang == ja"
+        },
+        {
+          "command": "teamcode.member.stop.ja",
+          "when": "teamcode.kind == ai && teamcode.lang == ja"
+        },
+        {
+          "command": "teamcode.knowledge.add.ja",
+          "when": "teamcode.lang == ja"
+        },
+        {
+          "command": "teamcode.secure.fix.ja",
+          "when": "false"
+        },
+        {
+          "command": "teamcode.secure.explain.ja",
+          "when": "false"
+        },
+        {
+          "command": "teamcode.secure.ignore.ja",
+          "when": "false"
+        },
+        {
+          "command": "teamcode.secure.scan.ja",
+          "when": "teamcode.lang == ja"
+        },
+        {
+          "command": "teamcode.history.ja",
+          "when": "teamcode.kind != ai && teamcode.lang == ja"
+        },
+        {
+          "command": "teamcode.mode.ja",
+          "when": "teamcode.lang == ja"
+        },
+        {
+          "command": "teamcode.compact.ja",
+          "when": "teamcode.lang == ja"
+        },
+        {
+          "command": "teamcode.focus.ja",
+          "when": "teamcode.lang == ja"
+        },
+        {
+          "command": "teamcode.mention.ja",
+          "when": "teamcode.lang == ja"
+        },
+        {
+          "command": "teamcode.talk.ja",
+          "when": "teamcode.kind != ai && teamcode.lang == ja"
+        },
+        {
+          "command": "teamcode.share.ja",
+          "when": "teamcode.kind != ai && teamcode.lang == ja"
+        },
+        {
+          "command": "teamcode.language.ja",
+          "when": "teamcode.lang == ja"
         }
       ]
     },
     "configuration": {
       "title": "Team Code",
       "properties": {
+        "teamcode.language": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "ko",
+            "en",
+            "ja"
+          ],
+          "default": "auto",
+          "scope": "application",
+          "order": 0,
+          "enumItemLabels": [
+            "Auto",
+            "한국어",
+            "English",
+            "日本語"
+          ],
+          "enumDescriptions": [
+            "%config.language.auto%",
+            "한국어",
+            "English",
+            "日本語"
+          ],
+          "description": "%config.language%"
+        },
         "teamcode.serverUrl": {
           "type": "string",
           "default": "",
           "scope": "machine",
-          "description": "TeamCode 서버 주소 고정. 개발서버의 VS Code 에는 설치 시 자동 입력. 빈 값: 연결할 때 직접 입력"
+          "description": "%config.serverUrl%"
         },
         "teamcode.blockedFiles": {
           "type": "array",
@@ -599,13 +1844,13 @@
             "type": "string"
           },
           "default": [],
-          "description": "AI가 읽지 못하게 할 파일 이름 양식 추가. 예: secret-*.xml"
+          "description": "%config.blockedFiles%"
         },
         "teamcode.commandTimeoutSeconds": {
           "type": "number",
           "default": 600,
           "minimum": 10,
-          "description": "명령 1회 제한 시간(초)"
+          "description": "%config.commandTimeoutSeconds%"
         },
         "teamcode.engine": {
           "type": "string",
@@ -616,17 +1861,17 @@
           ],
           "default": "auto",
           "enumDescriptions": [
-            "OpenCode 실행 파일이 있으면 OpenCode, 없으면 내장 엔진",
-            "OpenCode 만 사용",
-            "확장에 내장된 엔진만 사용"
+            "%config.engine.auto%",
+            "%config.engine.opencode%",
+            "%config.engine.builtin%"
           ],
-          "description": "대화 진행 엔진. 변경 후 새 대화부터 적용"
+          "description": "%config.engine%"
         },
         "teamcode.member.autoStart": {
           "type": "boolean",
           "default": false,
           "scope": "machine",
-          "description": "AI 팀원의 접속 키로 연결한 창에서 VS Code 시작 시 근무 자동 시작"
+          "description": "%config.member.autoStart%"
         },
         "teamcode.member.commands": {
           "type": "array",
@@ -635,7 +1880,7 @@
           },
           "default": [],
           "scope": "machine",
-          "description": "AI 근무 중 확인 없이 실행할 수 있는 명령. 끝에 * 를 붙이면 앞부분이 같은 명령 허용. 예: mvn -q test*. 빈 목록: 모든 명령 거부 (빌드와 테스트는 제출 후 서버가 실행)"
+          "description": "%config.member.commands%"
         },
         "teamcode.secure": {
           "type": "string",
@@ -646,11 +1891,11 @@
           ],
           "default": "on",
           "enumDescriptions": [
-            "입력을 멈추면 확인",
-            "파일을 열거나 저장할 때만 확인",
-            "표시하지 않음"
+            "%config.secure.on%",
+            "%config.secure.save%",
+            "%config.secure.off%"
           ],
-          "description": "편집 중인 코드의 보안약점 조언. 코드는 TeamCode 서버로만 전송하고 AI 모델에는 보내지 않음. AI 수정안에 대한 조언은 서버 설정(secure)을 따름"
+          "description": "%config.secure%"
         },
         "teamcode.mode": {
           "type": "string",
@@ -662,11 +1907,11 @@
           "default": "ask",
           "scope": "machine",
           "enumDescriptions": [
-            "수정안을 확인한 뒤 반영",
-            "수정을 바로 반영. 명령 실행과 설정 파일 변경은 확인",
-            "조사와 계획만"
+            "%config.mode.ask%",
+            "%config.mode.auto%",
+            "%config.mode.plan%"
           ],
-          "description": "새 창의 작업 방식. 대화 중에는 입력창 아래 버튼 또는 Shift+Tab 으로 변경"
+          "description": "%config.mode%"
         }
       }
     },

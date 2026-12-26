@@ -88,9 +88,26 @@ TEAMCODE_TEST_ENGINE=builtin node test/run.mjs <VS Code 실행 파일> chat
 | API | `gateway.py`. 권한 확인 `need(...)`, `repo_for(...)` 필수 | 해당 시험 |
 | AI 팀원 권한 | `members.py`의 `ALLOWED`. 목록에 없는 API는 모두 거부 | `test_members.py` |
 | 접속 방식 | `deploy/teamcode.sh`의 `access_values`, `gateway.py`의 `check_address` | `test_team.py` |
-| 화면 언어 | `web.html`, `vscode-extension/` | 확장 시험 |
+| 화면 문구와 번역 | [5장](#5-화면-문구와-번역) | `test_i18n.py`, 확장 단위 시험 |
 
-## 5. 버전 올리기
+## 5. 화면 문구와 번역
+
+원문은 한국어. 소스의 한국어 문구가 번역표의 열쇠
+
+| 대상 | 소스에 쓰는 방법 | 번역표 |
+| --- | --- | --- |
+| 서버, CLI, 메신저 | `tr("문구")`, `say(f"문구 {값}")`. 요청 오류는 `HTTPException`의 한국어 문구를 자동 번역 | `teamcode/translations/{en,ja}.json` |
+| 웹 화면 | `` T("문구") ``, `` T`문구 ${값}` `` | `teamcode/translations/web.{en,ja}.json`, 사용법은 `help.{ko,en,ja}.html` |
+| VS Code 확장 | `` T("문구") ``, `` T`문구 ${값}` `` | `vscode-extension/i18n/{en,ja}.json` |
+| VS Code 메뉴와 설정 설명 | `vscode-extension/manifest.mjs` | 같은 파일과 `package.nls*.json` |
+| 설치·관리 스크립트 | `say "한국어" "English" "日本語"` | 없음 |
+
+- 값의 자리는 번역표에 `{0}`, `{1}`로 기록. 순서 변경 가능
+- 빠진 번역은 한국어로 표시되고 `tests/test_i18n.py`와 확장 단위 시험이 실패
+- AI 지시문과 DB에 저장하는 상태·항목 이름은 한국어 유지. 표시할 때 번역
+- 다른 언어로 시험: `TEAMCODE_TEST_LANG=en node test/run.mjs <VS Code> lang`
+
+## 6. 버전 올리기
 
 1. 같은 번호로 변경: `VERSION`, `pyproject.toml`, `teamcode/__init__.py`, `deploy/sandbox/tools-pom.xml`, `vscode-extension/package.json`, `package-lock.json`, `opencode-plugin/package.json`
 2. `CHANGELOG.md`와 세 언어의 문서 갱신

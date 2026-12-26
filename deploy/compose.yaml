@@ -29,6 +29,7 @@ x-app: &app
     TEAMCODE_EXTERNAL: ${TEAMCODE_EXTERNAL:-off}          # 외부 AI 전송 허용. 변경은 teamcode.sh external
     TEAMCODE_RUNNER: /run/runner/runner.sock
     TEAMCODE_HOST: 0.0.0.0
+    TEAMCODE_LANG: ${TEAMCODE_LANG:-ko}                   # 기본 언어. 변경은 teamcode.sh lang
     TZ: ${TEAMCODE_TZ:-Asia/Seoul}
     TEAMCODE_ACCESS: ${TEAMCODE_ACCESS:-vpn}              # 안내 문구용. 실제 제한은 허용 대역으로 적용
     TEAMCODE_ALLOWED: ${TEAMCODE_VPN_NETWORKS}${TEAMCODE_VPN_NETWORKS:+,} ${TEAMCODE_SUBNET}.128/26

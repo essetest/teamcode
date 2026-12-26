@@ -5,7 +5,7 @@ $rc = $LASTEXITCODE
 $f = "$StateDir\llama.pid"
 if ((Test-Path $f) -and (Get-Content $f)) {
     $p = Get-Process -Id (Get-Content $f) -ErrorAction SilentlyContinue
-    if ($p -and $p.Path -eq $Server) { Stop-Process $p; Write-Host "종료: 모델 서버" }
+    if ($p -and $p.Path -eq $Server) { Stop-Process $p; Write-Host (T "종료: 모델 서버" "Stopped: model server" "終了: モデルサーバー") }
     Clear-Content $f
 }
 exit $rc

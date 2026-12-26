@@ -4,6 +4,7 @@ import * as vscode from "vscode";
 import { git } from "./git";
 import { Finding } from "./gateway";
 import { Guard, unify } from "./guard";
+import { T } from "./i18n";
 import { countLines, lf, unified } from "./text";
 
 export type EditState = "pending" | "accepted" | "rejected" | "undone";
@@ -15,7 +16,7 @@ export interface Edit { id: string; sid: string; rel: string; file: string; befo
   /** 이 수정으로 새로 생긴 보안약점과, 조언 뒤 AI 가 해결한 건수. */
   weak?: Finding[]; fixed?: number }
 export interface Past { id: number; title: string; lesson: string | null; kind: string }
-export interface EditView { id: string; path: string; kind: "수정" | "새 파일" | "삭제"; add: number; del: number; state: EditState; past?: Past[]; weak?: Pick<Finding, "item" | "level" | "line" | "fix">[]; fixed?: number }
+export interface EditView { id: string; path: string; kind: string; add: number; del: number; state: EditState; past?: Past[]; weak?: Pick<Finding, "item" | "level" | "line" | "fix">[]; fixed?: number }
 
 export const SCHEME = "teamcode-edit";
 const MAX = 2_000_000;
@@ -50,7 +51,7 @@ export class Edits implements vscode.TextDocumentContentProvider {
   get(id: string): Edit | undefined { return this.list.find(e => e.id === id); }
   diff(e: Edit): string { return unified(e.rel, e.before, e.after); }
   view(e: Edit): EditView {
-    return { id: e.id, path: e.rel, kind: e.before === null ? "새 파일" : e.after === null ? "삭제" : "수정", ...countLines(this.diff(e)), state: e.state, past: e.past,
+    return { id: e.id, path: e.rel, kind: e.before === null ? T("새 파일") : e.after === null ? T("삭제") : T("수정"), ...countLines(this.diff(e)), state: e.state, past: e.past,
       weak: e.weak?.map(({ item, level, line, fix }) => ({ item, level, line, fix })), fixed: e.fixed };
   }
 
@@ -74,9 +75,9 @@ export class Edits implements vscode.TextDocumentContentProvider {
 
   /** 반환: 후속 지시로 대체된 이전 수정안. */
   async propose(sid: string, input: string, make: (old: string | null) => string | null): Promise<{ edit: Edit; replaced?: Edit }> {
-    if (!vscode.workspace.isTrusted) throw new Error("신뢰하지 않은 폴더: 수정 차단");
+    if (!vscode.workspace.isTrusted) throw new Error(T("신뢰하지 않은 폴더: 수정 차단"));
     const cur = await this.current(input), after = make(cur.text);
-    if (after === cur.text) throw new Error("변경 내용 없음");
+    if (after === cur.text) throw new Error(T("변경 내용 없음"));
     const old = this.pending().find(e => e.file === cur.file);
     if (old && old.sid === sid) {
       old.after = after;
@@ -96,16 +97,16 @@ export class Edits implements vscode.TextDocumentContentProvider {
     const e = this.get(id);
     if (!e) return;
     const u = (side: string) => vscode.Uri.from({ scheme: SCHEME, path: "/" + e.rel, query: new URLSearchParams({ id, side, v: String(e.after?.length ?? 0) }).toString() });
-    await vscode.commands.executeCommand("vscode.diff", u("before"), u("after"), `${path.basename(e.rel)} (AI 수정안)`, { preview: true });
+    await vscode.commands.executeCommand("vscode.diff", u("before"), u("after"), T`${path.basename(e.rel)} (AI 수정안)`, { preview: true });
   }
 
   /** 수락. 수정안 작성 이후 파일이 바뀌었으면 덮어쓰지 않고 오류. */
   async accept(id: string): Promise<Edit> {
     const e = this.get(id);
-    if (!e || e.state !== "pending") throw new Error("이미 처리한 수정안");
-    if (!vscode.workspace.isTrusted) throw new Error("신뢰하지 않은 폴더: 수정 차단");
+    if (!e || e.state !== "pending") throw new Error(T("이미 처리한 수정안"));
+    if (!vscode.workspace.isTrusted) throw new Error(T("신뢰하지 않은 폴더: 수정 차단"));
     this.guard().resolve(e.file);                                    // 수정안 작성 후 링크로 바뀐 경우 차단
-    if (await readText(e.file) !== e.before) throw new Error(`${e.rel}: 수정안 작성 후 파일이 변경됨. 다시 요청 필요`);
+    if (await readText(e.file) !== e.before) throw new Error(T`${e.rel}: 수정안 작성 후 파일이 변경됨. 다시 요청 필요`);
     e.written = await write(e.file, e.after);
     e.state = "accepted";
     this.changed.fire([e]);
@@ -114,7 +115,7 @@ export class Edits implements vscode.TextDocumentContentProvider {
 
   reject(id: string): Edit {
     const e = this.get(id);
-    if (!e || e.state !== "pending") throw new Error("이미 처리한 수정안");
+    if (!e || e.state !== "pending") throw new Error(T("이미 처리한 수정안"));
     e.state = "rejected";
     this.changed.fire([e]);
     return e;
@@ -138,14 +139,14 @@ async function write(file: string, text: string | null): Promise<string | null> 
   const uri = vscode.Uri.file(file), we = new vscode.WorkspaceEdit();
   if (text === null) {
     we.deleteFile(uri);
-    if (!await vscode.workspace.applyEdit(we)) throw new Error("파일 삭제 실패");
+    if (!await vscode.workspace.applyEdit(we)) throw new Error(T("파일 삭제 실패"));
     return null;
   }
   let exists = true;
   try { await vscode.workspace.fs.stat(uri); } catch { exists = false; }
   if (!exists) {
     we.createFile(uri, { overwrite: false });
-    if (!await vscode.workspace.applyEdit(we)) throw new Error("파일 생성 실패");
+    if (!await vscode.workspace.applyEdit(we)) throw new Error(T("파일 생성 실패"));
   }
   const doc = await vscode.workspace.openTextDocument(uri), dirty = doc.isDirty;
   const body = new vscode.WorkspaceEdit();
@@ -153,7 +154,7 @@ async function write(file: string, text: string | null): Promise<string | null> 
   if (!exists && process.platform === "win32" && vscode.workspace.getConfiguration("files", uri).get("eol") === "auto"
       && await git(vscode.workspace.getWorkspaceFolder(uri)?.uri.fsPath ?? path.dirname(file), "config", "core.autocrlf") !== "true") body.set(uri, [vscode.TextEdit.setEndOfLine(vscode.EndOfLine.LF)]);
   body.replace(uri, new vscode.Range(0, 0, doc.lineCount, 0), text);
-  if (!await vscode.workspace.applyEdit(body)) throw new Error("파일 수정 실패");
-  if (!dirty && !await doc.save()) throw new Error("파일 저장 실패");          // 사용자가 편집 중이던 파일은 저장하지 않음
+  if (!await vscode.workspace.applyEdit(body)) throw new Error(T("파일 수정 실패"));
+  if (!dirty && !await doc.save()) throw new Error(T("파일 저장 실패"));          // 사용자가 편집 중이던 파일은 저장하지 않음
   return lf(doc.getText());                                                    // 저장 시 자동 정렬 결과까지 포함
 }

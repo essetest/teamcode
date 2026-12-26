@@ -43,16 +43,20 @@ def git_history(repo: dict, since: str, limit: int, pattern: str = FIX) -> dict:
 
 
 COLUMNS = {"번호": "ref", "제목": "title", "증상": "symptom", "원인": "cause", "조치": "action", "파일": "files", "일자": "when"}
+HEADERS = {"번호": ("number", "番号"), "제목": ("title", "タイトル"), "증상": ("symptom", "症状"), "원인": ("cause", "原因"), "조치": ("action", "対処"),
+           "파일": ("files", "ファイル"), "일자": ("date", "日付")}            # 영어·일본어 열 이름
 
 
 def incidents(repo: dict, file: str) -> int:
-    """결함·장애 대장 CSV 등록. 첫 줄: 번호,제목,증상,원인,조치,파일,일자 (번호·제목·조치 필수, 파일은 ; 구분)."""
+    """결함·장애 대장 CSV 등록. 첫 줄: 번호,제목,증상,원인,조치,파일,일자 (번호·제목·조치 필수, 파일은 ; 구분). 영어·일본어 열 이름도 가능(HEADERS)."""
     raw = open(file, "rb").read()
-    try:
-        text = raw.decode("utf-8-sig")
-    except UnicodeDecodeError:                  # 한글 Excel 기본 저장 형식
-        text = raw.decode("cp949")
-    reader = csv.DictReader(text.splitlines(keepends=True))
+    korean = {name: ko for ko, names in HEADERS.items() for name in (ko, *names)}
+    for code in ("utf-8-sig", "cp949", "cp932"):          # 뒤의 2개는 한국어·일본어 Excel 의 기본 저장 형식
+        text = raw.decode(code, errors="replace")
+        reader = csv.DictReader(text.splitlines(keepends=True))
+        reader.fieldnames = [korean.get(x.strip().lower(), x) for x in reader.fieldnames or []]
+        if "번호" in reader.fieldnames and "\ufffd" not in text:
+            break
     if missing := {"번호", "제목", "조치"} - set(reader.fieldnames or []):
         raise ValueError(f"CSV 열 없음: {', '.join(sorted(missing))}")
     n = 0

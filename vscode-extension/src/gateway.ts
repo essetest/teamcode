@@ -1,6 +1,7 @@
 // 내부 서버(게이트웨이) 호출과 작업 기록 전송
 import { randomUUID } from "node:crypto";
 import * as vscode from "vscode";
+import { lang, T } from "./i18n";
 import { Collector, Msg } from "./text";
 
 /** 접속한 구성원. 0.0.5 이하 서버에는 없는 기능이므로 사람으로 처리. */
@@ -75,7 +76,7 @@ export class Gateway {
 
   async connect(url: string, key: string): Promise<void> {
     const u = new URL(url.trim());
-    if (u.protocol !== "http:" && u.protocol !== "https:") throw new Error("http 또는 https 주소 필요");
+    if (u.protocol !== "http:" && u.protocol !== "https:") throw new Error(T("http 또는 https 주소 필요"));
     const next = { url: u.origin + u.pathname.replace(/\/+$/, ""), key: key.trim() };
     const old = this.conn;
     this.conn = next;
@@ -84,21 +85,21 @@ export class Gateway {
   }
 
   private async send(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<Response> {
-    if (!this.conn) throw new Error("서버 연결 필요. 명령 팔레트에서 'Team Code: 서버 연결' 실행");
+    if (!this.conn) throw new Error(T("서버 연결 필요. 명령 팔레트에서 'Team Code: 서버 연결' 실행"));
     let r: Response;
     try {
       r = await fetch(this.conn.url + path, { method, signal, redirect: "error",
-        headers: { Authorization: `Bearer ${this.conn.key}`, ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
+        headers: { Authorization: `Bearer ${this.conn.key}`, "X-TeamCode-Lang": lang, ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
         body: body === undefined ? undefined : JSON.stringify(body) });
     } catch (e) {
       if (signal?.aborted) throw e;
-      throw new Error(`서버 접속 실패 (${this.conn.url}): ${(e as { cause?: Error }).cause?.message ?? (e as Error).message}`);
+      throw new Error(T`서버 접속 실패 (${this.conn.url}): ${(e as { cause?: Error }).cause?.message ?? (e as Error).message}`);
     }
     if (!r.ok) {
       const text = await r.text();
       let detail = text;
       try { const d = JSON.parse(text).detail; detail = Array.isArray(d) ? d.map((x: { loc?: unknown[]; msg: string }) => `${(x.loc ?? []).slice(1).join(".")}: ${x.msg}`).join(", ") : String(d); } catch { /* JSON 이 아닌 오류 본문 */ }
-      throw new HttpError(r.status, `서버 응답 ${r.status}: ${(detail || r.statusText).slice(0, 600)}`);
+      throw new HttpError(r.status, T`서버 응답 ${r.status}: ${(detail || r.statusText).slice(0, 600)}`);
     }
     return r;
   }
@@ -176,8 +177,8 @@ export class Recorder {
         this.waiting.get(j.id)?.(r);
       } catch (e) {
         const st = e instanceof HttpError ? e.status : 0;
-        if (![400, 404, 409, 413, 422].includes(st)) { this.log.warn(`기록 전송 보류 ${this.jobs.length}건: ${(e as Error).message}`); return; }
-        this.log.error(`기록 폐기 ${j.path}: ${(e as Error).message}`);           // 재전송해도 같은 결과인 오류
+        if (![400, 404, 409, 413, 422].includes(st)) { this.log.warn(T`기록 전송 보류 ${this.jobs.length}건: ${(e as Error).message}`); return; }
+        this.log.error(T`기록 폐기 ${j.path}: ${(e as Error).message}`);           // 재전송해도 같은 결과인 오류
       }
       await this.state.update("teamcode.outbox", this.jobs.slice(1));
     }
