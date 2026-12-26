@@ -34,7 +34,7 @@
 ```bash
 scripts/build-images.sh sandbox     # 검증용 이미지
 scripts/dev.sh setup                # 가상환경, 시험용 DB, 예제 저장소
-scripts/dev.sh test                 # 서버 시험 235개, 약 3분. 모델 불필요
+scripts/dev.sh test                 # 서버 시험 236개, 약 3분. 모델 불필요
 scripts/dev.sh test tests/test_team.py
 scripts/dev.sh gateway              # 시험용 서버 http://127.0.0.1:8000
 scripts/dev.sh stop

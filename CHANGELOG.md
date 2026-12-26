@@ -4,6 +4,12 @@
 
 ## English
 
+### 0.1.5 (2026-12-26)
+
+- Fixed: when two tasks on the same repository started at the same time, one of them failed
+- `teamcode.sh backup` now includes the administrator key file
+- Documented what to do when an image download hangs on a Mac
+
 ### 0.1.4 (2026-12-26)
 
 - Windows: the web interface now opens even if the API key cannot be copied, for example while the screen is locked
@@ -47,6 +53,12 @@ Security release. Upgrade from 0.1.1 is recommended.
 
 ## 日本語
 
+### 0.1.5（2026-12-26）
+
+- 修正: 同じリポジトリの作業が 2 件同時に始まると、1 件が失敗する問題
+- `teamcode.sh backup` に管理者キーのファイルが含まれるようになりました
+- Mac でイメージのダウンロードが進まない場合の対処を文書に追加しました
+
 ### 0.1.4（2026-12-26）
 
 - Windows: 画面ロック中などで API キーをコピーできない場合でも、Web 画面が開くようになりました
@@ -89,6 +101,12 @@ Security release. Upgrade from 0.1.1 is recommended.
 - AI メンバー: サーバー、VS Code、MCP 経由
 
 ## 한국어
+
+### 0.1.5 (2026-12-26)
+
+- 수정: 같은 저장소의 작업 2건이 동시에 시작되면 1건이 실패하던 문제
+- `teamcode.sh backup`에 관리자 키 파일 포함
+- Mac에서 이미지 내려받기가 멈출 때의 조치를 문서에 추가
 
 ### 0.1.4 (2026-12-26)
 

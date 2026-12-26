@@ -249,7 +249,7 @@ backup() {
   local d; d=${1:-$H/backups}; (umask 077; mkdir -p "$d"); d=$(cd "$d" && pwd)/$(date +%Y%m%d-%H%M%S); (umask 077; mkdir -p "$d")
   compose exec -T db pg_dump -U teamcode -Fc teamcode > "$d/db.dump"
   compose exec -T db pg_restore -l < "$d/db.dump" > /dev/null || die "DB 백업 확인 실패: $d"
-  cp -r "$H/config" "$H/.env" "$H/secrets.env" "$H/tls" "$(rel)/VERSION" "$d/"; cp -r "$H/models/lora" "$d/lora"
+  cp -r "$H/config" "$H/.env" "$H/secrets.env" "$H/tls" "$(rel)/VERSION" "$d/"; [[ ! -f $H/key ]] || cp "$H/key" "$d/"; cp -r "$H/models/lora" "$d/lora"
   [[ ! -d $H/ide ]] || cp -r "$H/ide" "$d/ide"
   if compose ps -q git 2>/dev/null | grep -q .; then     # 복사 중 변경 방지: Git 서버를 잠시 중지
     compose stop -t 20 git >/dev/null 2>&1

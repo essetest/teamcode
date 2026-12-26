@@ -2,7 +2,7 @@
 
 VS Code extension for [TeamCode](https://github.com/essetest/teamcode), an AI development environment that keeps your team's know-how even when you change the model. It needs your own TeamCode server. The interface is in Korean.
 
-- Install: `code --install-extension team-code-0.1.4.vsix`
+- Install: `code --install-extension team-code-0.1.5.vsix`
 - Connect: F1 → `Team Code: 서버 연결` (Connect to server) → server address and API key. Connect to the VPN first if the server is VPN only
 - Network: the extension contacts only the server you enter. It also downloads the OpenCode program from that server
 - Manual: [English](https://github.com/essetest/teamcode/blob/main/docs/en/usage.md) | [日本語](https://github.com/essetest/teamcode/blob/main/docs/ja/usage.md) | [한국어](https://github.com/essetest/teamcode/blob/main/docs/ko/usage.md)

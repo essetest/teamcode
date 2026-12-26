@@ -3,7 +3,9 @@
 import hashlib
 import os
 import subprocess
+import time
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -310,3 +312,23 @@ def test_stop_on_repeated_error(env):
     with pytest.raises(agent.Stop):
         a._failed("오류 3")
     a.ws.discard()
+
+
+def test_fetch_at_the_same_time(env, monkeypatch):
+    """같은 저장소의 작업이 동시에 시작해도 사본 갱신은 하나씩. Git 은 설정 파일이 잠겨 있으면 기다리지 않고 실패."""
+    repo, real, running, most = env["repo"], gitops._git, [], []
+
+    def slow(args, *a, **k):
+        if "set-url" not in args:
+            return real(args, *a, **k)
+        running.append(1)
+        most.append(len(running))
+        time.sleep(0.05)
+        try:
+            return real(args, *a, **k)
+        finally:
+            running.pop()
+    monkeypatch.setattr(gitops, "_git", slow)
+    with ThreadPoolExecutor(4) as pool:
+        assert len({f.result() for f in [pool.submit(gitops.fetch, repo) for _ in range(8)]}) == 1
+    assert len(most) == 8 and max(most) == 1

@@ -84,7 +84,7 @@ TEAMCODE_LLM_URL=http://<アドレス>:<ポート> TEAMCODE_LLM_KEY=<キー> scr
 
 ### 2.5 VS Code を接続する
 
-1. 拡張機能ビュー → `...` → VSIX からのインストール → `vscode-extension/team-code-0.1.4.vsix`
+1. 拡張機能ビュー → `...` → VSIX からのインストール → `vscode-extension/team-code-0.1.5.vsix`
 2. F1 → `Team Code: 서버 연결`（サーバー接続） → `http://127.0.0.1:18000` → API キーを入力
 3. API キーは `~/teamcode/teamcode.sh key` で確認できます
 
@@ -351,6 +351,7 @@ teamcode.sh restore /backup/teamcode/<日付>    # DB と内蔵 Git を置き換
 | Windows: ポート 18080 が使用中 | `settings.local.ps1` の `$LlmPort` を別の番号にします。`~/teamcode/.env` の `TEAMCODE_LLM_URL` も同じ番号に変え、`teamcode.sh up` を実行します |
 | Windows: API キーがコピーされない | 画面ロックを解除してやり直すか、WSL で `~/teamcode/teamcode.sh key` を実行します |
 | Mac: モデルが 404 | `site.yaml` の `model.name` とモデルのフォルダー名を比べます |
+| Mac: イメージのダウンロードが進まない | Docker がログイン情報の取得を待っている可能性があります。`Ctrl+C` のあと `DOCKER_CONFIG=$(mktemp -d) docker pull <止まったイメージ>` でログインなしに取得し、もう一度実行します |
 | 作業が待機のまま進まない | `teamcode.sh logs worker runner` |
 | 依存ライブラリを取得できない | ネットワークまたは社内の Maven リポジトリを確認し、`teamcode.sh admin repo-warm <リポジトリ>` を実行します |
 | OpenCode が起動しない | 内蔵エンジンに自動で切り替わります。原因は VS Code の出力パネルの Team Code で確認できます |

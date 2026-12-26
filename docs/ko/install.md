@@ -83,7 +83,7 @@ TEAMCODE_LLM_URL=http://<주소>:<포트> TEAMCODE_LLM_KEY=<키> scripts/pc-setu
 
 ### 2.5 VS Code 연결
 
-1. 확장 화면 → `...` → VSIX에서 설치 → `vscode-extension/team-code-0.1.4.vsix`
+1. 확장 화면 → `...` → VSIX에서 설치 → `vscode-extension/team-code-0.1.5.vsix`
 2. F1 → `Team Code: 서버 연결` → `http://127.0.0.1:18000` → API 키 입력
 3. API 키 확인: `~/teamcode/teamcode.sh key`
 
@@ -350,6 +350,7 @@ teamcode.sh restore /backup/teamcode/<날짜>   # DB와 내부 Git 교체. 실�
 | Windows: 18080 포트 사용 중 | `settings.local.ps1`의 `$LlmPort`를 다른 번호로 변경. `~/teamcode/.env`의 `TEAMCODE_LLM_URL`도 같은 번호로 변경 → `teamcode.sh up` |
 | Windows: API 키 복사 안 됨 | 화면 잠금 해제 후 다시 실행, 또는 WSL에서 `~/teamcode/teamcode.sh key` |
 | Mac: 모델 404 | `site.yaml`의 `model.name`과 모델 폴더 이름 비교 |
+| Mac: 이미지 내려받기가 진행 없이 멈춤 | Docker 로그인 정보 조회가 응답하지 않는 상태일 수 있음. `Ctrl+C` → `DOCKER_CONFIG=$(mktemp -d) docker pull <멈춘 이미지>`로 로그인 없이 내려받은 뒤 다시 실행 |
 | 작업이 계속 대기 | `teamcode.sh logs worker runner` |
 | 의존성 수집 실패 | 네트워크 또는 사내 Maven 저장소 확인 → `teamcode.sh admin repo-warm <저장소>` |
 | OpenCode 시작 실패 | 내장 엔진으로 자동 전환. 원인은 VS Code 출력 창의 Team Code |

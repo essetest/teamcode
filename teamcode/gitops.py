@@ -4,6 +4,7 @@
 샌드박스 안 코드가 .git/config 를 바꿔 호스트에서 명령을 실행하는 경로를 차단하기 위함.
 샌드박스 안 코드가 하위 폴더에 새로 만든 .git 도 Git 실행 전에 제거(_scrub).
 """
+import fcntl
 import os
 import shutil
 import stat
@@ -37,13 +38,15 @@ def mirror_path(repo: dict) -> Path:
 
 
 def fetch(repo: dict) -> str:
-    """사본 생성·갱신 후 기준 브랜치의 최신 커밋 반환."""
+    """사본 생성·갱신 후 기준 브랜치의 최신 커밋 반환. 같은 저장소의 작업이 동시에 시작해도 하나씩 갱신."""
     path = mirror_path(repo)
-    if not path.exists():
-        _git(["clone", "--mirror", "--", repo["git_url"], str(path)])
-    else:
-        _git(["--git-dir", str(path), "remote", "set-url", "origin", repo["git_url"]])     # 등록 주소 변경 반영
-        _git(["--git-dir", str(path), "fetch", "--prune", "--quiet", "origin"])
+    with open(path.with_name(path.name + ".lock"), "w") as lock:       # Git 은 설정 파일이 잠겨 있으면 기다리지 않고 실패
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if not path.exists():
+            _git(["clone", "--mirror", "--", repo["git_url"], str(path)])
+        else:
+            _git(["--git-dir", str(path), "remote", "set-url", "origin", repo["git_url"]])     # 등록 주소 변경 반영
+            _git(["--git-dir", str(path), "fetch", "--prune", "--quiet", "origin"])
     return rev(repo, repo["branch"])
 
 
