@@ -25,7 +25,17 @@
 
 ## 빠른 시작
 
-필요: Docker, 인터넷 연결(최초 이미지 생성), 여유 디스크 20GB, 연결할 AI 1개 이상(로컬 AI 또는 외부 서비스의 API 키)
+최소 환경 (외부 AI 또는 다른 장비의 모델을 사용하는 경우, 1~3명)
+
+| | Linux 서버 | Windows PC | Mac |
+| --- | --- | --- | --- |
+| 운영체제 | Ubuntu 24.04 | Windows 11 23H2 이상, WSL2 Ubuntu | Apple Silicon, 최신 또는 직전 2개 버전의 macOS |
+| CPU·메모리 | 4코어, 8GB | 4코어, 16GB | 16GB (Docker에 8GB 할당) |
+| 여유 디스크 | 40GB | 40GB | 40GB |
+| 모델도 같은 장비에서 실행 | NVIDIA GPU 24GB, 메모리 32GB, 디스크 80GB | NVIDIA GPU 24GB, 메모리 32GB, 디스크 80GB | 메모리 48GB, 디스크 80GB |
+
+- 공통: Docker, Git, 최초 설치 때 인터넷 연결, 연결할 AI 1개 이상(로컬 AI 또는 외부 서비스의 API 키)
+- 일부는 추정값. 근거와 상세 조건: [최소 환경](docs/ko/install.md#최소-환경)
 
 ```bash
 git clone https://github.com/essetest/teamcode.git
@@ -71,7 +81,7 @@ sudo deploy/teamcode.sh setup --access direct --name teamcode.example.com --allo
 
 ## 현재 상태와 제한
 
-초기 버전(0.1.x). 운영 적용 전 자체 시험 필요
+초기 버전(0.x). 운영 적용 전 자체 시험 필요
 
 - AI 지시문은 한국어로 작성. 답은 선택한 언어로 표시
 - 서버의 자동 검증은 Maven 기반 Java만 지원. VS Code 대화 작업은 언어 제한 없음

@@ -5,12 +5,14 @@ import hashlib
 import ipaddress
 import json
 import logging
+import os
 import re
 import secrets
 import time
 from collections import defaultdict
 from datetime import datetime
 from functools import lru_cache
+from html import escape
 from pathlib import Path
 from typing import Literal
 
@@ -1184,12 +1186,19 @@ CSP = (f"default-src 'none'; script-src {_hash('script')}; style-src {_hash('sty
        "base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
 
 
+def install_dir() -> str:
+    """화면의 안내 명령에 쓰는 설치 폴더. 로그인 전에도 보이므로 홈 디렉터리는 계정 이름 대신 ~ 로 표시."""
+    return re.sub(r"^(?:/home/[^/]+|/Users/[^/]+|/root)(?=/)", "~", os.environ.get("TEAMCODE_INSTALL_DIR") or "~/teamcode").rstrip("/")
+
+
 @lru_cache
 def web_page(lang: str) -> str:
     """언어별 화면. 번역문은 실행되지 않는 자료(application/json)로 넣어 스크립트의 해시가 바뀌지 않음."""
     here = Path(__file__).parent / "translations"
     words = "{}" if lang == "ko" else json.dumps(json.loads((here / f"web.{lang}.json").read_text(encoding="utf-8")), ensure_ascii=False).replace("<", "\\u003c")
-    return (WEB.replace('<html lang="ko">', f'<html lang="{lang}">').replace('<template id="help">', '<template id="help">' + (here / f"help.{lang}.html").read_text(encoding="utf-8"))
+    home = escape(install_dir())
+    guide = (here / f"help.{lang}.html").read_text(encoding="utf-8").replace("{home}", home)
+    return (WEB.replace('<html lang="ko">', f'<html lang="{lang}" data-home="{home}">').replace('<template id="help">', '<template id="help">' + guide)
             .replace('id="l10n">{}<', f'id="l10n">{words}<'))
 
 

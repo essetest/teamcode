@@ -27,7 +27,17 @@
 
 ## クイックスタート
 
-必要なもの: Docker、インターネット接続（初回のイメージ作成時）、20 GB の空きディスク、接続する AI 1 つ以上（ローカル AI または外部サービスの API キー）
+最小環境（外部の AI、または別のマシンのモデルを使う場合、1〜3 名）
+
+| | Linux サーバー | Windows PC | Mac |
+| --- | --- | --- | --- |
+| OS | Ubuntu 24.04 | Windows 11 23H2 以降、WSL2 の Ubuntu | Apple Silicon、最新または直前 2 バージョンの macOS |
+| CPU・メモリ | 4 コア、8 GB | 4 コア、16 GB | 16 GB（Docker に 8 GB を割り当て） |
+| 空きディスク | 40 GB | 40 GB | 40 GB |
+| モデルも同じマシンで動かす場合 | 24 GB の NVIDIA GPU、メモリ 32 GB、ディスク 80 GB | 24 GB の NVIDIA GPU、メモリ 32 GB、ディスク 80 GB | メモリ 48 GB、ディスク 80 GB |
+
+- 共通: Docker、Git、初回インストール時のインターネット接続、接続する AI 1 つ以上（ローカル AI または外部サービスの API キー）
+- 一部は推定値です。根拠と詳しい条件は[最小環境](docs/ja/install.md#最小環境)をご覧ください
 
 ```bash
 git clone https://github.com/essetest/teamcode.git
@@ -73,7 +83,7 @@ sudo deploy/teamcode.sh setup --access direct --name teamcode.example.com --allo
 
 ## 現在の状態と制限
 
-初期バージョン（0.1.x）です。本番で使う前に、必ずご自身の環境でテストしてください。
+初期バージョン（0.x）です。本番で使う前に、必ずご自身の環境でテストしてください。
 
 - AI への指示文は韓国語です。回答は選んだ言語で書かれます
 - サーバーの自動検証は Maven を使う Java のみに対応しています。VS Code のチャット作業には言語の制限がありません

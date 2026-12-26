@@ -5,7 +5,7 @@
 #   setup --pc                                                                   최초 설정: 이 PC 안에서만 접속
 #   access [vpn|direct|local] [옵션은 setup 과 동일]                               접속 방식 확인·변경
 #   up | down | status | logs [서비스] | key                                      시작·중지·상태·기록·관리자 키
-#   url                                                                          접속 주소
+#   url | web                                                                    접속 주소 | 웹 화면 주소·포트와 관리자 키 확인 방법
 #   ai [명령...]                                                                 AI 연결: 로컬·클라우드·OpenRouter·OpenAI 호환 API 중 선택하는 메뉴. 명령 목록: ai --help
 #   lang [ko|en|ja]                                                             기본 언어 확인·변경 (명령 출력, 알림, 자동 교훈). 설치 때 지정: setup --lang
 #   external [on|off]                                                            외부 AI 서비스로의 전송 허용 여부 (기본값 off)
@@ -217,10 +217,20 @@ except e.HTTPError as x: print(x.read().decode())' 2>/dev/null || true)
   [[ $h == *'"model":true'* ]] && say "메인 AI: 연결됨" "Main AI: connected" "メインAI: 接続済み" || say "메인 AI: 연결 안 됨. 사용할 AI 선택: $H/teamcode.sh ai" "Main AI: not connected. Choose an AI: $H/teamcode.sh ai" "メインAI: 未接続。使用するAIの選択: $H/teamcode.sh ai"
   say "주소: $(url)   관리자 키: $H/key 파일" "Address: $(url)   administrator key: file $H/key" "アドレス: $(url)   管理者キー: $H/key ファイル"
 }
+web() {   # 설치와 AI 선택을 마친 뒤 표시: 브라우저로 열 주소와 포트
+  local mode port; mode=$(env_of TEAMCODE_ACCESS) port=$(env_of TEAMCODE_PORT); echo
+  echo "------------------------------------------------------------"
+  say "  웹 화면 주소: $(url)" "  Web UI address: $(url)" "  Web画面のアドレス: $(url)"
+  say "  포트: $port" "  Port: $port" "  ポート: $port"
+  say "  관리자 키: $H/teamcode.sh key 실행 후 나온 값을 로그인 화면에 입력" "  Admin key: run $H/teamcode.sh key and enter the result on the sign-in page" "  管理者キー: $H/teamcode.sh key の結果をログイン画面に入力"
+  if [[ $mode == local ]]; then say "  접속 범위: 이 PC 의 브라우저만 가능. 다른 PC 에서도 접속하려면 $H/teamcode.sh access direct --name <이 PC 의 이름 또는 IP>" "  Who can open it: only browsers on this PC. For other PCs: $H/teamcode.sh access direct --name <name or IP of this PC>" "  接続できる範囲: このPCのブラウザーのみ。他のPCからも接続する場合は $H/teamcode.sh access direct --name <このPCの名前またはIP>"
+  else say "  접속 범위: $(env_of TEAMCODE_VPN_NETWORKS)" "  Who can open it: $(env_of TEAMCODE_VPN_NETWORKS)" "  接続できる範囲: $(env_of TEAMCODE_VPN_NETWORKS)"; fi
+  echo "------------------------------------------------------------"
+}
 ai() {   # 서버에 설치된 명령줄 도구를 최초 관리자 키로 실행
   local tty=(); [[ -t 0 && -t 1 ]] || tty=(-T)
   [[ -s $H/key ]] || die "관리자 키 없음: $H/key. teamcode.sh up 먼저 실행" "No administrator key: $H/key. Run teamcode.sh up first" "管理者キーなし: $H/key。先に teamcode.sh up を実行してください"
-  if (($# == 0)) && [[ -t 0 && -t 1 ]]; then ai_menu; return; fi
+  if (($# == 0)) && [[ -t 0 && -t 1 ]]; then ai_menu; [[ ${TEAMCODE_IN_SETUP:-} == 1 ]] || web; return; fi
   TEAMCODE_KEY=$(cat "$H/key") compose exec ${tty[@]+"${tty[@]}"} -e TEAMCODE_LANG="${L:-ko}" -e TEAMCODE_URL=http://127.0.0.1:8000 -e TEAMCODE_KEY gateway teamcode ai "$@"
 }
 ai_menu() {
@@ -432,7 +442,7 @@ usage() {
   setup --pc                                                                    First setup: this PC only
   access [vpn|direct|local] [same options as setup]                             Show or change how clients connect
   up | down | status | logs [service] | key                                     Start, stop, status, logs, administrator key
-  url                                                                           Address
+  url | web                                                                     Address | web UI address, port and how to see the administrator key
   ai [command...]                                                               AI connections: menu for local, cloud, OpenRouter and OpenAI-compatible APIs. Commands: ai --help
   lang [ko|en|ja]                                                               Show or change the default language (command output, notifications, lessons). During setup: setup --lang
   external [on|off]                                                             Whether sending to external AI services is allowed (default off)
@@ -450,7 +460,7 @@ EOF
   setup --pc                                                                    初期設定: このPC内からのみ接続
   access [vpn|direct|local] [オプションは setup と同じ]                            接続方式の確認・変更
   up | down | status | logs [サービス] | key                                      起動・停止・状態・ログ・管理者キー
-  url                                                                           接続アドレス
+  url | web                                                                     接続アドレス | Web画面のアドレス・ポートと管理者キーの確認方法
   ai [コマンド...]                                                               AI接続: ローカル・クラウド・OpenRouter・OpenAI互換APIのメニュー。一覧: ai --help
   lang [ko|en|ja]                                                               既定の言語の確認・変更 (コマンド出力、通知、教訓)。初期設定時: setup --lang
   external [on|off]                                                             外部AIサービスへの送信を許可するか (既定 off)
@@ -467,7 +477,7 @@ EOF
 }
 c=${1:-}; [[ $# -gt 0 ]] && shift
 case $c in
-  setup|access|up|status|backup|restore|upgrade|rollback|admin|url|ai|external|lang) "$c" "$@" ;;
+  setup|access|up|status|backup|restore|upgrade|rollback|admin|url|web|ai|external|lang) "$c" "$@" ;;
   down) compose stop ;;                                 # 컨테이너만 중지. 데이터 유지
   logs) compose logs -f --tail 100 "$@" ;;
   key) cat "$H/key" ;;

@@ -27,7 +27,17 @@ An AI development environment that keeps your team's know-how, even when you cha
 
 ## Quick start
 
-You need Docker, internet access for the first image build, 20 GB of free disk space and at least one AI to connect (a local AI, or an API key for an external service).
+Minimum requirements when you use an external AI or a model on another machine, for one to three people:
+
+| | Linux server | Windows PC | Mac |
+| --- | --- | --- | --- |
+| Operating system | Ubuntu 24.04 | Windows 11 23H2 or later, WSL2 with Ubuntu | Apple Silicon, the latest macOS or one of the two versions before it |
+| CPU and memory | 4 cores, 8 GB | 4 cores, 16 GB | 16 GB (8 GB given to Docker) |
+| Free disk space | 40 GB | 40 GB | 40 GB |
+| Model on the same machine | NVIDIA GPU with 24 GB, 32 GB of memory, 80 GB of disk | NVIDIA GPU with 24 GB, 32 GB of memory, 80 GB of disk | 48 GB of memory, 80 GB of disk |
+
+- All: Docker, Git, internet access for the first installation, and at least one AI to connect (a local AI, or an API key for an external service)
+- Some of these numbers are estimates. For the details and where they come from, see [Minimum requirements](docs/en/install.md#minimum-requirements)
 
 ```bash
 git clone https://github.com/essetest/teamcode.git
@@ -73,7 +83,7 @@ sudo deploy/teamcode.sh setup --access direct --name teamcode.example.com --allo
 
 ## Status and limitations
 
-TeamCode is an early version (0.1.x). Test it yourself before relying on it in production.
+TeamCode is an early version (0.x). Test it yourself before relying on it in production.
 
 - AI prompts are written in Korean. The AI answers in the language you choose
 - Automatic verification on the server supports Java with Maven only. Chat work in VS Code has no language restriction

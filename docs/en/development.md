@@ -36,7 +36,7 @@ You need Linux, WSL or a Mac, Python 3.12 or later, Docker, Git and internet acc
 ```bash
 scripts/build-images.sh sandbox     # images for verification
 scripts/dev.sh setup                # virtual environment, test database, sample repository
-scripts/dev.sh test                 # 297 server tests, about 4 minutes, no model needed
+scripts/dev.sh test                 # 301 server tests, about 4 minutes, no model needed
 scripts/dev.sh test tests/test_team.py
 scripts/dev.sh gateway              # test server at http://127.0.0.1:8000
 scripts/dev.sh stop

@@ -15,14 +15,49 @@
 | Team without a VPN | [Server installation](#3-server-installation), direct access | Everyone, or the networks you allow |
 | Network without internet access | [Offline bundle](#7-offline-bundle), then server installation | Either of the two modes above |
 
-### Requirements
+### Minimum requirements
 
-| Target | Requirements |
+When you connect an external AI or a model server on another machine. No GPU is needed.
+
+| Item | Linux server | Windows PC | Mac |
+| --- | --- | --- | --- |
+| Operating system | Ubuntu 24.04 LTS (64-bit x86) | Windows 11 23H2 or later, Pro, Enterprise or Education, with WSL 2.1.5 or later and Ubuntu 24.04 | Apple Silicon (M1 or later). The latest macOS or one of the two versions before it |
+| Docker | Docker Engine with the Compose plugin | Docker Desktop with WSL integration enabled | Docker Desktop |
+| CPU | 4 cores | 4 cores, virtualization enabled | Any. Give Docker Desktop at least 4 CPUs |
+| Memory | 8 GB | 16 GB | 16 GB. Give Docker Desktop 8 GB |
+| Free disk space | 40 GB SSD | 40 GB SSD | 40 GB |
+
+- All: Git, VS Code 1.106 or later, and internet access for the first installation (not needed with the [offline bundle](#7-offline-bundle))
+- These minimums are for one to three people. For a team of about ten, we recommend 8 cores, 32 GB of memory and a 200 GB SSD
+- With fewer than 4 CPUs, the code verification container does not start. Set `sandbox.cpus` in `config/site.yaml` to the number of CPUs or less
+- On a Linux machine with 8 GB of memory, or a PC with 16 GB (WSL uses half of it, 8 GB, by default), add the lines below to `config/site.yaml` and run `teamcode.sh up`, so that code verification does not use up the memory. New Mac installations already limit it. If the file already has a `sandbox` section, edit that section instead
+
+```yaml
+sandbox:
+  concurrency: 1
+  memory: 4g
+```
+
+When the model runs on the same machine (for a 27B to 30B model at 4 bits, in addition to the table above):
+
+| Item | Linux server | Windows PC | Mac |
+| --- | --- | --- | --- |
+| GPU | NVIDIA with 24 GB or more, and the NVIDIA Container Toolkit | NVIDIA with 24 GB or more | Built-in GPU, with oMLX installed |
+| Memory | 32 GB | 32 GB | 48 GB (unified memory) |
+| Free disk space | 80 GB SSD | 80 GB SSD | 80 GB |
+
+- 24 GB of GPU memory is for one request at a time with a context of 65536. On a Linux server, set `SLOTS=1` and `CTX=65536` in `.env`. The defaults (5 requests at once, a total context of 327680) need a larger GPU
+- The semantic search model (`--embed`) runs on the CPU. We recommend 2 GB of extra memory for it
+- Not supported: Intel Macs, a Mac as a server for several people, Docker Desktop on Windows Server
+
+Where these numbers come from:
+
+| Source | Details |
 | --- | --- |
-| Windows PC | WSL2 with Ubuntu, Docker Desktop with WSL integration enabled, 20 GB of free disk space. For local models, an NVIDIA GPU with 24 GB or more |
-| Mac | Apple Silicon, Docker Desktop, 40 GB of free disk space including the model. For a 30B model, 48 GB of memory and oMLX. Intel Macs are not supported |
-| Server | Ubuntu 24.04, Docker with the Compose plugin. For local models, an NVIDIA GPU and the NVIDIA Container Toolkit |
-| All | VS Code 1.106 or later, Git |
+| Measured (Linux, 0.2.1) | All server containers together use about 250 MB of memory when idle. The disk holds about 15 GB right after installation (images, build cache and source) |
+| Machines we tested | Linux with 4 cores and 16 GB, no GPU. Windows with an RTX 5090 32 GB and 128 GB of memory. Mac with an M5 Pro and 48 GB, 8 GB given to Docker |
+| Estimated | Everything below those machines. We calculated it from the default limit of one verification (4 CPUs, 8 GB of memory) and the size of the models. We have not tested machines of that size |
+| External | The Windows and macOS versions follow the Docker Desktop requirements ([Windows](https://docs.docker.com/desktop/setup/install/windows-install/), [Mac](https://docs.docker.com/desktop/setup/install/mac-install/)) |
 
 All server programs run in Docker containers. The one exception is the model server on a Mac, which runs directly on macOS because containers cannot use the Mac GPU.
 
@@ -41,6 +76,7 @@ scripts/pc-setup.sh --embed
 - The script builds the images, creates the settings, starts TeamCode and checks the connection. Running it again keeps your settings and know-how
 - The installer first asks for the language: Korean, English or Japanese. To set it directly, use `scripts/pc-setup.sh --lang en`. To change it later: `~/teamcode/teamcode.sh lang en`
 - At the end it asks `Which AI do you want to connect to?`. Choose one as described in [section 6](#6-connect-an-ai-required)
+- When it finishes, it shows the address and port of the web interface and how to see the administrator key. To see them again: `~/teamcode/teamcode.sh web`
 - If you use the model server in 2.2 or 2.3, press Enter to skip the menu and then start the model server. Until then, `Main AI: not connected` is normal
 - If you only use Ollama, LM Studio, cloud AI or OpenRouter, skip 2.2 to 2.4
 - To apply source changes: `scripts/pc-setup.sh --rebuild`
@@ -88,7 +124,7 @@ TEAMCODE_LLM_URL=http://<address>:<port> TEAMCODE_LLM_KEY=<key> scripts/pc-setup
 
 ### 2.5 Connect VS Code
 
-1. Extensions view → `...` → Install from VSIX → `vscode-extension/team-code-0.2.0.vsix`
+1. Extensions view → `...` → Install from VSIX → `vscode-extension/team-code-0.2.1.vsix`
 2. F1 → `Team Code: Connect to server` → `http://127.0.0.1:18000` → enter the API key
 3. Show the API key with `~/teamcode/teamcode.sh key`. This is the key for TeamCode, not for an AI service
 4. If a message says that the main AI is not connected, choose `AI Connection Settings`
@@ -129,6 +165,7 @@ Start and check
 /srv/teamcode/teamcode.sh up
 /srv/teamcode/teamcode.sh ai          # choose an AI (required). See section 6
 /srv/teamcode/teamcode.sh status      # check for Main AI: connected
+/srv/teamcode/teamcode.sh web         # address and port of the web interface
 /srv/teamcode/teamcode.sh key
 ```
 
@@ -263,7 +300,7 @@ teamcode.sh ai
 After you choose a number:
 
 1. Choose the service, then enter its address and API key. The key is not shown while you type
-2. Choose a model from the list the service returns. Enter a number, or a word to search for
+2. Choose a model from the list the service returns. It shows 20 at a time: `n` for the next page, `p` for the previous page. You can enter a number from any page, or a word to search for. `a` goes back to the full list
 3. TeamCode tests the model by asking for a reply and a tool call. A model that cannot call tools can answer questions, but edits may fail
 4. Choose who uses it: the main AI, the know-how AI or an AI teammate
 5. For an external service, choose the repositories it may receive

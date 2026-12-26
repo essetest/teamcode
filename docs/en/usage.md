@@ -42,7 +42,7 @@ Korean, English and Japanese are available. Each person can choose their own.
 | Where | How |
 | --- | --- |
 | VS Code | Open Settings (Ctrl+,), search for `teamcode.language`, choose `auto`, `ko`, `en` or `ja`, and reload the window. `auto` (default) follows the display language of VS Code |
-| Web interface | Choose from the language list at the end of the menu. It is saved in this browser |
+| Web interface | Choose from the language list at the top right. It is saved in this browser |
 | `teamcode` command | Environment variable `TEAMCODE_LANG=ko`, `en` or `ja` |
 | Messengers and server commands | The default language of the server, set by the administrator. See the [administration manual](admin.md#10-display-language) |
 
@@ -121,6 +121,7 @@ You need to open a repository that is registered on the server. The members are 
 
 | Menu | Purpose |
 | --- | --- |
+| Home | Main AI status, tasks to review, know-how to check, recent tasks |
 | `New task`, `Tasks` | Assign work to the server, see verification results, approve or reject |
 | `Ask` | Questions answered from the registered repositories |
 | `Know-how` | Search cases, correct lessons, handle entries that need review, add and approve rules |

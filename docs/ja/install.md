@@ -15,14 +15,49 @@
 | VPN がないチーム | [サーバーへのインストール](#3-サーバーへのインストール)、直接接続 | すべて、または許可したネットワーク |
 | インターネットに接続できない閉域網 | [オフラインバンドル](#7-オフラインバンドル)を作成してサーバーにインストール | 上の 2 つの方式から選択 |
 
-### 必要なもの
+### 最小環境
 
-| 対象 | 条件 |
+外部の AI、または別のマシンのモデルサーバーに接続する場合です。GPU は不要です。
+
+| 項目 | Linux サーバー | Windows PC | Mac |
+| --- | --- | --- | --- |
+| OS | Ubuntu 24.04 LTS（64 ビット x86） | Windows 11 23H2 以降の Pro・Enterprise・Education、WSL 2.1.5 以降と Ubuntu 24.04 | Apple Silicon（M1 以降）。最新の macOS と直前の 2 バージョン |
+| Docker | Docker Engine と Compose プラグイン | Docker Desktop（WSL 連携を有効にする） | Docker Desktop |
+| CPU | 4 コア | 4 コア、仮想化を有効にする | 標準構成。Docker Desktop に 4 CPU 以上を割り当てる |
+| メモリ | 8 GB | 16 GB | 16 GB。Docker Desktop に 8 GB を割り当てる |
+| 空きディスク | 40 GB SSD | 40 GB SSD | 40 GB |
+
+- 共通: Git、VS Code 1.106 以降、初回インストール時のインターネット接続（[オフラインバンドル](#7-オフラインバンドル)を使う場合は不要）
+- この最小環境は 1〜3 名での利用を想定しています。10 名程度のチームには 8 コア、メモリ 32 GB、SSD 200 GB を推奨します
+- CPU が 4 個未満の場合、コード検証用のコンテナーが起動しません。`config/site.yaml` の `sandbox.cpus` を CPU 数以下に変更してください
+- メモリが 8 GB の Linux マシンや 16 GB の PC（WSL は既定で半分の 8 GB を使用）では、コード検証がメモリを使い切らないように、`config/site.yaml` に次の内容を追加して `teamcode.sh up` を実行してください。Mac の新規インストールでは自動で制限されます。`sandbox` の項目が既にある場合は、その中を変更してください
+
+```yaml
+sandbox:
+  concurrency: 1
+  memory: 4g
+```
+
+モデルを同じマシンで動かす場合（27B〜30B の 4 ビットモデルの場合。上の表に追加）
+
+| 項目 | Linux サーバー | Windows PC | Mac |
+| --- | --- | --- | --- |
+| GPU | 24 GB 以上の NVIDIA GPU と NVIDIA Container Toolkit | 24 GB 以上の NVIDIA GPU | 内蔵 GPU を使用。oMLX をインストール |
+| メモリ | 32 GB | 32 GB | 48 GB（ユニファイドメモリ） |
+| 空きディスク | 80 GB SSD | 80 GB SSD | 80 GB |
+
+- GPU 24 GB は、同時に 1 件、コンテキスト 65536 の場合です。Linux サーバーでは `.env` に `SLOTS=1` と `CTX=65536` を指定してください。既定値（同時 5 件、合計コンテキスト 327680）にはより大きな GPU が必要です
+- 意味検索モデル（`--embed`）は CPU で動きます。メモリを 2 GB 追加することを推奨します
+- 非対応: Intel Mac、複数人が接続する Mac サーバー、Windows Server 上の Docker Desktop
+
+数値の根拠
+
+| 区分 | 内容 |
 | --- | --- |
-| Windows PC | WSL2 の Ubuntu、Docker Desktop（WSL 連携を有効にする）、20 GB の空きディスク。ローカルモデルを使う場合は 24 GB 以上の NVIDIA GPU |
-| Mac | Apple Silicon、Docker Desktop、モデルを含めて 40 GB の空きディスク。30B モデルの場合は 48 GB のメモリと oMLX。Intel Mac は非対応 |
-| サーバー | Ubuntu 24.04、Docker と Compose プラグイン。ローカルモデルを使う場合は NVIDIA GPU と NVIDIA Container Toolkit |
-| 共通 | VS Code 1.106 以降、Git |
+| 測定（Linux、0.2.1） | 待機中のサーバーコンテナー全体のメモリは約 250 MB。インストール直後のディスク使用量は約 15 GB（イメージ、ビルドキャッシュ、ソース） |
+| 実際にテストしたマシン | Linux: 4 コア・16 GB（GPU なし）。Windows: RTX 5090 32 GB・メモリ 128 GB。Mac: M5 Pro 48 GB、Docker への割り当て 8 GB |
+| 推定 | 上のマシンより低い構成はすべて推定です。コード検証 1 件の既定の上限（4 CPU、メモリ 8 GB）とモデルのサイズから計算しました。その構成のマシンではテストしていません |
+| 外部の基準 | Windows と macOS のバージョンは Docker Desktop の要件に従います（[Windows](https://docs.docker.com/desktop/setup/install/windows-install/)、[Mac](https://docs.docker.com/desktop/setup/install/mac-install/)） |
 
 サーバー側のプログラムはすべて Docker コンテナーで動きます。例外は Mac のモデルサーバーです。コンテナーから Mac の GPU を使えないため、macOS 上で直接実行します。
 
@@ -41,6 +76,7 @@ scripts/pc-setup.sh --embed
 - イメージの作成、設定、起動、接続確認まで自動で行います。繰り返し実行しても、設定とノウハウは保持されます
 - 最初に言語（韓国語、英語、日本語）を選びます。直接指定する場合は `scripts/pc-setup.sh --lang ja` を使います。後で変更するには `~/teamcode/teamcode.sh lang ja` を実行します
 - 最後に `どのAIに接続しますか?`と表示されます。使用する AI を選んでください。詳細は[6 章](#6-ai-の接続必須)を参照してください
+- 完了すると、Web 画面のアドレスとポート、管理者キーの確認方法が表示されます。もう一度表示するには `~/teamcode/teamcode.sh web` を実行します
 - 2.2 または 2.3 のモデルサーバーを使う場合は、Enter でメニューを終えてからモデルサーバーを起動します。それまでは `メインAI: 未接続`と表示されますが正常です
 - Ollama、LM Studio、クラウド AI、OpenRouter だけを使う場合、2.2 から 2.4 は不要です
 - ソースの変更を反映する場合: `scripts/pc-setup.sh --rebuild`
@@ -88,7 +124,7 @@ TEAMCODE_LLM_URL=http://<アドレス>:<ポート> TEAMCODE_LLM_KEY=<キー> scr
 
 ### 2.5 VS Code を接続する
 
-1. 拡張機能ビュー → `...` → VSIX からのインストール → `vscode-extension/team-code-0.2.0.vsix`
+1. 拡張機能ビュー → `...` → VSIX からのインストール → `vscode-extension/team-code-0.2.1.vsix`
 2. F1 → `Team Code: サーバー接続` → `http://127.0.0.1:18000` → API キーを入力
 3. API キーは `~/teamcode/teamcode.sh key` で確認できます。AI サービスのキーではなく、TeamCode に接続するためのキーです
 4. メイン AI が接続されていないと表示されたら、`AI接続設定`を選びます
@@ -129,6 +165,7 @@ sudo deploy/teamcode.sh setup --access direct --name teamcode.example.com --allo
 /srv/teamcode/teamcode.sh up
 /srv/teamcode/teamcode.sh ai          # 使用する AI を選択（必須）。6 章を参照
 /srv/teamcode/teamcode.sh status      # メインAI: 接続済み を確認
+/srv/teamcode/teamcode.sh web         # Web 画面のアドレスとポート
 /srv/teamcode/teamcode.sh key
 ```
 
@@ -263,7 +300,7 @@ teamcode.sh ai
 番号を選んだ後の流れは次のとおりです。
 
 1. サービスを選び、アドレスと API キーを入力します。キーは入力中も画面に表示されません
-2. サービスが返す一覧からモデルを選びます。番号または検索する語を入力します
+2. サービスが返す一覧からモデルを選びます。20 件ずつ表示され、`n` で次のページ、`p` で前のページに移動します。別のページの番号も入力できます。語を入力すると検索し、`a` で全一覧に戻ります
 3. 応答とツール呼び出しを自動でテストします。ツールを呼び出せないモデルでは、質問はできますがコードの修正は失敗することがあります
 4. 使う対象を選びます: メイン AI、ノウハウ AI、AI メンバーのいずれか
 5. 外部のサービスの場合は、送信を許可するリポジトリを選びます

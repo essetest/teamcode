@@ -14,14 +14,49 @@
 | 팀 사용, VPN 없음 | [서버 설치](#3-서버-설치) + 일반 접속 | 전체 또는 지정한 대역 |
 | 인터넷이 없는 폐쇄망 | [반입 묶음](#7-폐쇄망용-반입-묶음) → 서버 설치 | 위 두 방식 중 선택 |
 
-### 준비물
+### 최소 환경
 
-| 구분 | 필요 사양 |
+외부 AI 또는 다른 장비의 모델 서버에 연결하는 경우. GPU 불필요
+
+| 항목 | Linux 서버 | Windows PC | Mac |
+| --- | --- | --- | --- |
+| 운영체제 | Ubuntu 24.04 LTS (64비트 x86) | Windows 11 23H2 이상 Pro·Enterprise·Education, WSL 2.1.5 이상 + Ubuntu 24.04 | Apple Silicon(M1 이상). macOS 최신 버전과 직전 2개 버전 |
+| Docker | Docker Engine, Compose 플러그인 | Docker Desktop, WSL 연동 켜기 | Docker Desktop |
+| CPU | 4코어 | 4코어, 가상화 켜기 | 기본 사양. Docker Desktop에 CPU 4개 이상 할당 |
+| 메모리 | 8GB | 16GB | 16GB. Docker Desktop에 8GB 할당 |
+| 여유 디스크 | 40GB SSD | 40GB SSD | 40GB |
+
+- 공통: Git, VS Code 1.106 이상, 최초 설치 때 인터넷 연결 ([반입 묶음](#7-폐쇄망용-반입-묶음)은 불필요)
+- 위 최소 사양은 1~3명 기준. 10명 정도의 팀은 8코어, 메모리 32GB, SSD 200GB 권장
+- CPU 4개 미만: 코드 검증 컨테이너가 시작되지 않음. `config/site.yaml`의 `sandbox.cpus`를 CPU 수 이하로 변경
+- Linux 8GB 장비와 메모리 16GB PC(WSL은 기본으로 절반인 8GB 사용): 코드 검증이 메모리를 모두 쓰지 않도록 `config/site.yaml`에 아래 내용 추가 → `teamcode.sh up`. Mac 새 설치는 자동 적용. 같은 이름의 항목이 이미 있으면 그 안에서 수정
+
+```yaml
+sandbox:
+  concurrency: 1
+  memory: 4g
+```
+
+모델을 같은 장비에서 실행하는 경우 (27~30B 4비트 모델 기준, 위 표에 추가)
+
+| 항목 | Linux 서버 | Windows PC | Mac |
+| --- | --- | --- | --- |
+| GPU | NVIDIA 24GB 이상, Container Toolkit | NVIDIA 24GB 이상 | 내장 GPU 사용. oMLX 설치 |
+| 메모리 | 32GB | 32GB | 48GB (통합 메모리) |
+| 여유 디스크 | 80GB SSD | 80GB SSD | 80GB |
+
+- GPU 24GB는 1명씩 사용, 문맥 65536 기준. Linux 서버는 `.env`에 `SLOTS=1`, `CTX=65536` 지정. 기본값(동시 5명, 문맥 327680)은 더 큰 GPU 필요
+- 의미 검색 모델(`--embed`)은 CPU로 실행. 메모리 2GB 추가 권장
+- 미지원: Intel Mac, 여러 명이 접속하는 Mac 서버, Windows Server의 Docker Desktop
+
+위 사양의 근거
+
+| 구분 | 내용 |
 | --- | --- |
-| Windows PC | WSL2 Ubuntu, Docker Desktop(WSL 연동 켜기), 여유 디스크 20GB. 로컬 모델 사용 시 NVIDIA GPU 24GB 이상 |
-| Mac | Apple Silicon, Docker Desktop, 여유 디스크 40GB(모델 포함). 30B 모델 기준 메모리 48GB, oMLX. Intel Mac 미지원 |
-| 서버 | Ubuntu 24.04, Docker와 Compose 플러그인. 로컬 모델 사용 시 NVIDIA GPU와 Container Toolkit |
-| 공통 | VS Code 1.106 이상, Git |
+| 측정 (Linux, 0.2.1) | 작업이 없을 때 서버 컨테이너 전체 메모리 약 250MB. 설치 직후 디스크 약 15GB (이미지, 생성 캐시, 소스) |
+| 실제 시험한 장비 | Linux 4코어·16GB (GPU 없음). Windows: RTX 5090 32GB·메모리 128GB. Mac: M5 Pro 48GB, Docker 할당 8GB |
+| 추정 | 위 장비보다 낮은 사양 전부. 코드 검증 1건의 기본 한도(CPU 4개, 메모리 8GB)와 모델 크기로 계산. 해당 사양의 장비에서는 미시험 |
+| 외부 기준 | Windows와 macOS 버전: Docker Desktop 요구 사양 ([Windows](https://docs.docker.com/desktop/setup/install/windows-install/), [Mac](https://docs.docker.com/desktop/setup/install/mac-install/)) |
 
 - 서버측 프로그램은 모두 Docker 컨테이너. 예외: Mac은 컨테이너가 GPU를 쓸 수 없어 모델 서버만 Mac에서 직접 실행
 
@@ -40,6 +75,7 @@ scripts/pc-setup.sh --embed
 - 자동 처리: 이미지 생성 → 설정 → 시작 → 접속 확인. 여러 번 실행해도 기존 설정과 노하우 유지
 - 처음에 언어 선택: 한국어, 영어, 일본어. 지정하려면 `scripts/pc-setup.sh --lang ko`. 나중에 변경: `~/teamcode/teamcode.sh lang en`
 - 마지막에 `어떤 AI 에 연결할까요?` 표시: 사용할 AI 선택. 상세는 [6장 AI 연결](#6-ai-연결-필수)
+- 설치가 끝나면 웹 화면 주소, 포트, 관리자 키 확인 명령 표시. 다시 보기: `~/teamcode/teamcode.sh web`
 - 2.2, 2.3의 모델 서버를 쓰는 경우: Enter로 넘긴 뒤 모델 서버 켜기. 그 전까지 `메인 AI: 연결 안 됨` 표시는 정상
 - 로컬 모델 없이 Ollama, LM Studio, 클라우드 AI, OpenRouter만 쓰는 경우: 2.2~2.4 생략
 - 소스 변경 후 다시 적용: `scripts/pc-setup.sh --rebuild`
@@ -87,7 +123,7 @@ TEAMCODE_LLM_URL=http://<주소>:<포트> TEAMCODE_LLM_KEY=<키> scripts/pc-setu
 
 ### 2.5 VS Code 연결
 
-1. 확장 화면 → `...` → VSIX에서 설치 → `vscode-extension/team-code-0.2.0.vsix`
+1. 확장 화면 → `...` → VSIX에서 설치 → `vscode-extension/team-code-0.2.1.vsix`
 2. F1 → `Team Code: 서버 연결` → `http://127.0.0.1:18000` → API 키 입력
 3. API 키 확인: `~/teamcode/teamcode.sh key`. AI 서비스의 키가 아닌 TeamCode 접속 키
 4. 메인 AI가 연결되지 않았다는 안내가 나오면 `AI 연결 설정` 선택
@@ -128,6 +164,7 @@ sudo deploy/teamcode.sh setup --access direct --name teamcode.example.com --allo
 /srv/teamcode/teamcode.sh up
 /srv/teamcode/teamcode.sh ai          # 사용할 AI 선택 (필수). 6장
 /srv/teamcode/teamcode.sh status      # 메인 AI: 연결됨 확인
+/srv/teamcode/teamcode.sh web         # 웹 화면 주소와 포트
 /srv/teamcode/teamcode.sh key
 ```
 
@@ -262,7 +299,7 @@ teamcode.sh ai
 번호를 고른 뒤의 순서
 
 1. 서비스 선택 → 주소와 API 키 입력. 키는 입력해도 화면에 표시되지 않음
-2. 모델 선택. 서비스가 제공하는 목록에서 번호 또는 찾을 단어 입력
+2. 모델 선택. 20개씩 표시. `n` 다음 쪽, `p` 이전 쪽. 다른 쪽의 번호도 바로 입력 가능. 단어를 입력하면 찾기, `a`는 전체 목록
 3. 자동 시험: 답변과 도구 호출 확인. 도구 호출이 안 되는 모델은 질문만 가능하고 코드 수정은 실패할 수 있음
 4. 사용할 곳 선택: 메인 AI, 노하우 AI, AI 팀원 중 선택
 5. 외부 서비스는 전송을 허용할 저장소 선택

@@ -4,6 +4,15 @@
 
 ## English
 
+### 0.2.1 (2026-12-26)
+
+- Choosing a model in the terminal now shows the whole list, 20 at a time. Before, only the first 30 were shown
+- When installation finishes, it shows the address and port of the web interface and how to see the administrator key. To see them again: `teamcode.sh web`
+- The sign-in page and other guidance show the real install folder, for example `~/teamcode/teamcode.sh key`, with a copy button
+- The web interface has a new design: a side menu, a home screen, cards, status labels and dark mode. No fonts or icons are loaded from outside
+- The manuals and README list the minimum requirements for Linux, Windows and Mac
+- The database is unchanged
+
 ### 0.2.0 (2026-12-26)
 
 - You can choose a separate know-how AI. It extracts and summarizes know-how and answers know-how questions, while the main AI and AI teammates write and analyze code
@@ -110,6 +119,15 @@ Security release. Upgrade from 0.1.1 is recommended.
 
 ## 日本語
 
+### 0.2.1 (2026-12-26)
+
+- ターミナルでのモデル選択で、すべてのモデルを 20 件ずつ表示するようになりました。以前は最初の 30 件だけでした
+- インストールの完了時に、Web 画面のアドレスとポート、管理者キーの確認方法を表示します。もう一度表示するには `teamcode.sh web` を実行します
+- ログイン画面などの案内に、`~/teamcode/teamcode.sh key` のように実際のインストール先を表示し、コピーボタンを付けました
+- Web 画面のデザインを変更しました: サイドメニュー、ホーム画面、カード、状態のラベル、ダークモード。フォントやアイコンを外部から読み込みません
+- マニュアルと README に、Linux、Windows、Mac の最小環境を記載しました
+- データベースの変更はありません
+
 ### 0.2.0 (2026-12-26)
 
 - ノウハウ AI を別に指定できます。ノウハウの抽出、要約、質問への回答を担当し、コードの作成と分析はメイン AI と AI メンバーが担当します
@@ -215,6 +233,15 @@ Security release. Upgrade from 0.1.1 is recommended.
 - AI メンバー: サーバー、VS Code、MCP 経由
 
 ## 한국어
+
+### 0.2.1 (2026-12-26)
+
+- 터미널의 모델 선택: 전체 모델을 20개씩 나눠 표시. 이전에는 처음 30개만 표시
+- 설치 완료 후 웹 화면 주소, 포트, 관리자 키 확인 방법 표시. 다시 보기: `teamcode.sh web`
+- 로그인 화면 등의 안내에 실제 설치 폴더 표시. 예: `~/teamcode/teamcode.sh key`. 복사 버튼 추가
+- 웹 화면 디자인 변경: 왼쪽 메뉴, 홈 화면, 카드, 상태 표시, 어두운 화면. 글꼴과 아이콘은 외부에서 불러오지 않음
+- 매뉴얼과 README에 Linux, Windows, Mac의 최소 환경 추가
+- DB 변경 없음
 
 ### 0.2.0 (2026-12-26)
 

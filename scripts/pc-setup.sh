@@ -89,6 +89,7 @@ if ((mac)); then say "모델 서버와 함께 켜기: $H/mac/start-teamcode.comm
 # AI 가 연결되지 않으면 질문과 작업이 모두 실패하므로 설치 직후 선택 안내
 if ! TEAMCODE_SHOW_LANG=ko "$H/teamcode.sh" status | grep -q '^메인 AI: 연결됨'; then
   echo; say "사용할 AI 연결 필요" "Connect an AI to use TeamCode" "使用するAIの接続が必要です"
-  if [[ -t 0 && -t 1 ]]; then "$H/teamcode.sh" ai || true; else say "  $H/teamcode.sh ai 실행 → 로컬 AI, 클라우드 AI, OpenRouter, OpenAI 호환 API 중 선택" "  Run $H/teamcode.sh ai → choose a local AI, cloud AI, OpenRouter or an OpenAI-compatible API" "  $H/teamcode.sh ai を実行 → ローカルAI、クラウドAI、OpenRouter、OpenAI互換APIから選択"; fi
+  if [[ -t 0 && -t 1 ]]; then TEAMCODE_IN_SETUP=1 "$H/teamcode.sh" ai || true; else say "  $H/teamcode.sh ai 실행 → 로컬 AI, 클라우드 AI, OpenRouter, OpenAI 호환 API 중 선택" "  Run $H/teamcode.sh ai → choose a local AI, cloud AI, OpenRouter or an OpenAI-compatible API" "  $H/teamcode.sh ai を実行 → ローカルAI、クラウドAI、OpenRouter、OpenAI互換APIから選択"; fi
 fi
 say "설치 완료. 확장 설치 파일: $root/vscode-extension/team-code-$v.vsix" "Installed. Extension file: $root/vscode-extension/team-code-$v.vsix" "インストール完了。拡張機能のファイル: $root/vscode-extension/team-code-$v.vsix"
+"$H/teamcode.sh" web

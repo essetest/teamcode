@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from teamcode import cli, i18n, index, secure
+from teamcode import cli, gateway, i18n, index, secure
 
 ROOT = Path(__file__).parents[1]
 HANGUL = re.compile("[가-힣]")
@@ -22,6 +22,59 @@ def test_table(lang):
         for ko, text in json.loads((ROOT / "teamcode/translations" / name).read_text(encoding="utf-8")).items():
             assert not HANGUL.search(text), (name, ko)
             assert sorted(SLOT.findall(ko)) == sorted(SLOT.findall(text)), (name, ko)
+
+
+def _web_keys() -> set[str]:
+    """웹 화면의 T("문구"), T`문구 ${값}`, 메뉴 이름."""
+    page = (ROOT / "teamcode/web.html").read_text(encoding="utf-8")
+    body, js = page.split("<script>\n")
+    out = {json.loads(f'"{x}"') for x in re.findall(r'\bT\("((?:[^"\\]|\\.)*)"\)', js)} | set(re.findall(r'data-l="([^"]+)"', body)) | set(re.findall(r"<(?:span|h6)>([^<]+)</", body))
+    for m in re.finditer(r"\bT`((?:[^`$\\]|\\.|\$\{(?:[^{}]|\{[^{}]*\})*\})*)`", js):
+        n = iter(range(99))
+        out.add(re.sub(r"(?<!\\)\$\{(?:[^{}]|\{[^{}]*\})*\}", lambda _: f"{{{next(n)}}}", m[1]).replace("\\n", "\n").replace("\\$", "$"))
+    return {k for k in out if HANGUL.search(k) and not k.startswith("문구")}
+
+
+@pytest.mark.parametrize("lang", ["en", "ja"])
+def test_web_table(lang):
+    keys = _web_keys()
+    assert len(keys) > 200
+    missing = keys - set(json.loads((ROOT / f"teamcode/translations/web.{lang}.json").read_text(encoding="utf-8")))
+    assert not missing
+
+
+def test_model_pages(capsys, monkeypatch):
+    """모델이 많으면 20개씩 표시하고, 다른 쪽의 모델도 번호로 선택 가능."""
+    found = [{"id": f"gemini-{i}"} for i in range(1, 64)]
+    monkeypatch.setattr(cli, "api", lambda *a: found)
+
+    def pick(*typed):
+        x = iter(typed)
+        monkeypatch.setattr("builtins.input", lambda _="": next(x))
+        got = cli._pick_model("gemini")
+        return got and got["id"], capsys.readouterr().out
+    got, out = pick("n", "n", "n", "63")
+    assert got == "gemini-63" and "  63) gemini-63\n" in out and "61~63 / 63개 · 4/4쪽" in out
+    got, out = pick("45")                                       # 첫 쪽에서 바로 입력
+    assert got == "gemini-45" and "20) gemini-20" in out and "21) " not in out
+    assert pick("n", "p", "n", "n", "n", "n", "p", "41")[0] == "gemini-41"
+    got, out = pick("i-6", "a", "n", "")                        # 찾은 뒤 전체 목록으로 복귀
+    assert got is None and "모델 선택 (5개)" in out and "40) gemini-40" in out
+    for lang in ("en", "ja"):
+        with i18n.using(lang):
+            asked = []
+            x = iter(("n", "i-1", ""))
+            monkeypatch.setattr("builtins.input", lambda p="": (asked.append(p), next(x))[1])
+            cli._pick_model("gemini")
+        assert not HANGUL.search(capsys.readouterr().out + "".join(asked))
+
+
+def test_install_dir(monkeypatch):
+    for path, shown in (("/home/kim/teamcode", "~/teamcode"), ("/Users/kim/teamcode", "~/teamcode"), ("/root/teamcode", "~/teamcode"), ("/srv/teamcode", "/srv/teamcode"), ("", "~/teamcode")):
+        monkeypatch.setenv("TEAMCODE_INSTALL_DIR", path)
+        assert gateway.install_dir() == shown
+    for lang in ("ko", "en", "ja"):
+        assert "{home}" not in gateway.web_page(lang)
 
 
 def _texts(tree: ast.AST) -> list[str]:

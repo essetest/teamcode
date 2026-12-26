@@ -27,7 +27,7 @@ def server() -> tuple[str, str]:
         if not url or url.rstrip("/") == d["url"]:          # 저장한 키를 다른 서버로 보내지 않음
             url, key = d["url"], key or d["key"]
     if not url or not key:
-        raise SystemExit("TeamCode 서버 연결 필요. 실행: teamcode login <서버 주소>\n  예: teamcode login http://127.0.0.1:18000\n  서버를 설치한 장비에서는 로그인 없이 <설치 폴더>/teamcode.sh ai 사용 가능")
+        raise SystemExit("TeamCode 서버 연결 필요. 실행: teamcode login <서버 주소>\n  예: teamcode login http://127.0.0.1:18000\n  서버를 설치한 장비에서는 로그인 없이 ~/teamcode/teamcode.sh ai 사용 가능 (서버 설치는 /srv/teamcode/teamcode.sh ai)")
     return url, key
 
 
@@ -235,15 +235,27 @@ def ai_menu(a):
         ai_setup(a)
 
 
+PAGE = 20
+
+
 def _choose(title: str, items: list[tuple], more: str = "") -> object:
-    """번호로 선택. 빈 입력은 None."""
-    say(f"\n{title}")
-    for i, (_, text) in enumerate(items, 1):
-        say(f"  {i}) {text}")
+    """번호로 선택. 빈 입력은 None. 항목이 많으면 20개씩 나눠 표시하고, 번호는 전체에서 이어지므로 다른 쪽의 번호도 입력 가능."""
+    pages, at, shown = max(1, -(-len(items) // PAGE)), 0, None
     while True:
-        x = ask(f"번호{more} (Enter: 그만두기): ").strip()
+        if at != shown:
+            shown, first = at, at * PAGE
+            say(f"\n{title}")
+            for i, (_, text) in enumerate(items[first:first + PAGE], first + 1):
+                say(f"  {i}) {text}")
+            if pages > 1:
+                say(f"  {first + 1}~{min(first + PAGE, len(items))} / {len(items)}개 · {at + 1}/{pages}쪽")
+        move = (", n 다음 쪽" if at + 1 < pages else "") + (", p 이전 쪽" if at else "")
+        x = ask(f"번호{more}{move} (Enter: 그만두기): ").strip()
         if not x:
             return None
+        if pages > 1 and x.lower() in ("n", "p"):
+            at = min(max(at + (1 if x.lower() == "n" else -1), 0), pages - 1)
+            continue
         if x.isdigit() and 1 <= int(x) <= len(items):
             return items[int(x) - 1][0]
         if more:
@@ -271,9 +283,12 @@ def _pick_model(name: str) -> dict | None:
     word = ""
     while found:
         rows = [m for m in found if word.lower() in m["id"].lower()]
-        x = _choose(f"모델 선택 ({len(rows)}개{', 30개만 표시' if len(rows) > 30 else ''})", [(m, (m.get("title") or m["id"]) + _note(m)) for m in rows[:30]], " 또는 찾을 단어")
+        x = _choose(f"모델 선택 ({len(rows)}개)", [(m, (m.get("title") or m["id"]) + _note(m)) for m in rows], " 또는 찾을 단어" + (", a 전체 목록" if word else ""))
         if x is None or isinstance(x, dict):
             return x
+        if word and x.lower() == "a":
+            word = ""
+            continue
         exact = next((m for m in found if m["id"] == x), None)
         if exact:
             return exact
