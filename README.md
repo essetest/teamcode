@@ -19,6 +19,7 @@ An AI development environment that keeps your team's know-how, even when you cha
 | Know-how | Created automatically from accepts, rejections, reverts and test results. Past failures in a file are supplied just before the AI edits it |
 | Team rules | Rules approved by their owner are supplied to all work in that module, repository or project |
 | AI teammates | The server, a VS Code window or an external AI program (Claude Code, Codex, OpenCode) can work as a team member. Verification and human approval are required |
+| Secure Coding advice | Points out security weaknesses and how to fix them while people and AI write code. Works without the internet or a model. High-level weaknesses from AI are stopped at submission |
 | Isolated verification | Build, tests, mutation testing and static analysis in containers without network access (Java with Maven) |
 | Models | Local models through llama.cpp and similar servers, OpenRouter, OpenAI, Anthropic and Gemini. Sending data outside is off by default |
 | Connection modes | VPN only (default) or direct access over HTTPS |
@@ -76,6 +77,7 @@ TeamCode is an early version (0.1.x). Test it yourself before relying on it in p
 - Automatic verification on the server supports Java with Maven only. Chat work in VS Code has no language restriction
 - OpenRouter, OpenAI, Anthropic, Gemini, Telegram, Slack, Mattermost, Claude Code and Codex have been tested against mock servers or the protocol only, not the real services
 - The effect of know-how has been confirmed only on a small sample repository. Use the [measurement tools](docs/en/admin.md#6-measuring-the-effect) to check it on your own work
+- Secure Coding advice only finds weaknesses that rules can detect. It does not replace an official assessment or human review
 - Secret masking detects known formats only. Remove passwords from your repositories first
 
 ## License

@@ -36,7 +36,7 @@ You need Linux, WSL or a Mac, Python 3.12 or later, Docker, Git and internet acc
 ```bash
 scripts/build-images.sh sandbox     # images for verification
 scripts/dev.sh setup                # virtual environment, test database, sample repository
-scripts/dev.sh test                 # 161 server tests, about 3 minutes, no model needed
+scripts/dev.sh test                 # 235 server tests, about 3 minutes, no model needed
 scripts/dev.sh test tests/test_team.py
 scripts/dev.sh gateway              # test server at http://127.0.0.1:8000
 scripts/dev.sh stop
@@ -79,6 +79,7 @@ TEAMCODE_TEST_ENGINE=builtin node test/run.mjs <VS Code program> mock
 | Model providers | `providers` in `site.yaml` if OpenAI-compatible, otherwise `providers.py` | `test_team.py` |
 | Messengers | `KINDS` in `messenger.py` | `test_messenger.py` |
 | Verification checks | `verify` in `verifier.py` | `test_flow.py` |
+| Secure Coding rules | `config/secure.yaml`. Java data flow is in `secure.py` | `test_secure.py` |
 | Secret formats | `_RULES` in `mask.py` | `test_unit.py` |
 | API | `gateway.py`. Always check permissions with `need(...)` and `repo_for(...)` | The matching test |
 | AI teammate permissions | `ALLOWED` in `members.py`. APIs not listed are refused | `test_members.py` |

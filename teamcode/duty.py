@@ -8,7 +8,7 @@ import logging
 import re
 import uuid
 
-from . import db, gitops, index, members, nightly, providers, sessions, team, verifier
+from . import db, gitops, index, members, nightly, providers, secure, sessions, team, verifier
 from .mask import mask
 
 log = logging.getLogger("teamcode.duty")
@@ -111,7 +111,7 @@ def brief(u: dict, t: dict) -> dict:
     found = sessions.find_knowledge(t["instruction"], t["repo_id"], members.repo_ids(u))
     rules, _ = team.applicable(t["repo_id"], t["instruction"])
     use(t["id"], [m["id"] for m in found], [r["id"] for r in rules])
-    return {"rules": team.rules_text(rules), "knowledge": sessions.knowledge_text(found), "refs": [m["id"] for m in found]}
+    return {"rules": team.rules_text(rules), "knowledge": sessions.knowledge_text(found), "secure": secure.brief(t["repo_id"], t["instruction"]), "refs": [m["id"] for m in found]}
 
 
 def before_edit(t: dict, path: str, change: str = "") -> str:

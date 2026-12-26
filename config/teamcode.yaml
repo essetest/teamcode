@@ -69,6 +69,12 @@ knowledge:                           # 노하우 제공과 정리
   candidate_people: 2                # 이 인원 이상에게 도움이 되면 규칙 후보
   unused_days: 365
 
+secure:                              # Secure Coding 조언. 규칙: config/secure.yaml
+  enabled: true
+  block: true                        # AI 제출물에 새로 생긴 '높음' 약점이 있으면 검증 실패로 되돌려 보냄. false: 확인 표시만
+  disabled: []                       # 사용하지 않을 규칙 번호. 예: ["empty-catch"]
+  custom: []                         # 현장 규칙. 예: [{id: old-api, name: 구형 연계 모듈 사용 금지, level: medium, why: 지원 종료, fix: NewClient 사용, patterns: {java: ['\bOldClient\b']}}]
+
 members:                             # AI 팀원
   rounds: 3                          # 작업 1건의 최대 제출 횟수. 검증에 실패하면 남은 횟수만큼 다시 수정
   lease_minutes: 60                  # VS Code·외부 AI 팀원의 소식이 이 시간 동안 없으면 작업을 다시 대기로 변경

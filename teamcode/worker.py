@@ -37,7 +37,7 @@ def verify_manual(task: dict) -> None:
     def check(task: dict) -> None:
         repo = db.row("SELECT * FROM repos WHERE id=%s", task["repo_id"])
         diff = db.row("SELECT ai_diff FROM patches WHERE task_id=%s", task["id"])["ai_diff"]
-        result = verifier.verify(repo, task["base_commit"], diff, task["kind"], task["target"])
+        result = verifier.verify(repo, task["base_commit"], diff, task["kind"], task["target"], strict=False)
         agent.record_result(task["id"], diff, result, task["summary"] or "")
     _verify(task, check)
 

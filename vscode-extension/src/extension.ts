@@ -3,8 +3,9 @@ import * as vscode from "vscode";
 import { Agent } from "./agent";
 import { Duty } from "./duty";
 import { SCHEME } from "./edits";
-import { Gateway, Memory, Recorder, Rule } from "./gateway";
+import { Finding, Gateway, Memory, Recorder, Rule } from "./gateway";
 import { ChatPanel, KnowledgeTree, setGuard } from "./panel";
+import { Secure } from "./secure";
 import { safeUrl } from "./text";
 import { TASK, Team } from "./team";
 
@@ -16,7 +17,7 @@ export async function activate(ctx: vscode.ExtensionContext) {
   const log = vscode.window.createOutputChannel("Team Code", { log: true });
   const gw = new Gateway(ctx.secrets), rec = new Recorder(gw, ctx.workspaceState, log), agent = new Agent(gw, rec, log, { plugin: vscode.Uri.joinPath(ctx.extensionUri, "opencode-plugin").fsPath, data: ctx.globalStorageUri.fsPath });
   setGuard(() => agent.guard());
-  const panel = new ChatPanel(ctx.extensionUri, agent), tree = new KnowledgeTree(agent, gw), team = new Team(agent, gw), duty = working = new Duty(agent, gw, rec, log);
+  const panel = new ChatPanel(ctx.extensionUri, agent), tree = new KnowledgeTree(agent, gw), team = new Team(agent, gw), duty = working = new Duty(agent, gw, rec, log), secure = new Secure(agent, log);
   const on = (id: string, fn: (...a: never[]) => unknown) => ctx.subscriptions.push(vscode.commands.registerCommand(id, async (...a: unknown[]) => {
     try { return await fn(...a as never[]); } catch (e) { log.error(e as Error); void vscode.window.showErrorMessage(`Team Code: ${(e as Error).message}`); }
   }));
@@ -31,7 +32,7 @@ export async function activate(ctx: vscode.ExtensionContext) {
     bar.text = duty.on ? `$(${duty.task ? "sync~spin" : "hubot"})${ai} ${duty.task ?? ""} ${duty.text.slice(0, 40)}` : st ? `$(${ai ? "hubot" : "comment-discussion"}) Team Code${ai || ` 노하우 ${st.memories}`}` : "$(warning) Team Code";
   };
 
-  ctx.subscriptions.push(log, agent, bar, team, duty, duty.onChange(badge),
+  ctx.subscriptions.push(log, agent, bar, team, duty, secure, duty.onChange(badge),
     vscode.workspace.registerTextDocumentContentProvider(TASK, team),
     vscode.workspace.registerTextDocumentContentProvider(SCHEME, agent.edits),
     vscode.window.registerWebviewViewProvider("teamcode.chat", panel, { webviewOptions: { retainContextWhenHidden: true } }),
@@ -160,6 +161,16 @@ export async function activate(ctx: vscode.ExtensionContext) {
     const files = await team.apply(n.task.id);
     if (files.length) void vscode.window.showInformationMessage(`Team Code: 파일 ${files.length}개에 적용. 확인 후 직접 커밋`);
   });
+  // ── Secure Coding ─────────────────────────────────────
+  on("teamcode.secure.fix", (u: vscode.Uri, f: Finding) => panel.submit(secure.prompt(u, f)));
+  on("teamcode.secure.explain", (_: vscode.Uri, f: Finding) => secure.explain(f));
+  on("teamcode.secure.ignore", (u: vscode.Uri, f: Finding, why?: string) => secure.ignore(u, f, why));
+  on("teamcode.secure.scan", async (u?: vscode.Uri) => {
+    const r = await secure.scan(u);
+    void vscode.window.showInformationMessage(`Team Code: 파일 ${r.files}개 점검. 높음 ${r.high}, 보통 ${r.medium}, 참고 ${r.low}건`, ...(r.high + r.medium + r.low ? ["문제 목록 보기"] : []))
+      .then(x => x && vscode.commands.executeCommand("workbench.actions.view.problems"));
+    return r;
+  });
   on("teamcode.member.start", () => duty.start());
   on("teamcode.member.stop", () => duty.stop());
 
@@ -167,5 +178,5 @@ export async function activate(ctx: vscode.ExtensionContext) {
     if (agent.me?.kind === "ai" && vscode.workspace.getConfiguration("teamcode").get("member.autoStart")) return duty.start();
   }).catch(e => log.warn((e as Error).message));
   else panel.post({ type: "store", error: "서버 연결 필요" });
-  return { agent, gw, rec, log, team, duty };                                                 // 자동 시험용
+  return { agent, gw, rec, log, team, duty, secure };                                                 // 자동 시험용
 }

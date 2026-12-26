@@ -9,7 +9,7 @@ header button[aria-pressed=true]{font-weight:700}
 .item{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;color:inherit;padding:10px 12px;cursor:pointer;font:inherit}
 .item:hover,.item[aria-current=true]{background:var(--sel)}small{opacity:.7}
 pre{overflow:auto;border:1px solid var(--line);padding:10px;font:12.5px/1.45 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
-.add{background:#22c55e26}.del{background:#ef444426}.hunk{opacity:.6}td{padding:4px 12px 4px 0;vertical-align:top}
+.add{background:#22c55e26}.del{background:#ef444426}.hunk{opacity:.6}td{padding:4px 12px 4px 0;vertical-align:top}td{word-break:keep-all}
 .fail{color:#dc2626;font-weight:700}.pass{color:#16a34a}.warn{color:#d97706;font-weight:700}
 @media(max-width:800px){body{display:block;height:auto}}
 [hidden]{display:none!important}label{display:block;margin:12px 0 4px}textarea,select,input{font:inherit;box-sizing:border-box;max-width:100%}textarea{width:100%}
@@ -152,7 +152,7 @@ function memView(m){const v=$("view"),t=el("textarea",m.lesson||"");t.rows=5;
       await api("/api/rules",{scope:"repo",target:m.repo_id,text:s,memory_id:m.id});filter="rules";cur=null;await list()}),el("h3","기록"),el("pre",m.content))}
 // ── 프로젝트 ──
 async function teamList(){const rows=await api("/api/overview");
-  $("list").replaceChildren(item("flow","노하우 흐름","사람과 AI 가 만들고 참고한 노하우","최근 90일",()=>run(flowView)),item("effect","노하우 효과","제공한 작업과 제공하지 않은 작업 비교","최근 90일",()=>run(effectView)),
+  $("list").replaceChildren(item("flow","노하우 흐름","사람과 AI 가 만들고 참고한 노하우","최근 90일",()=>run(flowView)),item("effect","노하우 효과","제공한 작업과 제공하지 않은 작업 비교","최근 90일",()=>run(effectView)),item("secure","Secure Coding","자주 나온 보안약점과 해결 현황","최근 90일",()=>run(secureView)),
     ...rows.map(r=>item(`g${r.repo_id}-${r.module_id}`,r.repo+" / "+(r.module||"모듈 미지정"),"담당 "+(r.owners.join(", ")||"미지정"),`규칙 ${r.rules} · 성공 ${r.success} · 실패 ${r.failure}`,()=>run(()=>guideView(r)))));
   if(!rows.length)$("list").append(el("p","등록 저장소 없음"))}
 async function guideView(r){const g=await api(`/api/guide?store_id=${r.repo_id}`+(r.module_id?`&module_id=${r.module_id}`:""));$("view").replaceChildren(el("h2","신규 인력 안내서"),el("pre",g.text))}
@@ -160,6 +160,10 @@ async function flowView(){const f=await api("/api/flow"),a=el("table"),b=el("tab
   tr(a,"만든 쪽","성공 사례","실패 사례");for(const k of ["사람","AI"])tr(a,k,f["만든 노하우"][k]["성공"],f["만든 노하우"][k]["실패"]);
   tr(b,"만든 쪽","참고한 쪽","참고","결과 확정","성공");for(const u of f["참고"])tr(b,u["만든 쪽"],u["쓴 쪽"],u["참고"],u["판정"],u["성공"]);
   $("view").replaceChildren(el("h2","노하우 흐름"),el("h3","만든 노하우 (현재 참고 중)"),a,el("h3","참고 (최근 90일)"),b,el("p",`확인을 기다리는 AI 작성 노하우: ${f["확인 대기"]}건 (노하우 → 확인 필요)`),el("p","성공: 사람은 수정안 수락, AI 는 사람의 승인 기준. 노하우 덕분에 성공했다는 뜻은 아님"))}
+async function secureView(){const s=await api("/api/secure/stats"),L={high:"높음",medium:"보통",low:"참고"},tr=(t,...c)=>{const r=el("tr");c.forEach(x=>r.append(el("td",x)));t.append(r)},a=el("table"),b=el("table"),v=$("view");
+  tr(a,"보안약점","수준","AI 수정안","그중 해결","편집기","그중 해결");for(const r of s.rows)tr(a,r.item,L[r.level],r.ai,r.ai_fixed,r.editor,r.editor_fixed);
+  tr(b,"보안약점","수준","CWE","위험","해결 방법");for(const r of s.rules)tr(b,r.item,L[r.level],r.cwe||"-",r.why,r.fix);
+  v.replaceChildren(el("h2","Secure Coding"),...(s.enabled?[]:[el("p","사용 안 함: 설정 secure.enabled")]),el("h3","발견과 해결 (최근 90일)"),s.rows.length?a:el("p","기록 없음"),el("p","사람 이름은 기록하지 않음. 3건 이상 반복된 약점은 다음 작업을 시작할 때 AI 에게 미리 안내"),el("h3",`확인하는 규칙 ${s.rules.length}개`),b)}
 async function effectView(){const e=await api("/api/effect"),tb=el("table"),tr=(...c)=>{const r=el("tr");c.forEach(x=>r.append(el("td",x)));tb.append(r)};
   tr("구분","작업","성공","성공률","95% 구간");for(const k of ["제공","미제공"]){const x=e[k];tr(k,x["작업"],x["성공"],x["성공률"]==null?"-":x["성공률"]+"%",x["95% 구간"].join(" ~ ")+"%")}
   $("view").replaceChildren(el("h2","노하우 효과"),tb,el("p","판단: "+e["판단"]+(e["차이"]?" · 차이 "+e["차이"]:"")),el("p","미제공 비율: 설정 knowledge.measure_percent. 측정 전 팀 공지 필요"))}

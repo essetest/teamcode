@@ -6,7 +6,7 @@ import * as path from "node:path";
 import { test } from "node:test";
 import { Guard } from "../src/guard";
 import { program } from "../src/program";
-import { allowedCommand, Collector, compact, countLines, estimate, hidden, Msg, numbered, replaceOnce, safeUrl, summarizeFiles, unified } from "../src/text";
+import { allowedCommand, Collector, compact, countLines, estimate, hidden, ignoreComment, Msg, numbered, replaceOnce, safeUrl, summarizeFiles, unified } from "../src/text";
 
 test("열린 폴더 밖·비밀 파일 차단", () => {
   const base = fs.mkdtempSync(path.join(os.tmpdir(), "teamcode-")), dir = path.join(base, "app");
@@ -111,4 +111,14 @@ test("암호화하지 않은 주소 구분", () => {
 test("Windows: 작업 폴더의 실행 파일을 사용하지 않음", () => {
   assert.equal(program("git", false), "git");
   assert.throws(() => program("no-such-tool", true, { Path: ".;tools;\\bin", SystemRoot: "C:\\none" }), /실행 파일 없음/);
+});
+
+test("보안 예외 주석: 파일 종류와 위치에 맞는 형식", () => {
+  assert.equal(ignoreComment("A.java", "", "x"), "// x");
+  assert.equal(ignoreComment("a.py", "", "x"), "# x");
+  assert.equal(ignoreComment("Dockerfile", "", "x"), "# x");
+  assert.equal(ignoreComment("m.xml", "<script>", "x"), "<!-- x -->");
+  assert.equal(ignoreComment("a.jsp", "<p>", "x"), "<%-- x --%>");
+  assert.equal(ignoreComment("a.vue", "<template></template>\n<script setup>\n", "x"), "// x");
+  assert.equal(ignoreComment("a.html", "<script>a()</script>\n", "x"), "<!-- x -->");
 });

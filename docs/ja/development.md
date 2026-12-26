@@ -36,7 +36,7 @@
 ```bash
 scripts/build-images.sh sandbox     # 検証用のイメージ
 scripts/dev.sh setup                # 仮想環境、テスト用 DB、サンプルリポジトリ
-scripts/dev.sh test                 # サーバーのテスト 161 件、約 3 分。モデルは不要
+scripts/dev.sh test                 # サーバーのテスト 235 件、約 3 分。モデルは不要
 scripts/dev.sh test tests/test_team.py
 scripts/dev.sh gateway              # テスト用サーバー http://127.0.0.1:8000
 scripts/dev.sh stop
@@ -79,6 +79,7 @@ TEAMCODE_TEST_ENGINE=builtin node test/run.mjs <VS Code の実行ファイル> m
 | モデルの提供元 | OpenAI 互換なら `site.yaml` の `providers`、それ以外は `providers.py` | `test_team.py` |
 | メッセンジャー | `messenger.py` の `KINDS` | `test_messenger.py` |
 | 検証項目 | `verifier.py` の `verify` | `test_flow.py` |
+| セキュアコーディングのルール | `config/secure.yaml`。Java のデータの流れは `secure.py` | `test_secure.py` |
 | 秘密情報の形式 | `mask.py` の `_RULES` | `test_unit.py` |
 | API | `gateway.py`。権限の確認 `need(...)`、`repo_for(...)` は必須 | 該当するテスト |
 | AI メンバーの権限 | `members.py` の `ALLOWED`。一覧にない API はすべて拒否 | `test_members.py` |

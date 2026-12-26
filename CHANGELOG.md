@@ -4,6 +4,13 @@
 
 ## English
 
+### 0.1.3 (2026-12-26)
+
+- Added Secure Coding advice: the same 35 rules check code written by people in VS Code and code written by AI, without the internet or a model
+- AI teammates and the chat receive advice right after each edit. A new high-level weakness from AI fails verification
+- VS Code shows weaknesses while you type, with an AI fix, details, exceptions with a reason, and a folder check
+- Find Security Bugs now runs in verification. Rebuild the `teamcode-sandbox` image
+
 ### 0.1.2 (2026-12-26)
 
 Security release. Upgrade from 0.1.1 is recommended.
@@ -35,6 +42,13 @@ Security release. Upgrade from 0.1.1 is recommended.
 
 ## 日本語
 
+### 0.1.3（2026-12-26）
+
+- セキュアコーディングの助言を追加しました。人が VS Code で書くコードと AI が書くコードを、同じ 35 個のルールで確認します。インターネットもモデルも不要です
+- AI メンバーとチャットには、修正のたびに助言を伝えます。AI が新しく作った「高」レベルの弱点は検証で失敗になります
+- VS Code では入力中に弱点を表示し、AI による修正、詳細、理由付きの例外、フォルダーの点検を使えます
+- 検証で Find Security Bugs を実行します。`teamcode-sandbox` イメージを作り直してください
+
 ### 0.1.2（2026-12-26）
 
 セキュリティ修正版です。0.1.1 からの更新を推奨します。
@@ -65,6 +79,13 @@ Security release. Upgrade from 0.1.1 is recommended.
 - AI メンバー: サーバー、VS Code、MCP 経由
 
 ## 한국어
+
+### 0.1.3 (2026-12-26)
+
+- Secure Coding 조언 추가: 사람이 VS Code에서 쓰는 코드와 AI가 쓰는 코드를 같은 규칙 35개로 확인. 인터넷과 모델 불필요
+- AI 팀원과 대화창의 AI에게 수정 직후 조언 전달. AI가 새로 만든 높음 수준의 약점은 검증 실패 처리
+- VS Code에서 입력 중 약점 표시, AI로 고치기, 자세히 보기, 이유를 남기는 예외 처리, 폴더 점검
+- 검증에 Find Security Bugs 추가. `teamcode-sandbox` 이미지 다시 생성 필요
 
 ### 0.1.2 (2026-12-26)
 

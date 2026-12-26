@@ -23,7 +23,7 @@ ALLOWED = {
     "server": set(),                            # 서버가 직접 실행하므로 접속 키 없음
     "mcp": {"GET /api/me", "POST /mcp"},
     "vscode": {"GET /api/me", "GET /v1/models", "POST /v1/chat/completions", "GET /api/client/config", "POST /api/workspace/resolve",
-               "POST /api/sessions", "POST /api/sessions/{sid}/events", "POST /api/sessions/{sid}/before-edit", "POST /api/sessions/{sid}/close",
+               "POST /api/sessions", "POST /api/sessions/{sid}/events", "POST /api/sessions/{sid}/before-edit", "POST /api/secure/check", "POST /api/sessions/{sid}/close",
                "POST /api/search", "POST /api/impact", "GET /api/repos", "GET /api/memories", "GET /api/memories/count", "POST /api/memories",
                "GET /api/rules", "POST /api/rules", "GET /api/tasks/{tid}",
                "POST /api/duty/claim", "POST /api/duty/{tid}/renew", "POST /api/duty/{tid}/submit", "POST /api/duty/{tid}/release"}}

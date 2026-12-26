@@ -20,7 +20,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
-from . import client, curate, db, duty, gitops, index, llm, mcp, members, providers, sessions, team
+from . import client, curate, db, duty, gitops, index, llm, mcp, members, providers, secure, sessions, team
 from . import __version__
 from .config import data_path, load, vpn_first
 from .mask import mask, mask_obj
@@ -567,6 +567,37 @@ class EditIn(BaseModel):
 @app.post("/api/sessions/{sid}/before-edit")
 def before_edit(sid: str, b: EditIn, u: dict = Depends(user_of)):
     return sessions.before_edit(session_for(u, sid), repo_ids(u), b.path, b.change)
+
+
+class SecureIn(BaseModel):
+    path: str = Field(min_length=1, max_length=1000)
+    text: str = Field(max_length=secure.MAX_CHARS)
+    before: str | None = Field(None, max_length=secure.MAX_CHARS)      # 변경 전 내용. 새로 생긴 약점만 구분하는 용도
+    session_id: str | None = None               # AI 의 수정안
+    told: list[str] = Field(default_factory=list, max_length=500)
+    store_id: int | None = None                 # 편집기에서 저장한 파일. 지정 시 기록
+    record: bool = False
+
+
+@app.post("/api/secure/check")
+def secure_check(b: SecureIn, u: dict = Depends(user_of)):
+    """파일 1개의 보안약점 확인. 보낸 내용은 저장하지 않고, 기록에는 규칙 이름과 경로만 남김."""
+    if b.session_id:
+        s = session_for(u, b.session_id)
+        return secure.review(b.path, b.before, b.text, s["repo_id"], s["task_id"] or s["id"], b.told)
+    r = secure.check(b.path, b.text)
+    for f in r["findings"]:
+        f["example"] = secure.example(f["rule"], b.path)
+    if b.record and b.store_id is not None:
+        store_check(u, b.store_id)
+        secure.record(b.store_id, "editor", "", b.path, r["findings"], r["findings"])
+    return {"findings": r["findings"], "text": ""}
+
+
+@app.get("/api/secure/stats")
+def secure_stats(days: int = 90, u: dict = Depends(user_of)):
+    return {"enabled": secure.enabled(), "rows": secure.stats(repo_ids(u), max(1, min(days, 3650))),
+            "rules": [{k: r[k] for k in ("id", "item", "level", "cwe", "why", "fix")} for r in secure.rules().values()]}
 
 
 @app.post("/api/sessions/{sid}/close")

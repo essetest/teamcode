@@ -220,7 +220,31 @@ messenger:
 
 - 서버가 메신저로 나가는 연결만 사용. 들어오는 포트 없음
 
-## 10. 정기 점검
+## 10. Secure Coding 설정
+
+조언 내용과 사용법: [사용 매뉴얼](usage.md#6-secure-coding-조언). 설치 후 추가 설정 없이 동작. 변경은 `site.yaml`
+
+```yaml
+secure:
+  enabled: true              # false: 전체 끄기
+  block: true                # false: AI 제출물의 높음 약점도 확인 표시만
+  disabled: [empty-catch]    # 사용하지 않을 규칙
+  custom:                    # 현장 규칙
+    - id: old-api
+      name: 구형 연계 모듈 사용 금지
+      level: medium          # high, medium, low
+      why: 지원 종료로 보안 수정 없음
+      fix: NewClient 사용
+      patterns: {java: ['\bOldClient\b']}
+```
+
+- 적용: `teamcode.sh up`. 확장을 다시 설치할 필요 없음
+- 기본 규칙 목록: 웹 화면 `프로젝트` → `Secure Coding`, 원본은 `config/secure.yaml`
+- 현황: 같은 화면에서 자주 나온 약점과 해결 건수 확인. 사람 이름은 기록하지 않음
+- 기존 소스 전체 점검: `python -m teamcode.secure <폴더>`. 높음 약점이 있으면 종료 코드 1
+- 여러 메서드에 걸친 흐름은 검증 이미지의 find-sec-bugs가 확인. 0.1.2 이하에서 만든 `teamcode-sandbox` 이미지는 다시 생성 필요
+
+## 11. 정기 점검
 
 | 주기 | 작업 | 명령·위치 |
 | --- | --- | --- |
@@ -232,7 +256,7 @@ messenger:
 | 매월 | 접속 방식과 허용 대역, 쓰지 않는 계정 | `teamcode.sh access` |
 | 분기 | 복구 훈련 | [백업과 복구](install.md#9-백업과-복구) |
 
-## 11. 알려진 제한
+## 12. 알려진 제한
 
 - 변경 영향: Java 메서드 이름 기준. 같은 이름의 다른 메서드 구분 불가
 - 비밀 정보 가림: 알려진 형식만 탐지

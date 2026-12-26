@@ -71,6 +71,7 @@ else echo "  이전 DB 없음. 새로 시작"; fi
 echo "[4/4] 시작"; "$H/teamcode.sh" up
 # Docker 종류에 따라 접속 주소가 다르게 보임. 이 PC 안에서만 열린 포트이므로 실제 보이는 주소를 허용 목록에 추가
 web=http; [[ $(sed -n 's/^TEAMCODE_TLS=//p' "$H/.env" | tail -1) != on ]] || web=https       # 일반 접속으로 바꾼 PC 는 HTTPS
+# teamcode:ignore cert-validation 이 PC 안의 주소에 응답 코드만 확인
 code() { curl -sk -o /dev/null -w '%{http_code}' --noproxy '*' "$web://127.0.0.1:$port/"; }
 if [[ $(code) == 403 ]]; then
   ip=$(docker logs --tail 20 "$(docker ps -q --filter "label=com.docker.compose.project=${TEAMCODE_PROJECT:-teamcode}" --filter label=com.docker.compose.service=proxy)" 2>&1 | grep ' 403 ' | tail -1 | grep -oE '([0-9]{1,3}\.){3}[0-9]{1,3}' | head -1)

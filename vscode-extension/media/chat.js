@@ -107,6 +107,9 @@ function showEdits(t, edits) {
     else row.append(` · ${STATE[e.state]}`);
     if (e.past?.length) row.append(el("details", "past", null, el("summary", "", `이 파일의 과거 실패 ${e.past.length}건`),
       el("ul", "", null, ...e.past.map(p => el("li", "", `${p.kind === "incident" ? "과거 결함" : "실패"} · ${p.title}`, ...(p.lesson ? [el("div", "lesson", p.lesson)] : []))))));
+    if (e.weak?.length) row.append(el("details", "weak", null, el("summary", "", `보안 조언 ${e.weak.length}건`),
+      el("ul", "", null, ...e.weak.map(w => el("li", "", `${{ high: "높음", medium: "보통", low: "참고" }[w.level]} · ${w.line}번째 줄 ${w.item}`, el("div", "lesson", w.fix))))));
+    if (e.fixed) row.append(el("div", "note", `보안 조언 ${e.fixed}건은 AI 가 고침`));
     card.append(row);
   }
   if (wait.length > 1) card.append(el("div", "row", null, btn("모두 수락", () => send({ type: "acceptAll", sid: t.sid }), "main"), btn("모두 거절", () => send({ type: "rejectAll", sid: t.sid }))));

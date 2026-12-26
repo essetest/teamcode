@@ -3,7 +3,7 @@
   "displayName": "Team Code",
   "description": "조직의 노하우가 사라지지 않고, 모델을 바꿔도 이어지는 AI 개발 도구. 내부 TeamCode 서버 필요",
   "publisher": "teamcode",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "private": true,
   "engines": {
     "vscode": "^1.106.0"
@@ -211,6 +211,27 @@
         "title": "노하우 직접 쓰기",
         "category": "Team Code",
         "icon": "$(edit)"
+      },
+      {
+        "command": "teamcode.secure.fix",
+        "title": "안전하게 고치기 (AI)",
+        "category": "Team Code"
+      },
+      {
+        "command": "teamcode.secure.explain",
+        "title": "보안 조언 자세히",
+        "category": "Team Code"
+      },
+      {
+        "command": "teamcode.secure.ignore",
+        "title": "보안 조언 예외로 표시",
+        "category": "Team Code"
+      },
+      {
+        "command": "teamcode.secure.scan",
+        "title": "폴더 보안 점검",
+        "category": "Team Code",
+        "icon": "$(shield)"
       }
     ],
     "submenus": [
@@ -249,6 +270,10 @@
         {
           "command": "teamcode.analyze",
           "group": "7_teamcode@1"
+        },
+        {
+          "command": "teamcode.secure.scan",
+          "group": "7_teamcode@2"
         }
       ],
       "view/title": [
@@ -438,6 +463,18 @@
         {
           "command": "teamcode.task.new",
           "when": "teamcode.kind != ai"
+        },
+        {
+          "command": "teamcode.secure.fix",
+          "when": "false"
+        },
+        {
+          "command": "teamcode.secure.explain",
+          "when": "false"
+        },
+        {
+          "command": "teamcode.secure.ignore",
+          "when": "false"
         }
       ]
     },
@@ -493,6 +530,21 @@
           "default": [],
           "scope": "machine",
           "description": "AI 근무 중 확인 없이 실행할 수 있는 명령. 끝에 * 를 붙이면 앞부분이 같은 명령 허용. 예: mvn -q test*. 빈 목록: 모든 명령 거부 (빌드와 테스트는 제출 후 서버가 실행)"
+        },
+        "teamcode.secure": {
+          "type": "string",
+          "enum": [
+            "on",
+            "save",
+            "off"
+          ],
+          "default": "on",
+          "enumDescriptions": [
+            "입력을 멈추면 확인",
+            "파일을 열거나 저장할 때만 확인",
+            "표시하지 않음"
+          ],
+          "description": "편집 중인 코드의 보안약점 조언. 코드는 TeamCode 서버로만 전송하고 AI 모델에는 보내지 않음. AI 수정안에 대한 조언은 서버 설정(secure)을 따름"
         }
       }
     }

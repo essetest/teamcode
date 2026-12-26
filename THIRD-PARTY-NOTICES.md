@@ -54,6 +54,7 @@ None of this is stored in this repository. The build and setup scripts download 
 | JaCoCo | Test coverage | EPL-2.0 |
 | PIT, pitest-junit5-plugin | Mutation tests | Apache-2.0 |
 | SpotBugs | Static analysis | LGPL-2.1 |
+| Find Security Bugs (`findsecbugs-plugin`) | Security rules for SpotBugs | LGPL |
 | Ubuntu, Alpine and Debian packages in the base images | Operating system | Various, including GPL and LGPL |
 
 Python packages (`requirements.lock`, `requirements-cloud.lock`)
@@ -85,7 +86,7 @@ Models are not included. Each user downloads them and accepts their terms.
 
 This repository publishes source code and the VS Code extension only. `scripts/make-bundle.sh` packs complete container images, so anyone who passes a bundle to another organization distributes the software in section 2 and must meet those licenses. In particular:
 
-- GPL and LGPL parts (operating system packages, OpenJDK, SpotBugs, psycopg): include the license texts and provide or offer the corresponding source code. Do not block replacing the LGPL libraries.
+- GPL and LGPL parts (operating system packages, OpenJDK, SpotBugs, Find Security Bugs, psycopg): include the license texts and provide or offer the corresponding source code. Do not block replacing the LGPL libraries.
 - MPL-2.0 and EPL-2.0 parts (certifi, JaCoCo): say where the source code is available.
 - MIT, BSD and Apache-2.0 parts: keep the license texts and notices that are already inside the images.
 

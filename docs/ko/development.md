@@ -34,7 +34,7 @@
 ```bash
 scripts/build-images.sh sandbox     # 검증용 이미지
 scripts/dev.sh setup                # 가상환경, 시험용 DB, 예제 저장소
-scripts/dev.sh test                 # 서버 시험 161개, 약 3분. 모델 불필요
+scripts/dev.sh test                 # 서버 시험 235개, 약 3분. 모델 불필요
 scripts/dev.sh test tests/test_team.py
 scripts/dev.sh gateway              # 시험용 서버 http://127.0.0.1:8000
 scripts/dev.sh stop
@@ -77,6 +77,7 @@ TEAMCODE_TEST_ENGINE=builtin node test/run.mjs <VS Code 실행 파일> mock
 | 모델 제공자 | OpenAI 호환은 `site.yaml`의 `providers`, 그 외 `providers.py` | `test_team.py` |
 | 메신저 | `messenger.py`의 `KINDS` | `test_messenger.py` |
 | 검사 항목 | `verifier.py`의 `verify` | `test_flow.py` |
+| 보안 조언 규칙 | `config/secure.yaml`, Java 흐름 분석은 `secure.py` | `test_secure.py` |
 | 비밀 정보 형식 | `mask.py`의 `_RULES` | `test_unit.py` |
 | API | `gateway.py`. 권한 확인 `need(...)`, `repo_for(...)` 필수 | 해당 시험 |
 | AI 팀원 권한 | `members.py`의 `ALLOWED`. 목록에 없는 API는 모두 거부 | `test_members.py` |

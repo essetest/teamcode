@@ -23,6 +23,7 @@ The interface is in Korean. This manual shows each Korean label with its meaning
 | Share personal know-how | Right-click the entry → `팀 저장소로 공유` (Share to the team repository) |
 | Write down something you know | F1 → `Team Code: 노하우 직접 쓰기` (Write know-how) |
 | Start a new topic | `+` above the chat |
+| Check a whole folder for security weaknesses | Right-click it in the Explorer → `폴더 보안 점검` (Security check for this folder) → see the Problems list |
 | Assign work to an AI teammate | Team list → `AI 팀원에게 맡기기` (Assign to an AI teammate) → review → approve or reject → `변경분을 이 폴더에 적용` (Apply to this folder) |
 
 - Files do not change until you accept, and unsaved edits are kept
@@ -38,7 +39,7 @@ The interface is in Korean. This manual shows each Korean label with its meaning
 | `질문` (Ask) | Questions answered from the registered repositories |
 | `노하우` (Know-how) | Search cases, correct lessons, handle entries that need review, add and approve rules |
 | `팀원` (Members) | People and AI teammates. Register or stop an AI teammate, reissue its key |
-| `프로젝트` (Projects) | Modules and owners, know-how flow, effect of know-how |
+| `프로젝트` (Projects) | Modules and owners, know-how flow, effect of know-how, Secure Coding results |
 | `스킬` (Skills) | Approve automatically drafted procedures |
 | `외부 전송` (External transfers) | Log of requests sent to external AI services |
 | `메신저` (Messenger) | Issue a link code, remove a link |
@@ -67,11 +68,12 @@ git commit -m "<title>" --trailer "AI-Task: <task number>"
 | Order | Check | Fails when |
 | --- | --- | --- |
 | 1 | Integrity | Tests are deleted or disabled, or there are fewer tests or assertions |
-| 2 | Build | Compilation fails |
-| 3 | Existing tests | A test that passed before fails or is missing |
-| 4 | New tests | A new test fails, or none of the changed code runs |
-| 5 | Test quality | Fewer than 60% of injected defects are detected (unit test tasks only) |
-| 6 | Static analysis | There is a new high-risk warning |
+| 2 | Security | The AI added a high-level security weakness. For work a person did by hand, it is only flagged |
+| 3 | Build | Compilation fails |
+| 4 | Existing tests | A test that passed before fails or is missing |
+| 5 | New tests | A new test fails, or none of the changed code runs |
+| 6 | Test quality | Fewer than 60% of injected defects are detected (unit test tasks only) |
+| 7 | Static analysis | There is a new high-risk warning, including security weaknesses that span several methods |
 
 `확인` (check) means the task passed but a person should look at it, for example because an existing test file changed.
 
@@ -122,7 +124,39 @@ People and AI teammates take on work in the same repositories and share the know
 
 An AI teammate cannot approve code, confirm rules, confirm or delete know-how, or assign work to another AI.
 
-## 6. Messengers
+## 6. Secure Coding advice
+
+TeamCode checks code that people write and code that AI writes with the same rules. It works automatically and needs neither the internet nor an AI model.
+
+| When | People | AI (VS Code chat, server, MCP) |
+| --- | --- | --- |
+| Before work | - | Told about weaknesses related to the instruction and those that keep appearing in this repository |
+| While coding | When you stop typing, the line is underlined with the risk and the fix | After each edit, receives the new weaknesses and a safe example, and corrects them at once |
+| After submission | Flagged in the verification result | A high-level weakness fails verification and goes back to the AI |
+
+### When VS Code marks a weakness
+
+Open the light bulb on the underlined line (`Ctrl+.`, or `Cmd+.` on a Mac).
+
+| Item | What it does |
+| --- | --- |
+| `안전하게 고치기 (AI)` (Fix safely with AI) | The AI proposes an edit. The file does not change until you accept |
+| `보안 조언 자세히` (Security advice in detail) | Shows the risk, the fix and a safe example |
+| `예외로 표시 (이유 입력)` (Mark as an exception) | Adds a `teamcode:ignore <rule> <reason>` comment to the code and stops showing the weakness |
+
+- An exception without a reason is ignored. New exceptions appear in the verification result so that the reviewer sees them
+- Levels are `높음` (high, shown as a warning), `보통` (medium, shown as information) and `참고` (low, light bulb only)
+- To turn it off, use the `teamcode.secure` setting: `on` (default), `save` (only when you open or save a file) or `off`
+- Code you are writing goes only to the TeamCode server. Secret files and files outside the folder are never sent
+
+### What it covers
+
+- Languages: Java (most detailed), JavaScript and TypeScript, Python, C and C++, C#, JSP, HTML and Vue, MyBatis XML, configuration files, shell scripts
+- The rules follow CWE and part of the implementation items in the Korean government's software weakness guide (Ministry of the Interior and Safety and KISA, 2021)
+- It does not cover the whole guide. Rules cannot find missing permission checks or business logic errors, so people still need to review the code
+- It does not replace an official security assessment
+
+## 7. Messengers
 
 1. In the web interface, open `메신저` (Messenger) and issue a link code
 2. Send it to the bot in a direct message. It is valid for 10 minutes

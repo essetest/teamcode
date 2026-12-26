@@ -1,4 +1,4 @@
-"""검증기. 새 작업 폴더에 변경분을 적용한 뒤 6개 검사를 순서대로 실행.
+"""검증기. 새 작업 폴더에 변경분을 적용한 뒤 7개 검사를 순서대로 실행.
 
 결과: {"passed": bool, "checks": [{"name","status","detail"}]}
 status: pass | fail | warn(통과, 사람 확인) | skip
@@ -9,7 +9,7 @@ import shlex
 import uuid
 import xml.etree.ElementTree as ET
 
-from . import sandbox
+from . import gitops, sandbox, secure
 from .config import data_path, load
 from .gitops import Workspace
 
@@ -78,6 +78,29 @@ def check_integrity(files: dict) -> dict:
     return _r("무결성", "warn" if warn else "pass", warn)
 
 
+def _text(ws: Workspace, path: str) -> str | None:
+    if not secure.langs(path):
+        return None
+    try:
+        p = ws.path(path)                       # 심볼릭 링크를 통한 외부 파일 읽기 차단
+        return p.read_text(encoding="utf-8", errors="replace") if p.is_file() and p.stat().st_size <= secure.MAX_CHARS else None
+    except ValueError:
+        return None
+
+
+def _before(repo: dict, commit: str, f: dict) -> str | None:
+    if f["new"] or not secure.langs(f["old"]):
+        return None
+    text = gitops.git(repo, "show", f"{commit}:{f['old']}")
+    return text if len(text) <= secure.MAX_CHARS else None
+
+
+def check_secure(files: dict, strict: bool) -> dict:
+    r = secure.verify_files(files)
+    status = "fail" if r["high"] and strict and secure.cfg("block", True) else "warn" if any(r.values()) else "pass"
+    return _r("보안", status, [*r["high"][:20], *r["other"][:20], *r["ignored"][:20]])
+
+
 def _r(name: str, status: str, detail) -> dict:
     return {"name": name, "status": status, "detail": detail if isinstance(detail, str) else "\n".join(detail)}
 
@@ -138,11 +161,12 @@ class BuildError(Exception):
 
 
 def spotbugs(ws: Workspace, repo: dict) -> set[str] | None:
-    """고위험 경고 집합. 줄 번호 제외 → 단순 줄 이동을 신규 경고로 보지 않음."""
+    """고위험 경고와 보안 경고의 집합. 줄 번호 제외 → 단순 줄 이동을 신규 경고로 보지 않음. 보안 경고는 앞에 [보안 높음], [보안 보통] 표시."""
     if repo["jdk"] < 11 or not load().verify.spotbugs:
         return None
     script = ("dirs=$(find . -path '*/target/classes' -type d); [ -z \"$dirs\" ] && exit 0; mkdir -p .teamcode; "
-              "java -Xmx2g -cp '/opt/tools/spotbugs/*' edu.umd.cs.findbugs.FindBugs2 -high -effort:default "
+              "sec=$(ls /opt/tools/findsecbugs/findsecbugs-plugin-*.jar 2>/dev/null | head -1); "       # 0.1.2 이하에서 만든 이미지에는 없음
+              "java -Xmx2g -cp '/opt/tools/spotbugs/*' edu.umd.cs.findbugs.FindBugs2 -medium -effort:default ${sec:+-pluginList $sec} "
               "-xml=.teamcode/spotbugs.xml $dirs")
     code, log = sandbox.run(ws.dir, repo, script)
     f = ws.dir / ".teamcode/spotbugs.xml"
@@ -152,14 +176,17 @@ def spotbugs(ws: Workspace, repo: dict) -> set[str] | None:
     if root is None:
         return None
     for b in root.iter("BugInstance"):
+        high, sec = b.get("priority") == "1", b.get("category") == "SECURITY"
+        if not high and not sec:
+            continue
         c, m = b.find("Class"), b.find("Method")
-        out.add(f"{b.get('type')} {c.get('classname')}" + (f"#{m.get('name')}" if m is not None else ""))
+        out.add(("[보안 높음] " if high else "[보안 보통] ") * sec + f"{b.get('type')} {c.get('classname')}" + (f"#{m.get('name')}" if m is not None else ""))
     return out
 
 
 def baseline(repo: dict, commit: str) -> dict:
     """변경 전 상태의 테스트·정적 분석 결과. 빌드에 성공하면 커밋별 1회만 실행 후 재사용."""
-    cache = data_path("baseline", repo["name"]) / f"{commit}.json"
+    cache = data_path("baseline", repo["name"]) / f"{commit}-sec.json"      # 보안 검사 추가 전에 저장한 결과는 미사용
     if cache.exists():
         return json.loads(cache.read_text())
     ws = Workspace(repo, commit, f"base-{uuid.uuid4().hex[:8]}")
@@ -238,7 +265,8 @@ java -cp "/opt/tools/pitest/*:$launcher:target/classes:target/test-classes:$(cat
     return killed, total, alive
 
 
-def verify(repo: dict, commit: str, diff: str, kind: str = "fix", target: str | None = None) -> dict:
+def verify(repo: dict, commit: str, diff: str, kind: str = "fix", target: str | None = None, strict: bool = True) -> dict:
+    """strict: AI 가 만든 변경분. 새로 생긴 높음 수준의 보안약점이 있으면 실패. 사람의 직접 작업은 확인 표시만."""
     cfg = load().verify
     checks: list[dict] = []
 
@@ -257,6 +285,10 @@ def verify(repo: dict, commit: str, diff: str, kind: str = "fix", target: str | 
         checks.append(check_integrity(files) if not links else _r("무결성", "fail", f"다른 저장소 연결(submodule) 추가: {', '.join(links)}"))
         if checks[-1]["status"] == "fail":
             return done(False)
+        if secure.enabled():
+            checks.append(check_secure({p: (_before(repo, commit, f), t) for p, f in files.items() if not f["deleted"] and (t := _text(ws, p)) is not None}, strict))
+            if checks[-1]["status"] == "fail":
+                return done(False)
         base = baseline(repo, commit)
         try:
             res, log = run_tests(ws, repo, coverage=True)
@@ -318,7 +350,8 @@ def verify(repo: dict, commit: str, diff: str, kind: str = "fix", target: str | 
             checks.append(_r("정적 분석", "skip" if off else "warn", "미사용 설정" if off else "분석 도구 실행 실패. 샌드박스 이미지 확인"))
         else:
             fresh = sorted(bugs - set(base["bugs"]))
-            checks.append(_r("정적 분석", "fail" if fresh else "pass", fresh))
+            stop = [b for b in fresh if not b.startswith("[보안") or b.startswith("[보안 높음]") and strict and secure.enabled() and secure.cfg("block", True)]
+            checks.append(_r("정적 분석", "fail" if stop else "warn" if fresh else "pass", fresh))
             if fresh:
                 return done(False)
         return done(True)

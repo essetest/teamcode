@@ -220,7 +220,31 @@ messenger:
 
 The server only makes outgoing connections to the messenger. No incoming port is needed.
 
-## 10. Regular checks
+## 10. Secure Coding settings
+
+For what the advice covers and how to use it, see the [user manual](usage.md#6-secure-coding-advice). It works without setup. To change it, edit `site.yaml`:
+
+```yaml
+secure:
+  enabled: true              # false turns everything off
+  block: true                # false only flags high-level weaknesses in AI submissions
+  disabled: [empty-catch]    # rules you do not want
+  custom:                    # your own rules
+    - id: old-api
+      name: Do not use the old client
+      level: medium          # high, medium, low
+      why: No longer receives security fixes
+      fix: Use NewClient
+      patterns: {java: ['\bOldClient\b']}
+```
+
+- Apply it with `teamcode.sh up`. The extension does not need to be reinstalled
+- See the rules under `프로젝트` (Projects) → `Secure Coding` in the web interface. The source is `config/secure.yaml`
+- The same page shows which weaknesses appear most and how many were fixed. No personal names are stored
+- To check existing source code, run `python -m teamcode.secure <folder>`. It exits with 1 when it finds a high-level weakness
+- find-sec-bugs in the verification image checks flows that span several methods. Rebuild `teamcode-sandbox` images made with 0.1.2 or earlier
+
+## 11. Regular checks
 
 | How often | Task | Command or place |
 | --- | --- | --- |
@@ -232,7 +256,7 @@ The server only makes outgoing connections to the messenger. No incoming port is
 | Monthly | Connection mode, accepted networks, unused accounts | `teamcode.sh access` |
 | Quarterly | Restore drill | [Back up and restore](install.md#9-back-up-and-restore) |
 
-## 11. Known limitations
+## 12. Known limitations
 
 - Change impact is based on Java method names, so it cannot tell apart different methods with the same name
 - Secret masking detects known formats only

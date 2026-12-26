@@ -3,7 +3,7 @@ import { createHash, randomUUID } from "node:crypto";
 import * as path from "node:path";
 import * as vscode from "vscode";
 import { Edit, Edits, EditView } from "./edits";
-import { Caution, ClientConfig, Closed, Gateway, HttpError, Impact, Me, Model, Recorder, Ref, Started, Store } from "./gateway";
+import { Caution, ClientConfig, Closed, Finding, Gateway, HttpError, Impact, Me, Model, Recorder, Ref, Started, Store } from "./gateway";
 import { Engine, EngineHost, findBinary } from "./engine";
 import { git } from "./git";
 import { Guard } from "./guard";
@@ -28,7 +28,7 @@ export type UiEvent =
   | { type: "duty"; text: string }
   | { type: "reset" };
 
-interface Turn { sid: string; seq: number; running: boolean; sent: Set<string>; checked: Set<string>; task?: string }
+interface Turn { sid: string; seq: number; running: boolean; sent: Set<string>; checked: Set<string>; told: Set<string>; task?: string }
 export interface Outcome { sid: string; answer: string; error?: string }
 
 const LABEL: Record<string, string> = { list_files: "파일 목록", read_file: "파일 읽기", search_text: "검색", find_references: "사용 위치 조회", get_problems: "문제 목록",
@@ -64,6 +64,9 @@ export class Agent implements vscode.Disposable {
     this.edits.onChange(es => { for (const sid of new Set(es.map(e => e.sid))) this.showEdits(sid); });
   }
   dispose(): void { this.stop(); this.engine?.dispose(); this.ui.dispose(); }
+
+  /** 보안 조언 대상 파일 이름의 끝부분. 빈 목록: 서버에 기능이 없거나 꺼짐. */
+  get secure(): string[] { return this.config?.secure ?? []; }
 
   get busy(): boolean { return !!this.abort; }
   notify(e: UiEvent): void { this.ui.fire(e); }
@@ -153,7 +156,7 @@ export class Agent implements vscode.Disposable {
     if (!task && this.me?.kind === "ai") throw new Error("AI 팀원 계정은 맡은 작업만 진행 가능. 'AI 근무 시작' 실행 후 사람이 작업을 맡기면 자동으로 시작");
     if (this.abort) throw new Error("진행 중인 작업 있음. 중지 후 다시 입력");
     const abort = this.abort = new AbortController();
-    const sid = `S${randomUUID()}`, turn: Turn = { sid, seq: 0, running: true, sent: new Set(), checked: new Set(), task };
+    const sid = `S${randomUUID()}`, turn: Turn = { sid, seq: 0, running: true, sent: new Set(), checked: new Set(), told: new Set(), task };
     let error: string | undefined, answer = "", started = false;
     this.ui.fire({ type: "turn", sid, text });
     try {
@@ -172,7 +175,7 @@ export class Agent implements vscode.Disposable {
       if (!this.messages.length) this.add(turn, { role: "system", content: cfg.system });
       else this.record(turn, "message", this.messages[0]);
       const shell = process.platform === "win32" ? "Windows PowerShell" : process.platform === "darwin" ? "macOS bash 3.2 (BSD 명령)" : `${process.platform} bash`;
-      const prompt = [s.rules && `<승인규칙>\n${s.rules}\n</승인규칙>`, s.knowledge && `<노하우>\n${s.knowledge}\n</노하우>`,
+      const prompt = [s.rules && `<승인규칙>\n${s.rules}\n</승인규칙>`, s.knowledge && `<노하우>\n${s.knowledge}\n</노하우>`, s.secure && `<보안주의>\n${s.secure}\n</보안주의>`,
         ...this.notes.splice(0).map(n => `(${n})`), `환경: 폴더 ${this.guard().roots.map(r => r.name).join(", ")}, 명령 창 ${shell}`, here, `지시: ${text}`].filter(Boolean).join("\n\n");
       this.add(turn, { role: "user", content: prompt });
       answer = this.engineName === "opencode"
@@ -281,7 +284,7 @@ export class Agent implements vscode.Disposable {
         approve: (command, reason) => this.approve(turn, command, reason),
         onCommand: r => this.record(turn, "command", r),
         onReplaced: old => this.replaced(old),
-        caution: e => this.caution(turn, e),
+        caution: async e => (await Promise.all([this.caution(turn, e), this.weak(turn, e)])).filter(Boolean).join("\n\n"),
         apply: turn.task ? async e => { if (e.state === "pending") await this.accept(e.id); } : undefined,
       });
     } catch (e) {
@@ -307,6 +310,23 @@ export class Agent implements vscode.Disposable {
       return c.text;
     } catch (err) {
       this.log.warn(`과거 실패 조회 생략 ${e.rel}: ${(err as Error).message}`);
+      return "";
+    }
+  }
+
+  /** 수정안마다 새로 생긴 보안약점을 AI 와 화면에 전달. 서버가 느리거나 꺼져도 수정은 계속. */
+  private async weak(turn: Turn, e: Edit): Promise<string> {
+    if (e.after === null || !this.secure.some(s => e.rel.toLowerCase().endsWith(s))) return "";
+    try {
+      const r = await this.gw.call<{ findings: Finding[]; text: string }>("POST", "/api/secure/check",
+        { path: e.rel, before: e.before, text: e.after, session_id: turn.sid, told: [...turn.told] }, 10_000);
+      if (r.findings.length || e.weak?.length) this.edits.weak(e, r.findings);
+      const fresh = r.findings.filter(f => !turn.told.has(f.fp));
+      for (const f of fresh) turn.told.add(f.fp);
+      if (r.text) this.ui.fire({ type: "step", sid: turn.sid, id: randomUUID(), text: `보안 조언 ${e.rel} ${fresh.length}건`, state: "ok" });
+      return r.text;
+    } catch (err) {
+      this.log.warn(`보안 확인 생략 ${e.rel}: ${(err as Error).message}`);
       return "";
     }
   }

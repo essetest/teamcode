@@ -18,7 +18,7 @@ for t in "${targets[@]}"; do
     proxy) make_vsix; "$root/scripts/fetch-opencode.sh"; mkdir -p downloads; rm -f downloads/team-code-*.vsix; cp "$vsix" downloads/
       docker build -q ${opt[@]+"${opt[@]}"} -f proxy.Dockerfile -t "teamcode-proxy:$v" . ;;
     sandbox) cd "$root/deploy/sandbox"; mvn=(docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -e MAVEN_CONFIG=/tmp/.m2 -v "$PWD:/w" -w /w ${MVN_OPTS:-} maven:3.9-eclipse-temurin-21 mvn -Dmaven.repo.local=/tmp/m2)
-      for p in jacoco pitest spotbugs; do
+      for p in jacoco pitest spotbugs findsecbugs; do
         [[ -d tools/$p ]] || "${mvn[@]}" -q -B -f tools-pom.xml -P "$p" org.apache.maven.plugins:maven-dependency-plugin:3.11.0:copy-dependencies -DoutputDirectory="tools/$p"
       done
       [[ -f tools/jacoco/jacocoagent.jar ]] || { mv tools/jacoco/org.jacoco.agent-*-runtime.jar tools/jacoco/jacocoagent.jar; mv tools/jacoco/org.jacoco.cli-*-nodeps.jar tools/jacoco/jacococli.jar; }

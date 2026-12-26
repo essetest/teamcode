@@ -2,7 +2,8 @@
 import * as path from "node:path";
 import * as vscode from "vscode";
 import { git } from "./git";
-import { Guard } from "./guard";
+import { Finding } from "./gateway";
+import { Guard, unify } from "./guard";
 import { countLines, lf, unified } from "./text";
 
 export type EditState = "pending" | "accepted" | "rejected" | "undone";
@@ -10,9 +11,11 @@ export interface Edit { id: string; sid: string; rel: string; file: string; befo
   /** 이 파일의 과거 실패·결함. AI 에게도 전달한 내용. */
   past?: Past[];
   /** 과거 실패를 전달한 뒤 AI 가 수정안을 다시 고침. */
-  revised?: boolean }
+  revised?: boolean;
+  /** 이 수정으로 새로 생긴 보안약점과, 조언 뒤 AI 가 해결한 건수. */
+  weak?: Finding[]; fixed?: number }
 export interface Past { id: number; title: string; lesson: string | null; kind: string }
-export interface EditView { id: string; path: string; kind: "수정" | "새 파일" | "삭제"; add: number; del: number; state: EditState; past?: Past[] }
+export interface EditView { id: string; path: string; kind: "수정" | "새 파일" | "삭제"; add: number; del: number; state: EditState; past?: Past[]; weak?: Pick<Finding, "item" | "level" | "line" | "fix">[]; fixed?: number }
 
 export const SCHEME = "teamcode-edit";
 const MAX = 2_000_000;
@@ -47,8 +50,18 @@ export class Edits implements vscode.TextDocumentContentProvider {
   get(id: string): Edit | undefined { return this.list.find(e => e.id === id); }
   diff(e: Edit): string { return unified(e.rel, e.before, e.after); }
   view(e: Edit): EditView {
-    return { id: e.id, path: e.rel, kind: e.before === null ? "새 파일" : e.after === null ? "삭제" : "수정", ...countLines(this.diff(e)), state: e.state, past: e.past };
+    return { id: e.id, path: e.rel, kind: e.before === null ? "새 파일" : e.after === null ? "삭제" : "수정", ...countLines(this.diff(e)), state: e.state, past: e.past,
+      weak: e.weak?.map(({ item, level, line, fix }) => ({ item, level, line, fix })), fixed: e.fixed };
   }
+
+  weak(e: Edit, now: Finding[]): void {
+    const left = new Set(now.map(f => f.fp));
+    e.fixed = (e.fixed ?? 0) + (e.weak ?? []).filter(f => !left.has(f.fp)).length;
+    e.weak = now;
+    this.changed.fire([e]);
+  }
+  /** 이 내용이 AI 수정안을 그대로 저장한 것인지. */
+  wrote(file: string, text: string): boolean { return this.list.some(e => e.file === unify(file) && e.after === lf(text)); }
 
   attach(e: Edit, past: Past[]): void { e.past = past; this.changed.fire([e]); }
 

@@ -33,4 +33,5 @@ button:focus-visible, textarea:focus, a:focus-visible { outline: 1px solid var(-
 textarea { width: 100%; resize: vertical; min-height: 64px; font: inherit; color: var(--vscode-input-foreground); background: var(--vscode-input-background); border: 1px solid var(--vscode-input-border, var(--vscode-panel-border)); border-radius: 4px; padding: 6px 8px }
 #context { font-size: .88em; color: var(--vscode-descriptionForeground); margin-bottom: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .note { font-size: .92em; color: var(--vscode-descriptionForeground); margin-top: 8px }
+.weak summary { color: var(--vscode-editorWarning-foreground) }
 .ext { border-color: var(--vscode-editorWarning-foreground); color: var(--vscode-editorWarning-foreground) }

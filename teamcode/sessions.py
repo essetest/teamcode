@@ -9,7 +9,7 @@ import re
 import threading
 from collections import Counter
 
-from . import db, gitops, index, llm, members, providers, team
+from . import db, gitops, index, llm, members, providers, secure, team
 from .config import load
 from .mask import mask, mask_obj
 
@@ -104,6 +104,7 @@ def start(user: dict, sid: str, repo: dict, instruction: str, parent_id: str | N
     who = {r["id"]: r for r in db.rows("""SELECT id, author AS name, author_kind='ai' AS ai FROM memories
         WHERE id = ANY(%s) AND author<>%s AND (outcome='success' OR author_kind='ai')""", [m["id"] for m in found], user["name"])}
     return {"id": sid, "model": llm.limits(v), "knowledge": knowledge_text(found), "rules": team.rules_text(rules), "rule_count": len(rules), "rules_omitted": omitted,
+            "secure": secure.brief(repo["id"], instruction),
             "refs": [{"id": m["id"], "title": m["title"], "outcome": m["outcome"], "lesson": m["lesson"], "kind": m["kind"],
                       "by": who[m["id"]]["name"] if m["id"] in who else None, "ai": m["id"] in who and who[m["id"]]["ai"]} for m in found]}
 

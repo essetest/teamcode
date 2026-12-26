@@ -1,0 +1,583 @@
+# Secure Coding 규칙. 검사 프로그램은 teamcode/secure.py. 사람(VS Code)과 AI 가 같은 규칙 사용
+# item: 행정안전부·KISA '소프트웨어 보안약점 진단가이드'(2021) 구현단계 항목 이름
+# level: high = AI 제출물 검증 실패, medium = 확인 필요, low = 참고
+# topics: 지시문에 이 말이 있으면 작업 시작 때 미리 안내
+# good: 안전한 예. patterns: 언어별 정규식(주석을 지운 코드 기준). Java 의 데이터 흐름 검사는 secure.py 의 java_* 함수
+# 현장 규칙 추가·제외는 이 파일이 아니라 site.yaml 의 secure.custom, secure.disabled 사용
+- id: sql-injection
+  item: SQL 삽입
+  cwe: 89
+  level: high
+  topics: [sql, 쿼리, 조회, 검색, 목록, db, 데이터베이스, 마이바티스, mybatis, jpa, 저장, 등록]
+  why: 외부 값이 SQL 문장에 그대로 섞이면 데이터 유출·변조 가능
+  fix: "값은 매개변수(?, :이름, #{})로 전달. 표·열 이름처럼 매개변수를 쓸 수 없는 값은 허용 목록에서 선택"
+  good:
+    java: 'PreparedStatement ps = con.prepareStatement("SELECT * FROM users WHERE id = ?"); ps.setString(1, id);'
+    python: 'cur.execute("SELECT * FROM users WHERE id = %s", (user_id,))'
+    js: 'await db.query("SELECT * FROM users WHERE id = $1", [id])'
+    xml: 'WHERE id = #{id}'
+    cs: 'cmd.CommandText = "SELECT * FROM users WHERE id = @id"; cmd.Parameters.AddWithValue("@id", id);'
+  patterns:
+    python:
+      - '(?i)\b(?:execute|executemany|executescript|raw|text)\(\s*(?:f|rf|fr)("""|"|'')\s*(?:select|insert|update|delete|merge|with|alter|drop)\b(?:(?!\1)[\s\S]){0,2000}?\{'
+      - '(?i)\b(?:execute|executemany|executescript|raw|text)\(\s*("""|"|'')\s*(?:select|insert|update|delete|merge|with|alter|drop)\b(?:(?!\1)[\s\S]){0,2000}?\1\s*(?:%|\+|\.format\()'
+    js:
+      - '(?i)\b(?:query|execute|raw|unsafe|\$queryRawUnsafe|\$executeRawUnsafe)\(\s*`\s*(?:select|insert|update|delete|merge|with|alter|drop)\b[^`]{0,2000}?\$\{'
+      - '(?i)\b(?:query|execute|raw|unsafe)\(\s*(["''])\s*(?:select|insert|update|delete|merge|with|alter|drop)\b(?:(?!\1)[^\n]){0,1000}?\1\s*\+'
+    cs:
+      - '(?i)(?:new\s+\w*Command\(|CommandText\s*=|FromSqlRaw\(|ExecuteSqlRaw\()\s*(?:\$@?|@\$)"\s*(?:select|insert|update|delete|merge|exec)\b[^"]{0,1000}?\{'
+      - '(?i)(?:new\s+\w*Command\(|CommandText\s*=|FromSqlRaw\(|ExecuteSqlRaw\()\s*@?"\s*(?:select|insert|update|delete|merge|exec)\b[^"]{0,1000}?"\s*\+'
+    jsp:
+      - '(?i)\bexecute(?:Query|Update)?\(\s*"[^"\n]{0,500}"\s*\+'
+    mapper:
+      - '\$\{(?!\s*(?:_?databaseId|prefix|suffix|criterion\.condition)\s*\})[^}\n]{1,100}\}'
+
+- id: command-injection
+  item: 운영체제 명령어 삽입
+  cwe: 78
+  level: high
+  topics: [명령, 실행, shell, 셸, 스크립트, 프로세스, 변환, 압축]
+  why: 외부 값이 운영체제 명령에 섞이면 서버에서 임의 명령 실행 가능
+  fix: 셸을 거치지 않고 명령과 인자를 배열로 분리. 외부 값은 허용 목록으로 확인
+  good:
+    java: 'new ProcessBuilder("convert", inputPath, outputPath).start();   // 셸 미사용, 인자 분리'
+    python: 'subprocess.run(["convert", src, dst], check=True)'
+    js: 'execFile("convert", [src, dst])'
+  patterns:
+    python:
+      - '\bos\.(?:system|popen)\((?!\s*[rb]?(?:"[^"\n]*"|''[^''\n]*'')\s*\))'
+      - '\bsubprocess\.\w+\((?!\s*[rb]?(?:"[^"\n]*"|''[^''\n]*'')\s*,)[^()]{0,400}(?:\([^()]*\)[^()]{0,200}){0,4}shell\s*=\s*True'
+    js:
+      - '\b(?:exec|execSync)\(\s*(?:`[^`]{0,500}\$\{|(["''])(?:(?!\1)[^\n]){0,500}\1\s*\+)'
+    c:
+      - '\b(?:system|popen|_popen|_wsystem)\s*\(\s*(?!L?"[^"\n]*"\s*[,)])[A-Za-z_]'
+    cs:
+      - '\bProcess\.Start\(\s*(?:\$"[^"]{0,300}\{|"[^"]{0,300}"\s*\+)'
+
+- id: code-injection
+  item: 코드 삽입
+  cwe: 94
+  level: high
+  topics: [수식, 계산식, 동적, 템플릿, 스크립트 엔진]
+  why: 외부 값을 코드로 해석하면 임의 코드 실행 가능
+  fix: eval 계열 제거. 필요한 연산만 직접 해석하거나 허용 목록으로 제한
+  good:
+    python: 'value = ast.literal_eval(text)   # 상수 표현만 허용'
+    js: 'const value = JSON.parse(text)'
+  patterns:
+    python:
+      - '(?<![\w.])(?<!def )(?:eval|exec)\((?!\s*(?:"[^"\n]*"|''[^''\n]*'')\s*[,)])'
+    js:
+      - '(?<![\w.$])eval\((?!\s*(["''])(?:(?!\1)[^\n])*\1\s*\))'
+      - '\bnew\s+Function\((?!\s*\))'
+      - '\bset(?:Timeout|Interval)\(\s*(?:`[^`]*\$\{|(["''])(?:(?!\1)[^\n])*\1\s*\+)'
+
+- id: path-traversal
+  item: 경로 조작 및 자원 삽입
+  cwe: 22
+  level: high
+  topics: [파일, 다운로드, 첨부, 업로드, 경로, 폴더]
+  why: 외부 값에 ../ 가 들어오면 지정 폴더 밖의 파일 접근 가능
+  fix: 파일 이름만 추출하고, 정규화한 경로가 기준 폴더 안인지 확인. 가능하면 외부 값 대신 서버가 만든 번호 사용
+  good:
+    java: 'Path p = base.resolve(name).normalize(); if (!p.startsWith(base)) throw new IllegalArgumentException("잘못된 경로");'
+    python: 'p = (base / name).resolve(); assert_ok = p.is_relative_to(base)'
+    js: 'const p = path.resolve(base, name); if (!p.startsWith(base + path.sep)) throw new Error("잘못된 경로");'
+  patterns:
+    python:
+      - '(?<![\w.])(?:open|send_file|FileResponse)\(\s*(?:os\.path\.join\([^()\n]{0,200})?\s*request\.\w+'
+    js:
+      - '\b(?:readFile|readFileSync|createReadStream|writeFile|writeFileSync|unlink|unlinkSync|sendFile|download)\([^;\n]{0,200}\breq\.(?:params|query|body|headers)\b'
+    jsp:
+      - '\bnew\s+File(?:InputStream|Reader)?\([^;\n]{0,200}request\.getParameter\('
+
+- id: xss
+  item: 크로스사이트 스크립트
+  cwe: 79
+  level: high
+  topics: [화면, jsp, html, 출력, 게시판, 댓글, 웹, 페이지, 프런트]
+  why: 외부 값이 화면에 그대로 출력되면 다른 사용자의 브라우저에서 스크립트 실행 가능
+  fix: 출력 직전에 HTML 인코딩. 화면 요소에는 글자로만 넣기(textContent, c:out, th:text)
+  good:
+    java: 'out.print(HtmlUtils.htmlEscape(name));'
+    js: 'el.textContent = name;'
+    jsp: '<c:out value="${param.name}"/>'
+    html: '<span th:text="${name}"></span>'
+  patterns:
+    js:
+      - '\.(?:innerHTML|outerHTML)\s*\+?=(?!=)\s*(?!\s*(?:\w+\.)?\w*(?:escape|sanitize|encode)\w*\()(?!\s*(?:""|''''|``|(["''])(?:(?!\1)[^\n])*\1|`[^`$]*`)\s*(?:;|$|\}))'
+      - '\bdocument\.write(?:ln)?\((?!\s*\w*(?:escape|sanitize|encode)\w*\([^\n]{0,200}\)\s*;?\s*$)(?!\s*(["''])(?:(?!\1)[^\n])*\1\s*\))'
+      - '\.insertAdjacentHTML\([^,\n]+,(?!\s*(["''])(?:(?!\1)[^\n])*\1\s*\))'
+      - '\bdangerouslySetInnerHTML\s*='
+    html:
+      - '\bv-html\s*='
+      - '\bth:utext\s*='
+      - '\.(?:innerHTML|outerHTML)\s*\+?=(?!=)\s*(?!\s*(?:\w+\.)?\w*(?:escape|sanitize|encode)\w*\()(?!\s*(?:""|''''|(["''])(?:(?!\1)[^\n])*\1)\s*(?:;|$|\}))'
+    jsp:
+      - '<%=\s*request\.(?:getParameter|getHeader|getQueryString|getAttribute)\('
+      - '(?<![=("''])\$\{\s*param(?:Values)?[.\[][^}\n]{1,80}\}'
+      - '(?<!sanitize)\bvalue\s*=\s*"\$\{(?!\w*:?(?:sanitize|escape|clean|clear)\w*\()[^"\n]{1,200}"[^>\n]{0,80}\bescapeXml\s*=\s*"false"'
+      - '\bth:utext\s*='
+    cs:
+      - '\bHtml\.Raw\((?!\s*")'
+    python:
+      - '(?<![\w.])(?:mark_safe|Markup)\((?!\s*(?:"[^"\n]*"|''[^''\n]*'')\s*\))'
+
+- id: unsafe-upload
+  item: 위험한 형식 파일 업로드
+  cwe: 434
+  level: medium
+  topics: [업로드, 첨부]
+  why: 실행 가능한 파일이 올라가면 서버에서 실행될 수 있음
+  fix: 확장자와 내용 형식을 허용 목록으로 확인, 크기 제한, 서버가 만든 이름으로 웹 경로 밖에 저장
+  good:
+    java: 'if (!Set.of("pdf", "png").contains(ext)) throw new IllegalArgumentException("허용하지 않는 형식"); file.transferTo(base.resolve(UUID.randomUUID() + "." + ext));'
+
+- id: open-redirect
+  item: 신뢰되지 않는 URL 주소로 자동접속 연결
+  cwe: 601
+  level: medium
+  topics: [로그인, 이동, 리다이렉트, redirect, 콜백]
+  why: 외부 값으로 이동 주소를 정하면 피싱 사이트로 유도 가능
+  fix: 이동할 주소를 허용 목록에서 선택하거나, 같은 사이트 안의 경로만 허용
+  good:
+    java: 'String to = ALLOWED.getOrDefault(request.getParameter("next"), "/"); response.sendRedirect(to);'
+  patterns:
+    js:
+      - '\bres\.redirect\([^;\n]{0,100}\breq\.(?:query|body|params)\b'
+    python:
+      - '(?<![\w.])redirect\(\s*request\.\w+'
+    jsp:
+      - '\bsendRedirect\([^;\n]{0,100}request\.getParameter\('
+
+- id: xxe
+  item: 부적절한 XML 외부 개체 참조
+  cwe: 611
+  level: high
+  topics: [xml, 연계, 전문, soap, 엑셀]
+  why: 외부 개체를 해석하면 서버 파일 유출과 내부 접속 가능
+  fix: DOCTYPE 선언과 외부 개체 해석 차단
+  good:
+    java: 'f.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);'
+    cs: 'new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null }'
+  patterns:
+    cs:
+      - '\bDtdProcessing\s*=\s*DtdProcessing\.Parse\b'
+    python:
+      - '\bresolve_entities\s*=\s*True\b'
+
+- id: xpath-injection
+  item: XML 삽입
+  cwe: 643
+  level: high
+  topics: [xpath, xquery]
+  why: 외부 값이 XPath 문장에 섞이면 조회 조건 변조 가능
+  fix: XPathVariableResolver 로 값 전달, 또는 허용 문자만 통과
+  good:
+    java: 'xpath.setXPathVariableResolver(v -> id); xpath.evaluate("/users/user[@id=$id]", doc);'
+
+- id: ldap-injection
+  item: LDAP 삽입
+  cwe: 90
+  level: high
+  topics: [ldap, ad, 조직도, 통합 인증, sso]
+  why: 외부 값이 LDAP 검색식에 섞이면 인증 우회와 정보 조회 가능
+  fix: 특수문자를 변환하거나 {0} 자리 표시와 인자 배열 사용
+  good:
+    java: 'ctx.search(base, "(uid={0})", new Object[]{uid}, controls);'
+
+- id: csrf-disabled
+  item: 크로스사이트 요청 위조
+  cwe: 352
+  level: medium
+  topics: [spring security, 로그인, 폼, 세션]
+  why: 확인값이 없으면 다른 사이트가 사용자 권한으로 요청 전송 가능
+  fix: 쿠키·세션 인증이면 CSRF 보호 유지. 토큰을 헤더로만 받는 API 이면 예외 이유 기록
+  good:
+    java: 'http.csrf(Customizer.withDefaults());'
+  patterns:
+    java:
+      - '\bcsrf\(\)\s*\.\s*disable\(\)'
+      - '\bcsrf\(\s*(?:\w+\s*->\s*\w+\.disable\(\)|\w+::disable)\s*\)'
+    python:
+      - '@csrf_exempt\b'
+
+- id: cors-any
+  item: 부적절한 인가
+  cwe: 942
+  level: medium
+  topics: [cors, api, 교차 출처]
+  why: 모든 사이트에 응답 읽기를 허용하면 다른 사이트가 데이터를 가져갈 수 있음
+  fix: 필요한 사이트 주소만 지정
+  good:
+    java: '@CrossOrigin(origins = "https://portal.example.internal")'
+  patterns:
+    java:
+      - '@CrossOrigin\s*(?:\(\s*(?:origins\s*=\s*)?\{?\s*"\*"|\(\s*\)|(?=\s*\n))'
+      - '\b(?:allowedOrigins|allowedOriginPatterns|addAllowedOrigin|addAllowedOriginPattern|setAllowedOrigins)\(\s*(?:List\.of\(|Arrays\.asList\()?\s*"\*"'
+    js:
+      - '(?i)["'']Access-Control-Allow-Origin["'']\s*[,:]\s*["'']\*["'']'
+      - '\bpostMessage\([^;\n]{0,200},\s*["'']\*["'']\s*\)'
+
+- id: ssrf
+  item: 서버사이드 요청 위조
+  cwe: 918
+  level: high
+  topics: [연계, 외부 호출, url, 프록시, 웹훅, http 요청]
+  why: 외부 값으로 접속 주소를 정하면 내부 시스템 접근에 악용 가능
+  fix: 접속할 서버를 허용 목록에서 선택. 외부 값은 경로·매개변수로만 사용
+  good:
+    java: 'URI target = SERVERS.get(code);   // 코드 → 등록된 주소'
+  patterns:
+    python:
+      - '\b(?:requests|httpx)\.(?:get|post|put|delete|head|patch|request)\(\s*request\.\w+'
+    js:
+      - '\b(?:fetch|axios(?:\.\w+)?|got)\(\s*req\.(?:query|body|params)\b'
+
+- id: response-splitting
+  item: HTTP 응답분할
+  cwe: 113
+  level: medium
+  topics: [헤더, 다운로드, 쿠키]
+  why: 외부 값에 줄바꿈이 들어오면 응답 위조 가능
+  fix: 헤더에 넣기 전에 줄바꿈 제거 또는 URL 인코딩
+  good:
+    java: 'response.setHeader("X-Name", URLEncoder.encode(name, StandardCharsets.UTF_8));'
+
+- id: buffer-overflow
+  item: 메모리 버퍼 오버플로우
+  cwe: 120
+  level: high
+  topics: [버퍼, 문자열 복사, 소켓, 패킷]
+  why: 길이를 확인하지 않는 복사는 메모리 손상과 임의 코드 실행으로 연결
+  fix: 대상 크기를 받는 함수 사용, 길이 확인
+  good:
+    c: 'snprintf(dst, sizeof(dst), "%s", src);'
+  patterns:
+    c:
+      - '(?<!\*)(?<!\* )(?<!void )(?<!int )\b(?:gets|_getws|strcpy|strcat|wcscpy|wcscat|lstrcpy|lstrcat|sprintf|vsprintf|wsprintf[AW]?)\s*\((?!\s*\w+\s*,\s*"[^"%\n]*"\s*\))'
+      - '\b[fs]?scanf\s*\([^;\n]{0,200}%s'
+
+- id: format-string
+  item: 포맷 스트링 삽입
+  cwe: 134
+  level: high
+  topics: [로그 출력, printf]
+  why: 외부 값을 형식 문자열로 쓰면 메모리 읽기·쓰기 가능
+  fix: 형식 문자열은 상수로 고정
+  good:
+    c: 'printf("%s", msg);'
+  patterns:
+    c:
+      - '\bv?printf\s*\(\s*(?![A-Z_0-9]+\s*\))[A-Za-z_][\w.>\[\]-]*\s*\)'
+      - '\b(?:fprintf|syslog)\s*\(\s*[\w>.-]+\s*,\s*(?![A-Z_0-9]+\s*\))[A-Za-z_][\w.>\[\]-]*\s*\)'
+
+- id: missing-auth
+  item: 적절한 인증 없는 중요 기능 허용
+  cwe: 306
+  level: medium
+  topics: [관리자, 권한, 인증, 로그인, api, 삭제, 승인]
+  why: 인증 없이 모든 요청을 허용하면 중요 기능이 노출
+  fix: 기본은 인증 필요, 공개할 주소만 따로 허용
+  good:
+    java: 'auth.requestMatchers("/login").permitAll().anyRequest().authenticated()'
+  patterns:
+    java:
+      - '\banyRequest\(\)\s*\.\s*permitAll\(\)'
+
+- id: weak-permission
+  item: 중요한 자원에 대한 잘못된 권한 설정
+  cwe: 732
+  level: medium
+  topics: [파일 권한, 배포, 설치]
+  why: 모든 사용자에게 쓰기 권한을 주면 파일 변조 가능
+  fix: 소유자에게 필요한 최소 권한만 부여
+  good:
+    java: 'Files.setPosixFilePermissions(p, PosixFilePermissions.fromString("rw-------"));'
+    sh: 'chmod 600 config.properties'
+  patterns:
+    java:
+      - '\.set(?:Writable|Readable|Executable)\(\s*true\s*,\s*false\s*\)'
+      - '"rwxrwxrwx"'
+    python:
+      - '\bos\.chmod\([^;\n]{0,200},\s*0o?777\b'
+    c:
+      - '\bchmod\s*\([^;\n]{0,200},\s*0777\b'
+    sh:
+      - '\bchmod\s+(?:-R\s+)?(?:0?777|a\+rwx)\b'
+
+- id: weak-crypto
+  item: 취약한 암호화 알고리즘 사용
+  cwe: 327
+  level: high
+  topics: [암호화, 복호화, 해시, 암호]
+  why: 이미 깨졌거나 같은 입력이 같은 결과로 드러나는 방식
+  fix: 암호화는 AES-256 GCM, 해시는 SHA-256 이상. 국가 표준이 필요하면 ARIA·SEED
+  good:
+    java: 'Cipher c = Cipher.getInstance("AES/GCM/NoPadding");'
+    python: 'hashlib.sha256(data)'
+    js: 'crypto.createHash("sha256")'
+  patterns:
+    java:
+      - '\bCipher\.getInstance\(\s*"(?:DES|DESede|TripleDES|RC2|RC4|ARCFOUR|Blowfish)\b[^"]*"'
+      - '\bCipher\.getInstance\(\s*"AES(?:/ECB/[^"]*)?"'
+      - '\bMessageDigest\.getInstance\(\s*"(?:MD2|MD4|MD5|SHA-?1?)"'
+      - '\bDigestUtils\.(?:md2|md5|sha1|sha)(?:Hex|DigestAsHex)?\('
+    python:
+      - '\bhashlib\.(?:md4|md5|sha1)\((?![^\n]{0,300}usedforsecurity\s*=\s*False)'
+      - '\b(?:DES3?|ARC2|ARC4|Blowfish)\.new\('
+      - '\bAES\.MODE_ECB\b'
+    js:
+      - '\bcreateHash\(\s*["''](?:md4|md5|sha1)["'']'
+      - '\bcreateCipher(?:iv)?\(\s*["''](?:des|rc4|bf|[\w-]*-ecb)[\w-]*["'']'
+    cs:
+      - '\b(?:MD5|SHA1|DES|TripleDES|RC2)\.Create\(|\bnew\s+(?:MD5|SHA1|DES|TripleDES|RC2)\w*(?:Provider|Managed)\('
+      - '\bCipherMode\.ECB\b'
+    c:
+      - '\b(?:MD5_Init|SHA1_Init|DES_ecb_encrypt|EVP_(?:md5|sha1|des_\w+|rc4|aes_\d+_ecb))\s*\('
+
+- id: short-key
+  item: 충분하지 않은 키 길이 사용
+  cwe: 326
+  level: high
+  topics: [키 생성, 암호화, 인증서]
+  why: 짧은 키는 계산으로 풀 수 있음
+  fix: RSA 2048 이상(권장 3072), 대칭키 128 이상(권장 256), 타원곡선 256 이상
+  good:
+    java: 'KeyPairGenerator g = KeyPairGenerator.getInstance("RSA"); g.initialize(3072);'
+  patterns:
+    python:
+      - '\b(?:rsa|dsa)\.generate_private_key\([^()]{0,200}key_size\s*=\s*(?:512|768|1024)\b|\bRSA\.generate\(\s*(?:512|768|1024)\b'
+    js:
+      - '\bmodulusLength\s*:\s*(?:512|768|1024)\b'
+
+- id: weak-random
+  item: 적절하지 않은 난수 값 사용
+  cwe: 330
+  level: medium
+  topics: [토큰, 인증번호, 임시 비밀번호, 난수, otp, 세션]
+  why: 예측할 수 있는 난수로 만든 인증 값은 추측 가능
+  fix: 보안용 난수 사용
+  good:
+    java: 'new SecureRandom().nextBytes(buf);'
+    python: 'secrets.token_urlsafe(32)'
+    js: 'crypto.randomBytes(32).toString("hex")'
+  patterns:
+    python:
+      - '(?i)\b\w*(?:token|passw|secret|otp|session|salt|nonce|auth_?code)\w*\s*=[^\n]{0,200}(?<![\w.])random\.\w+\('
+    js:
+      - '(?i)\b\w*(?:token|passw|secret|otp|session|salt|nonce|authcode)\w*\s*[=:][^\n;]{0,200}\bMath\.random\('
+    c:
+      - '(?i)\b\w*(?:token|passw|secret|otp|session|salt|nonce)\w*(?:\[[^\]\n]*\])?\s*=[^\n;]{0,200}\brand\s*\('
+    cs:
+      - '(?i)\b\w*(?:token|passw|secret|otp|session|salt|nonce)\w*\s*=[^\n;]{0,200}\bnew\s+Random\('
+
+- id: hardcoded-secret
+  item: 하드코드된 중요정보
+  cwe: 798
+  level: high
+  topics: [비밀번호, 접속 정보, 키, 설정, 연계, db]
+  why: 소스에 적힌 비밀번호·키는 소스를 보는 모든 사람에게 노출되고 교체가 어려움
+  fix: 환경변수나 비밀 저장소에서 읽기. 이미 저장소에 올라간 값은 새 값으로 교체
+  good:
+    java: 'String pw = System.getenv("DB_PASSWORD");'
+    python: 'pw = os.environ["DB_PASSWORD"]'
+    js: 'const pw = process.env.DB_PASSWORD'
+    props: 'spring.datasource.password=${DB_PASSWORD}'
+
+- id: comment-secret
+  item: 주석문 안에 포함된 시스템 주요정보
+  cwe: 615
+  level: medium
+  why: 주석의 비밀번호·키도 소스를 보는 모든 사람에게 노출
+  fix: 주석에서 삭제하고 새 값으로 교체
+
+- id: unsalted-hash
+  item: 솔트 없이 일방향 해쉬 함수 사용
+  cwe: 759
+  level: high
+  topics: [비밀번호, 회원, 로그인, 사용자 등록]
+  why: 비밀번호를 해시만 하면 미리 계산한 표로 원래 값 확인 가능
+  fix: 비밀번호 전용 함수 사용(bcrypt, scrypt, Argon2, PBKDF2)
+  good:
+    java: 'String hash = new BCryptPasswordEncoder().encode(password);'
+    python: 'hashlib.scrypt(pw, salt=secrets.token_bytes(16), n=2**14, r=8, p=1)'
+  patterns:
+    python:
+      - '(?i)\bhashlib\.sha(?:224|256|384|512)\(\s*\w*(?:passw|pwd)\w*(?:\.encode\([^)\n]*\))?\s*\)'
+    js:
+      - '(?i)\bcreateHash\([^)\n]*\)\s*\.update\(\s*\w*(?:passw|pwd)\w*\s*\)'
+
+- id: cert-validation
+  item: 부적절한 인증서 유효성 검증
+  cwe: 295
+  level: high
+  topics: [https, 인증서, tls, ssl, 연계]
+  why: 인증서를 확인하지 않으면 중간에서 통신 내용 탈취·변조 가능
+  fix: 검증을 끄지 말고 내부 인증기관의 인증서를 신뢰 목록에 등록
+  good:
+    java: 'SSLContext ctx = SSLContexts.custom().loadTrustMaterial(trustStore, null).build();'
+    python: 'requests.get(url, verify="/etc/ssl/internal-ca.pem")'
+    js: 'new https.Agent({ ca: fs.readFileSync("internal-ca.pem") })'
+  patterns:
+    java:
+      - '\b(?:NoopHostnameVerifier|AllowAllHostnameVerifier|ALLOW_ALL_HOSTNAME_VERIFIER|TrustAllStrategy)\b(?!\s*;)'
+      - '(?i)\bset(?:Default)?HostnameVerifier\(\s*\([^)]{0,80}\)\s*->\s*(?:\{\s*return\s+)?true\b'
+    python:
+      - '\bverify\s*=\s*False\b'
+      - '\bssl\._create_unverified_context\b|\b(?:verify_mode|cert_reqs)\w*(?:\s*:\s*\w+)?\s*=\s*["'']?(?:ssl\.)?CERT_NONE\b'
+    js:
+      - '\brejectUnauthorized\s*:\s*false\b'
+      - '\bNODE_TLS_REJECT_UNAUTHORIZED\b["''\]]*\s*[=:]\s*["'']?0'
+    cs:
+      - '\bServerCertificate(?:Custom)?ValidationCallback\s*\+?=[^;]{0,200}(?:=>\s*true|return\s+true|DangerousAcceptAnyServerCertificateValidator)'
+    sh:
+      - '\bcurl\b[^\n|;]{0,200}\s(?:-k|--insecure|-[a-zA-Z]*k[a-zA-Z]*)\s'
+      - '\bwget\b[^\n|;]{0,200}--no-check-certificate\b'
+
+- id: cookie-exposure
+  item: 사용자 하드디스크에 저장되는 쿠키를 통한 정보 노출
+  cwe: 1004
+  level: medium
+  topics: [쿠키, 세션, 로그인, 자동 로그인]
+  why: 보호 표시가 없는 쿠키는 스크립트나 암호화되지 않은 통신에서 유출 가능
+  fix: Secure, HttpOnly 지정. 중요정보는 쿠키에 저장하지 않음
+  good:
+    java: 'cookie.setHttpOnly(true); cookie.setSecure(true);'
+  patterns:
+    js:
+      - '\bhttpOnly\s*:\s*false\b'
+
+- id: unverified-download
+  item: 무결성 검사 없는 코드 다운로드
+  cwe: 494
+  level: medium
+  topics: [설치, 배포, 다운로드]
+  why: 내려받은 파일이 바뀌어도 알 수 없는 상태로 실행
+  fix: 저장한 뒤 해시나 서명을 확인하고 실행
+  good:
+    sh: 'curl -fsSLO "$URL" && echo "$SHA256  file.sh" | sha256sum -c && sh file.sh'
+  patterns:
+    sh:
+      - '\b(?:curl|wget)\b[^\n|;]{0,300}\|\s*(?:sudo\s+)?(?:ba|z)?sh\b'
+
+- id: error-exposure
+  item: 오류 메시지 정보노출
+  cwe: 209
+  level: medium
+  topics: [예외, 오류 처리, 에러, 장애]
+  why: 오류 상세가 사용자에게 보이면 내부 구조가 노출
+  fix: 사용자에게는 일반 안내와 오류 번호만, 상세는 서버 로그에 기록
+  good:
+    java: 'log.error("주문 저장 실패 {}", id, e); throw new BusinessException("ORD-500");'
+  patterns:
+    jsp:
+      - '\bprintStackTrace\('
+    js:
+      - '\bres\.(?:send|json|end)\([^;\n]{0,100}\b(?:err|error|e)\.stack\b'
+
+- id: empty-catch
+  item: 오류상황 대응 부재
+  cwe: 390
+  level: medium
+  topics: [예외, 오류 처리]
+  why: 오류를 삼키면 잘못된 상태로 계속 진행되고 원인 확인 불가
+  fix: 기록하거나 다시 던지기. 무시해도 되는 오류면 이유를 주석으로 남김
+  good:
+    java: 'catch (IOException e) { throw new UncheckedIOException("설정 읽기 실패", e); }'
+  patterns:
+    js:
+      - '\bcatch\s*(?:\(\s*\w+\s*\))?\s*\{\s*\}'
+    cs:
+      - '\bcatch\s*(?:\([^)\n]*\))?\s*\{\s*\}'
+    python:
+      - '(?m)^[ \t]*except(?:[ \t]+Exception(?:[ \t]+as[ \t]+\w+)?)?[ \t]*:[ \t]*\n?[ \t]*pass\b'
+
+- id: resource-leak
+  item: 부적절한 자원 해제
+  cwe: 404
+  level: medium
+  topics: [파일, 연결, 커넥션, 소켓, db, 스트림]
+  why: 닫지 않은 연결·파일이 쌓이면 서비스 중단
+  fix: try-with-resources 사용
+  good:
+    java: 'try (Connection c = ds.getConnection(); PreparedStatement ps = c.prepareStatement(SQL)) { ... }'
+
+- id: deserialization
+  item: 신뢰할 수 없는 데이터의 역직렬화
+  cwe: 502
+  level: high
+  topics: [직렬화, 역직렬화, 캐시, 세션 저장, yaml, pickle]
+  why: 조작된 데이터를 객체로 복원하면 임의 코드 실행 가능
+  fix: JSON 처럼 자료만 담는 형식 사용. 꼭 필요하면 허용 클래스 제한(ObjectInputFilter)
+  good:
+    java: 'in.setObjectInputFilter(ObjectInputFilter.Config.createFilter("com.corp.dto.*;!*"));'
+    python: 'yaml.safe_load(text)'
+  patterns:
+    python:
+      - '\b(?:pickle|cPickle|dill|marshal|shelve)\.(?:loads?|open)\('
+      - '\byaml\.(?:unsafe_load|full_load)\(|\byaml\.load\((?![^\n]{0,200}(?:Safe|CSafe)Loader)'
+    cs:
+      - '\bnew\s+(?:BinaryFormatter|SoapFormatter|NetDataContractSerializer|LosFormatter)\('
+    js:
+      - '\b(?:unserialize|serialize\.unserialize)\('
+
+- id: sensitive-log
+  item: 암호화되지 않은 중요정보
+  cwe: 532
+  level: medium
+  topics: [로그, 비밀번호, 개인정보, 주민번호]
+  why: 비밀번호·개인정보가 로그에 남으면 로그를 보는 사람에게 노출
+  fix: 로그에서 제외하거나 일부만 표시
+  good:
+    java: 'log.info("로그인 시도 id={}", id);'
+  patterns:
+    python:
+      - '(?i)\b(?:log(?:ger|ging)?\.\w+|print)\([^()\n]{0,300}(?:,\s*|\{)\s*(?:\w+\.)*(?:password|passwd|pwd|secret|access_token|api_key|ssn|jumin\w*)\s*[,)}]'
+    js:
+      - '(?i)\b(?:console|log(?:ger)?)\.\w+\([^()\n]{0,300}(?:[,(+]\s*|\$\{)\s*(?:\w+\.)*(?:password|passwd|pwd|secret|accessToken|apiKey|ssn|jumin\w*)\s*[,)}+]'
+
+- id: debug-code
+  item: 제거되지 않고 남은 디버그 코드
+  cwe: 489
+  level: medium
+  topics: [배포, 운영 설정]
+  why: 디버그 기능이 운영에 남으면 내부 정보와 관리 기능 노출
+  fix: 운영 설정에서 끄고, 환경별 설정으로 분리
+  good:
+    python: 'app.run(debug=os.environ.get("APP_ENV") == "dev")'
+  patterns:
+    python:
+      - '\.run\([^()\n]{0,200}debug\s*=\s*True'
+      - '(?m)^DEBUG\s*=\s*True\b'
+    props:
+      - '(?mi)^\s*management\.endpoints\.web\.exposure\.include\s*[=:]\s*["'']?\*'
+      - '(?mi)^\s*spring\.h2\.console\.enabled\s*[=:]\s*true\b'
+
+- id: dns-decision
+  item: DNS lookup에 의존한 보안결정
+  cwe: 350
+  level: medium
+  topics: [접속 제한, 호스트, ip]
+  why: 도메인 이름은 위조할 수 있어 접근 허용 판단에 부적합
+  fix: IP 주소 대역이나 인증서로 판단
+  good:
+    java: 'if (ALLOWED_IPS.contains(request.getRemoteAddr())) { ... }'
+  patterns:
+    java:
+      - '\b(?:getRemoteHost|getHostName|getCanonicalHostName)\(\)\s*\.\s*(?:equals|equalsIgnoreCase|endsWith|startsWith|matches)\('
+
+- id: unsafe-api
+  item: 취약한 API 사용
+  cwe: 676
+  level: medium
+  why: 안전하게 쓸 수 없는 것으로 알려진 함수
+  fix: 안전한 대체 함수 사용
+  good:
+    python: 'with tempfile.NamedTemporaryFile() as f: ...'
+    c: 'int fd = mkstemp(name);'
+  patterns:
+    python:
+      - '\btempfile\.mktemp\('
+    c:
+      - '\b(?:mktemp|tmpnam|tempnam)\s*\('

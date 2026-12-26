@@ -95,6 +95,65 @@ async function mock(): Promise<void> {
       await api.agent.reject(e.id);
     } finally { gw.call = call; }
   });
+  await check("보안 조언: AI 수정 직후 전달, 다시 고친 뒤 화면에 해결 표시", async () => {
+    api.agent.newChat();
+    const sid = await ask("주문 SQL 조회 메서드 추가"), [e] = api.agent.edits.of(sid);
+    assert.match(said(), /보안 주의 사항을 먼저 확인/);
+    assert.match(said(), /보안 조언을 반영/);
+    assert.equal(of("step").filter(x => x.text === `보안 조언 ${SRC} 1건`).length, 1);
+    assert.equal(of("edits").find(x => x.edits[0].weak?.length)!.edits[0].weak![0].item, "SQL 삽입");
+    const last = of("edits").at(-1)!.edits[0];
+    assert.deepEqual([last.weak, last.fixed], [[], 1]);
+    await api.agent.accept(e.id);
+    assert.match(read(SRC).toString(), /prepareStatement/);
+    await api.agent.undo(sid);
+    assert.deepEqual(read(SRC), original);
+  });
+  await check("보안 조언: 사람이 쓰는 코드의 문제 표시, 안전하게 고치기, 예외 표시, 폴더 점검", async () => {
+    const file = path.join(root, "src/main/java/com/example/order/Find.java"), uri = vscode.Uri.file(file);
+    const found = () => vscode.languages.getDiagnostics(uri).filter(d => d.source === "Team Code 보안");
+    fs.writeFileSync(file, "class Find {\n}\n");
+    const doc = await vscode.workspace.openTextDocument(uri);
+    await vscode.window.showTextDocument(doc);
+    const we = new vscode.WorkspaceEdit();
+    we.insert(uri, new vscode.Position(1, 0), "    void a(java.sql.Statement st, String id) throws Exception {\n        st.executeQuery(\"SELECT * FROM t WHERE id=\" + id);\n    }\n");
+    await vscode.workspace.applyEdit(we);                                       // 저장하지 않고 입력만
+    await until("입력 중 조언", () => found().length === 1, 10);
+    const [d] = found();
+    assert.deepEqual([d.severity, d.code, d.range.start.line, d.range.start.character], [vscode.DiagnosticSeverity.Warning, "sql-injection", 2, 8]);
+    assert.match(d.message, /SQL 삽입[\s\S]*위험:[\s\S]*해결:/);
+    const acts = (await vscode.commands.executeCommand<vscode.CodeAction[]>("vscode.executeCodeActionProvider", uri, d.range)).filter(a => a.title.startsWith("Team Code:"));
+    assert.equal(acts.length, 3);
+    const run = (name: string, ...more: unknown[]) => { const c = acts.find(a => a.command!.command === name)!.command!; return vscode.commands.executeCommand(c.command, ...c.arguments!, ...more); };
+    await run("teamcode.secure.explain");
+    assert.match(vscode.window.activeTextEditor!.document.getText(), /# SQL 삽입[\s\S]*CWE-89[\s\S]*안전한 코드 예/);
+    await run("teamcode.secure.ignore", "시험용 코드");
+    assert.equal(doc.lineAt(2).text, "        // teamcode:ignore sql-injection 시험용 코드");
+    await until("예외 표시 뒤 사라짐", () => found().length === 0, 10);
+    await vscode.window.showTextDocument(doc);
+    await vscode.commands.executeCommand("workbench.action.files.revert");
+    fs.writeFileSync(path.join(root, "conf.properties"), "db.password=ab12cd34\n");
+    const sum = await vscode.commands.executeCommand<{ files: number; high: number }>("teamcode.secure.scan");
+    assert.ok(sum.files >= 3 && sum.high >= 1, JSON.stringify(sum));
+    const all = vscode.languages.getDiagnostics().filter(([, x]) => x.some(y => y.source === "Team Code 보안")).map(([u]) => path.basename(u.fsPath));
+    assert.ok(all.includes("conf.properties") && !all.includes(".env"), all.join());
+    events = [];
+    await vscode.commands.executeCommand("teamcode.secure.fix", vscode.Uri.file(path.join(root, "conf.properties")), { line: 1, item: "하드코드된 비밀번호", why: "가", fix: "나" });
+    assert.ok(of("turn")[0].text.startsWith("conf.properties 1번째 줄의 보안약점 수정: 하드코드된 비밀번호"));
+    for (const e of api.agent.edits.pending()) await api.agent.reject(e.id);
+    fs.rmSync(file); fs.rmSync(path.join(root, "conf.properties"));
+    assert.deepEqual(read(SRC), original);
+    return JSON.stringify(sum);
+  });
+  await check("보안 확인이 안 되어도 수정안은 정상 작성", async () => {
+    const gw = api.gw as unknown as { call: (...a: unknown[]) => Promise<unknown> }, call = gw.call;
+    gw.call = function (...a) { return a[1] === "/api/secure/check" ? Promise.reject(new Error("시험용 중단")) : call.apply(this, a); };
+    try {
+      const sid = await ask("주문 SQL 조회 메서드 추가"), [e] = api.agent.edits.of(sid);
+      assert.ok(e && !e.weak);
+      await api.agent.reject(e.id);
+    } finally { gw.call = call; }
+  });
   await check("거부한 명령 미실행, 승인한 명령만 실행", async () => {
     answer = "no";
     await ask("명령 실행");
@@ -200,7 +259,7 @@ async function mock(): Promise<void> {
   });
   await check("화면·명령 등록", async () => {
     const all = await vscode.commands.getCommands(true);
-    for (const c of ["connect", "newChat", "explain", "fix", "tests", "analyze", "chat.focus"]) assert.ok(all.includes(`teamcode.${c}`), c);
+    for (const c of ["connect", "newChat", "explain", "fix", "tests", "analyze", "secure.scan", "chat.focus"]) assert.ok(all.includes(`teamcode.${c}`), c);
     await vscode.commands.executeCommand("teamcode.chat.focus");
   });
 }

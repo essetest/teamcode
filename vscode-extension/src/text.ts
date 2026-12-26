@@ -137,3 +137,13 @@ export function compact(ms: Msg[], limit: number): Msg[] {
   }
   return out;
 }
+
+/** 예외 표시 주석. 파일 종류와 위치(html·jsp·vue 의 script 안)에 맞는 형식. before: 넣을 위치 앞의 내용. */
+export function ignoreComment(file: string, before: string, text: string): string {
+  if (/\.(html?|vue|jspf?|tag|xml)$/i.test(file)) {
+    const low = before.toLowerCase();
+    if (!/\.xml$/i.test(file) && low.lastIndexOf("<script") > low.lastIndexOf("</script")) return `// ${text}`;
+    return /\.(jspf?|tag)$/i.test(file) ? `<%-- ${text} --%>` : `<!-- ${text} -->`;
+  }
+  return /\.(java|[jt]sx?|[mc]js|c|h|cc|cpp|cxx|hpp|cs)$/i.test(file) ? `// ${text}` : `# ${text}`;
+}

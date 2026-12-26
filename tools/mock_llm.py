@@ -52,6 +52,10 @@ ASK = [("list_files", {}), ("search_text", {"pattern": "DISCOUNT_LIMIT"})]
 EDIT = [FIX[0], FIX[1], FIX[2]]
 BAD = [FIX[0], ("edit_file", {"path": SRC, "old": "DISCOUNT_LIMIT = 100_000", "new": "DISCOUNT_LIMIT = 99_999"})]
 REVISE = [*FIX[:2], ("edit_file", {"path": SRC, "old": "amount >= DISCOUNT_LIMIT", "new": "amount > DISCOUNT_LIMIT - 1"})]
+FIND = 'public class OrderService {{\n    java.sql.ResultSet find(java.sql.Connection con, String id) throws java.sql.SQLException {{\n        {}\n    }}\n'
+UNSAFE = 'return con.createStatement().executeQuery("SELECT * FROM orders WHERE id = \'" + id + "\'");'
+SAFE = 'var p = con.prepareStatement("SELECT * FROM orders WHERE id = ?");\n        p.setString(1, id);\n        return p.executeQuery();'
+SQL = [FIX[0], ("edit_file", {"path": SRC, "old": "public class OrderService {\n", "new": FIND.format(UNSAFE)}), ("edit_file", {"path": SRC, "old": UNSAFE, "new": SAFE})]
 RUN = [("run_command", {"command": "git --version", "reason": "명령 실행 시험"})]
 # AI 팀원 근무 시험용
 BREAK = [FIX[0], ("edit_file", {"path": SRC, "old": "amount * 90 / 100", "new": "amount * 80 / 100"})]
@@ -66,7 +70,7 @@ def client_reply(messages: list[dict]) -> dict:
     last = max(i for i, m in enumerate(messages) if m["role"] == "user")
     text, done = messages[last]["content"], messages[last + 1:]
     ask = text.rsplit("지시:", 1)[-1]
-    plan = next((p for w, p in (("아직 수정한", ASK), ("검증을 통과하지 못함", REPAIR), ("깨뜨리는", BREAK), ("안내 문서", DOC), ("오래 걸리는", SLOW), ("하위", SUB), ("재검토", REVISE), ("차단", BLOCKED), ("명령", RUN), ("잘못", BAD), ("수정", EDIT)) if w in ask), ASK)
+    plan = next((p for w, p in (("아직 수정한", ASK), ("검증을 통과하지 못함", REPAIR), ("깨뜨리는", BREAK), ("안내 문서", DOC), ("오래 걸리는", SLOW), ("하위", SUB), ("SQL 조회", SQL), ("재검토", REVISE), ("차단", BLOCKED), ("명령", RUN), ("잘못", BAD), ("수정", EDIT)) if w in ask), ASK)
     k = sum(m["role"] == "tool" for m in done)
     if k < len(plan):
         name, args = plan[k]
@@ -75,6 +79,10 @@ def client_reply(messages: list[dict]) -> dict:
     seen = "과거 실패 사례를 확인해 같은 방법을 피했습니다.\n" if "실패 사례" in text else ""
     if any(m["role"] == "tool" and "과거 실패·결함 기록" in m["content"] for m in done):
         seen += "수정 직전 실패 기록을 확인했습니다.\n"
+    if any(m["role"] == "tool" and "<보안조언>" in m["content"] for m in done):
+        seen += "보안 조언을 반영해 다시 고쳤습니다.\n"
+    if "<보안주의>" in text:
+        seen += "보안 주의 사항을 먼저 확인했습니다.\n"
     results = "\n".join(m["content"][:80] for m in done if m["role"] == "tool") if plan is BLOCKED else ""
     return {"role": "assistant", "content": f"{seen}**정리**: 할인 기준은 `{SRC}:6` 에 있습니다.\n{results}"}
 

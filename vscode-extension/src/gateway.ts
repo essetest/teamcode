@@ -17,6 +17,8 @@ export interface TaskDetail extends Task {
 }
 export interface ClientConfig {
   min_extension: string; system: string; tools: unknown[]; max_context: number; max_steps: number; compact_ratio: number; blocked: string[]; max_tokens: number;
+  /** Secure Coding 조언 대상 파일 이름의 끝부분. 0.1.2 이하 서버에는 없음. */
+  secure?: string[];
 }
 export interface Model { name: string; model: string; provider: string; external: boolean; max_context: number }
 export interface Store {
@@ -25,7 +27,9 @@ export interface Store {
 }
 export type Kind = "work" | "incident" | "history";
 export interface Ref { id: number; title: string; outcome: "success" | "failure"; lesson: string | null; kind: Kind; by: string | null; ai?: boolean }
-export interface Started { model: Model; knowledge: string; refs: Ref[]; rules: string; rule_count: number; rules_omitted: number }
+export interface Started { model: Model; knowledge: string; refs: Ref[]; rules: string; rule_count: number; rules_omitted: number; secure?: string }
+/** 보안약점 1건. fp: 줄이 밀려도 같은 약점을 알아보는 값. */
+export interface Finding { rule: string; item: string; level: "high" | "medium" | "low"; cwe: number | null; line: number; start: number; end: number; note: string; why: string; fix: string; fp: string; example?: string }
 /** 수정안을 만든 파일의 과거 실패·결함과 모듈 규칙. text 는 AI 전달용. */
 export interface Caution { text: string; rules: number; refs: Omit<Ref, "by" | "ai">[] }
 export interface Memory extends Omit<Ref, "by" | "ai"> {
