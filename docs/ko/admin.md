@@ -147,7 +147,7 @@ teamcode.sh admin curate                                              # 정리 �
 
 ### 대화 자동 정리 설정
 
-`config/site.yaml`에 추가 → `teamcode.sh up`. 정리에는 메인 AI 사용
+`config/site.yaml`에 추가 → `teamcode.sh up`. 정리에는 노하우 AI 사용. 지정하지 않으면 메인 AI
 
 ```yaml
 chat_notes:
@@ -192,6 +192,7 @@ teamcode.sh admin search-eval --file /data/search-team.yaml     # 팀의 실제 
 노하우는 모델 밖의 DB에 글로 저장. 새 모델을 연결하면 바로 사용
 
 - 다른 AI 서비스나 모델로 바로 변경: `teamcode.sh ai` 또는 웹 `AI 연결`. 이전 모델은 삭제하지 않고 보관
+- 노하우 AI를 따로 지정한 경우 메인 AI를 바꿔도 노하우 AI는 그대로. 변경은 `teamcode.sh ai use knowhow <연결> <모델>`
 - 기본 모델 서버의 모델을 평가 후 교체하는 경우: 아래 순서
 
 ```bash

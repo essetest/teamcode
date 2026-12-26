@@ -21,7 +21,7 @@ An AI development environment that keeps your team's know-how, even when you cha
 | AI teammates | The server, a VS Code window or an external AI program (Claude Code, Codex, OpenCode) can work as a team member. Verification and human approval are required |
 | Secure Coding advice | Points out security weaknesses and how to fix them while people and AI write code. Works without the internet or a model. High-level weaknesses from AI are stopped at submission |
 | Isolated verification | Build, tests, mutation testing and static analysis in containers without network access (Java with Maven) |
-| AI connections | Choose local AI (llama.cpp, Ollama, LM Studio, vLLM), cloud AI (Claude, OpenAI, Gemini), OpenRouter or any OpenAI-compatible API. The main AI and each AI teammate can use different ones. Sending data outside is off by default |
+| AI connections | Choose local AI (llama.cpp, Ollama, LM Studio, vLLM), cloud AI (Claude, OpenAI, Gemini), OpenRouter or any OpenAI-compatible API. The main AI, the know-how AI and each AI teammate can use different ones. Sending data outside is off by default |
 | Connection modes | VPN only (default) or direct access over HTTPS |
 | Messengers | Assign work and get notifications in Telegram, Slack or Mattermost. Code is never sent |
 

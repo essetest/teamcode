@@ -158,7 +158,7 @@ def effect(off: str, on: str) -> dict:
 
 def set_stage(version: str, stage: str, actor: str, keep: bool = False) -> None:
     """시범(canary)·전체(active) 전환. 다음 요청부터 즉시 적용, 서버 재시작 불필요.
-    keep: 직전 모델을 폐기하지 않고 보관. 사용자가 고를 수 있거나 AI 팀원이 쓰는 모델은 항상 보관."""
+    keep: 직전 모델을 폐기하지 않고 보관. 사용자가 고를 수 있거나 AI 팀원·노하우 AI 로 쓰는 모델은 항상 보관."""
     v = db.row("SELECT * FROM model_versions WHERE name=%s", version)
     if not v:
         raise ValueError(f"버전 없음: {version}")
@@ -167,7 +167,7 @@ def set_stage(version: str, stage: str, actor: str, keep: bool = False) -> None:
     if v["lora_path"] and Path(v["lora_path"]).name not in llm.loaded_loras(fresh=True):
         raise ValueError(f"모델 서버에 LoRA 미적재: {v['lora_path']}")
     with db.pool().connection() as c:           # 한 트랜잭션: 중간 상태 노출 방지
-        c.execute("""UPDATE model_versions v SET status=CASE WHEN %s OR offered OR EXISTS (SELECT 1 FROM users WHERE model=v.name AND kind='ai' AND runner<>'mcp')
+        c.execute("""UPDATE model_versions v SET status=CASE WHEN %s OR offered OR knowhow OR EXISTS (SELECT 1 FROM users WHERE model=v.name AND kind='ai' AND runner<>'mcp')
                      THEN 'registered' ELSE 'retired' END WHERE status=%s OR (status='canary' AND %s='active')""", (keep, stage, stage))
         c.execute("UPDATE model_versions SET status=%s, approved_by=%s, activated_at=now() WHERE id=%s",
                   (stage, actor, v["id"]))

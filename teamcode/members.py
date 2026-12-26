@@ -88,7 +88,7 @@ def repo_ids(u: dict) -> list[int]:
 # ── 등록·변경 ──────────────────────────────────────────
 def add(actor: str, name: str, runner: str, sponsor: str, model: str | None = None, provider: str | None = None, about: str = "", repos: list[str] = ()) -> dict:
     """AI 팀원 등록. 반환: 번호와 접속 키(서버 실행은 키 없음)."""
-    if not NAME.fullmatch(name) or name in (SERVER_AI, *(tr(SERVER_AI, x) for x in LANGS)):
+    if not NAME.fullmatch(name) or name in (SERVER_AI, *(tr(SERVER_AI, x) for x in LANGS), "main", "offer", "knowhow"):
         raise ValueError("이름: 글자, 숫자, . _ - 만 사용. 40자 이하, 띄어쓰기 불가")
     if runner not in RUNNER:
         raise ValueError(f"실행 방식: {', '.join(RUNNER)} 중 선택")

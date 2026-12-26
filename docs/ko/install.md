@@ -87,7 +87,7 @@ TEAMCODE_LLM_URL=http://<주소>:<포트> TEAMCODE_LLM_KEY=<키> scripts/pc-setu
 
 ### 2.5 VS Code 연결
 
-1. 확장 화면 → `...` → VSIX에서 설치 → `vscode-extension/team-code-0.1.9.vsix`
+1. 확장 화면 → `...` → VSIX에서 설치 → `vscode-extension/team-code-0.2.0.vsix`
 2. F1 → `Team Code: 서버 연결` → `http://127.0.0.1:18000` → API 키 입력
 3. API 키 확인: `~/teamcode/teamcode.sh key`. AI 서비스의 키가 아닌 TeamCode 접속 키
 4. 메인 AI가 연결되지 않았다는 안내가 나오면 `AI 연결 설정` 선택
@@ -264,7 +264,7 @@ teamcode.sh ai
 1. 서비스 선택 → 주소와 API 키 입력. 키는 입력해도 화면에 표시되지 않음
 2. 모델 선택. 서비스가 제공하는 목록에서 번호 또는 찾을 단어 입력
 3. 자동 시험: 답변과 도구 호출 확인. 도구 호출이 안 되는 모델은 질문만 가능하고 코드 수정은 실패할 수 있음
-4. 사용할 곳 선택: 메인 AI 또는 AI 팀원
+4. 사용할 곳 선택: 메인 AI, 노하우 AI, AI 팀원 중 선택
 5. 외부 서비스는 전송을 허용할 저장소 선택
 
 - 모델을 정하지 않고 Enter: 연결만 저장. 나중에 웹 화면, VS Code, `teamcode.sh ai`에서 지정
@@ -319,17 +319,25 @@ teamcode.sh external off      # 다시 차단. 등록한 연결은 유지, 사�
 - 통제: 비밀번호·키 가림, 지정 문구 포함 시 차단, 사용자별 하루 한도, 전송 기록(웹 `외부 전송`)
 - 서버에서 인터넷 접속 필요. 폐쇄망에서는 1, 2번만 사용
 
-### 6.4 메인 AI와 AI 팀원의 AI
+### 6.4 메인 AI, 노하우 AI, AI 팀원의 AI
+
+역할은 두 가지
+
+- 노하우 AI: 팀의 노하우를 만들고 찾아 주는 일. TeamCode 서버 안의 작은 모델로도 가능
+- 개발 AI: 코드 작성과 분석, AI 팀원의 작업. 별도 GPU 서버, 클라우드 AI, API 사용 가능. 메인 AI는 기본으로 쓰는 개발 AI
+
+작은 망에서는 노하우 AI를 지정하지 않고 메인 AI 하나로 두 역할 모두 사용
 
 | 구분 | 사용하는 일 | 지정하지 않은 경우 |
 | --- | --- | --- |
 | 메인 AI | 질문, VS Code 대화, 담당을 정하지 않은 작업 | 기본 모델 서버 |
+| 노하우 AI | 노하우 추출, 요약, 노하우 질문에 답변 | 메인 AI와 동일 |
 | AI 팀원 (서버 실행, VS Code 근무) | 그 팀원이 맡은 작업 | 메인 AI와 동일 |
 | AI 팀원 (외부 AI 프로그램) | Claude Code, Codex 등이 직접 수행 | 그 프로그램에서 선택 |
 
 | 화면 | 위치 |
 | --- | --- |
-| 웹 | `AI 연결` → 메인 AI 또는 팀원 옆의 `변경` |
+| 웹 | `AI 연결` → 메인 AI, 노하우 AI, 팀원 옆의 `변경` |
 | VS Code | 입력창에 `/ai`(상태와 변경), `/connect`(새 연결), `/models`(대화할 모델 선택). F1 → `Team Code: AI 연결 설정`도 가능 |
 | 명령줄 | 아래 명령 |
 
@@ -343,11 +351,16 @@ teamcode.sh ai use main ollama <모델> --context 64000
 teamcode.sh ai use <AI 팀원> openrouter <모델>
 teamcode.sh ai use <AI 팀원> main                         # 메인 AI와 동일하게 복귀
 teamcode.sh ai use main local                             # 기본 모델 서버로 복귀
+teamcode.sh ai use knowhow ollama <모델>                  # 노하우 AI를 따로 지정
+teamcode.sh ai use knowhow main                           # 메인 AI가 겸함
 teamcode.sh ai remove openrouter
 ```
 
 - 변경은 관리자만 가능. 다른 사용자는 상태만 확인
 - `--context`: 최대 입력 토큰. 모델 서버의 실제 문맥 길이보다 크면 긴 작업에서 오류. 목록에 길이를 알려 주는 서비스는 자동 입력
+- 노하우 AI가 외부 서비스이고 전송이 허용되지 않은 저장소: 메인 AI로 바꾸지 않고, 찾은 사례만 표시. 자동 정리와 요약은 하지 않음
+- 노하우 AI를 연결할 수 없는 경우도 동일. 노하우 저장과 검색은 AI 없이 계속 동작
+- 폐쇄망에서 노하우를 밖으로 보내지 않으려면 노하우 AI를 로컬 AI로 지정
 - 개발자가 VS Code에서 직접 고를 모델 추가: `teamcode.sh ai use offer <연결> <모델>`
 - 개발자 PC의 명령줄: `teamcode login <서버 주소>` → `teamcode ai`
 

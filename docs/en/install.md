@@ -88,7 +88,7 @@ TEAMCODE_LLM_URL=http://<address>:<port> TEAMCODE_LLM_KEY=<key> scripts/pc-setup
 
 ### 2.5 Connect VS Code
 
-1. Extensions view → `...` → Install from VSIX → `vscode-extension/team-code-0.1.9.vsix`
+1. Extensions view → `...` → Install from VSIX → `vscode-extension/team-code-0.2.0.vsix`
 2. F1 → `Team Code: Connect to server` → `http://127.0.0.1:18000` → enter the API key
 3. Show the API key with `~/teamcode/teamcode.sh key`. This is the key for TeamCode, not for an AI service
 4. If a message says that the main AI is not connected, choose `AI Connection Settings`
@@ -265,7 +265,7 @@ After you choose a number:
 1. Choose the service, then enter its address and API key. The key is not shown while you type
 2. Choose a model from the list the service returns. Enter a number, or a word to search for
 3. TeamCode tests the model by asking for a reply and a tool call. A model that cannot call tools can answer questions, but edits may fail
-4. Choose who uses it: the main AI or an AI teammate
+4. Choose who uses it: the main AI, the know-how AI or an AI teammate
 5. For an external service, choose the repositories it may receive
 
 - If you press Enter without choosing a model, only the connection is saved. You can choose the model later in the web interface, in VS Code or with `teamcode.sh ai`
@@ -320,17 +320,25 @@ You choose what each connection may receive. The AI cannot be used in a reposito
 - Controls: passwords and keys are masked, requests with the phrases you specify are blocked, each user has a daily limit, and every transfer is logged (`Sent outside` in the web interface)
 - The server needs internet access. On a closed network, use only 1 and 2
 
-### 6.4 The main AI and the AI for each teammate
+### 6.4 The main AI, the know-how AI and the AI for each teammate
+
+There are two roles:
+
+- Know-how AI: creates and finds the team's know-how. A small model inside the TeamCode server can do this
+- Development AI: writes and analyzes code and does the work of AI teammates. It can run on a separate GPU server, in the cloud or behind an API. The main AI is the development AI used by default
+
+On a small network, leave the know-how AI unset. The main AI then does both jobs.
 
 | Who | Used for | If you do not set it |
 | --- | --- | --- |
 | Main AI | Questions, VS Code chat and tasks with no assignee | The default model server |
+| Know-how AI | Extracting and summarizing know-how, answering know-how questions | Same as the main AI |
 | AI teammate (runs on the server or works in VS Code) | Tasks assigned to that teammate | Same as the main AI |
 | AI teammate (external AI program) | Claude Code, Codex and similar programs do the work themselves | Choose it in that program |
 
 | Where | How |
 | --- | --- |
-| Web | `AI connections` → `Change` next to the main AI or a teammate |
+| Web | `AI connections` → `Change` next to the main AI, the know-how AI or a teammate |
 | VS Code | In the input box: `/ai` (status and changes), `/connect` (new connection), `/models` (choose the model for the chat). F1 → `Team Code: AI Connection Settings` also works |
 | Command line | The commands below |
 
@@ -344,11 +352,16 @@ teamcode.sh ai use main ollama <model> --context 64000
 teamcode.sh ai use <AI teammate> openrouter <model>
 teamcode.sh ai use <AI teammate> main                     # same as the main AI again
 teamcode.sh ai use main local                             # back to the default model server
+teamcode.sh ai use knowhow ollama <model>                 # choose a separate know-how AI
+teamcode.sh ai use knowhow main                           # the main AI does this job too
 teamcode.sh ai remove openrouter
 ```
 
 - Only administrators can change connections. Other users can only see the status
 - `--context` is the maximum number of input tokens. If it is larger than the real context length of the model server, long tasks fail. It is filled in automatically when the service reports it
+- If the know-how AI is an external service and the repository may not be sent to it, TeamCode does not switch to the main AI. It only lists the cases it found, and does not collect key points or write summaries
+- The same applies when the know-how AI cannot be reached. Know-how is still saved and searched without an AI
+- To keep know-how inside a closed network, use a local AI as the know-how AI
 - To add a model that developers can choose in VS Code: `teamcode.sh ai use offer <connection> <model>`
 - From the command line on a developer's PC: `teamcode login <server address>`, then `teamcode ai`
 

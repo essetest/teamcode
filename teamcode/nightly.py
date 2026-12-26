@@ -119,7 +119,7 @@ def draft_skills() -> int:
         left = [t for t in left if t["id"] not in near]
         cases = "\n\n".join(f"[작업 {t['id']}]\n{t['content'][:3000]}" for t in group[:6])
         try:
-            version = llm.choose("nightly", list({t["repo_id"] for t in group}))
+            version = llm.for_knowhow(list({t["repo_id"] for t in group}))
         except PermissionError as e:
             log.warning("스킬 초안 보류: %s", e)
             continue

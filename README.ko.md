@@ -19,7 +19,7 @@
 | AI 팀원 | 서버, VS Code, 외부 AI 프로그램(Claude Code, Codex, OpenCode)이 팀원으로 작업. 검증과 사람의 승인 필수 |
 | Secure Coding 조언 | 사람과 AI가 코딩하는 동안 보안약점과 해결 방법을 자동 안내. 인터넷과 모델 없이 동작. AI의 높음 수준 약점은 제출 단계에서 차단 |
 | 격리 검증 | 네트워크 없는 컨테이너에서 빌드, 테스트, 결함 삽입 시험, 정적 분석 (Java, Maven) |
-| AI 연결 | 로컬 AI(llama.cpp, Ollama, LM Studio, vLLM), 클라우드 AI(Claude, OpenAI, Gemini), OpenRouter, OpenAI 호환 API 중 선택. 메인 AI와 AI 팀원마다 다른 AI 지정 가능. 외부 전송은 기본 차단 |
+| AI 연결 | 로컬 AI(llama.cpp, Ollama, LM Studio, vLLM), 클라우드 AI(Claude, OpenAI, Gemini), OpenRouter, OpenAI 호환 API 중 선택. 메인 AI, 노하우 AI, AI 팀원마다 다른 AI 지정 가능. 외부 전송은 기본 차단 |
 | 접속 방식 | VPN 전용(기본값) 또는 일반 접속(HTTPS) 선택 |
 | 메신저 | Telegram, Slack, Mattermost로 작업 지시와 알림. 코드는 전송하지 않음 |
 

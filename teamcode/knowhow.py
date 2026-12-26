@@ -94,7 +94,7 @@ def _answer(aid: int, qid: int, u: dict, repo_id: int, model: str | None) -> tup
         AND q.id < %s AND q.state='ok' AND q.created_at > now() - interval '2 hours' ORDER BY q.id DESC LIMIT %s""", BOT, u["id"], repo_id, qid, HISTORY)[::-1]
     v, why, ids = None, "", members.repo_ids(u)
     try:
-        v = llm.choose(u["name"], [repo_id], model)
+        v = llm.for_knowhow([repo_id], u["name"], model)
     except PermissionError as e:
         why = str(e)
     items, how = find(q, [p["text"] for p in past], repo_id, ids)

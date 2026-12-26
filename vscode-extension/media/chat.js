@@ -157,7 +157,7 @@ function handle(e) {
     case "input": if (e.text) { setTab("ai"); input.value = [e.text, input.value].filter(Boolean).join("\n"); grow(); input.focus(); } return;
     case "insert": input.value += (input.value && !/\s$/.test(input.value) && e.text ? " " : "") + e.text; grow(); input.focus(); return;
     case "tab": setTab(e.tab, e.room); return;
-    case "talk": talk = e; showRooms(); if (!talk.on || !talk.know) showMsgs(); return;
+    case "talk": talk = e; showRooms(); showAnswerer(); if (!talk.on || !talk.know) showMsgs(); return;
     case "talkMsgs": if (e.reset) msgs.clear(); for (const m of e.messages) msgs.set(m.id, m); showMsgs(); showRooms(); return;
     case "found": if (popup.kind === "@" && e.n === popup.n) showPopup(e.items.map(x => ({ ...x, pick: () => putMark(x.text) }))); return;
     case "commands": commands = e.items; if (popup.kind === "/") suggest(); return;
@@ -175,9 +175,8 @@ function handle(e) {
     }
     case "model": {
       showModels(e.models ?? [], e.model, e.admin);
-      const b = $("model"), m = e.model;
-      b.hidden = !m;
-      if (m) { b.title = T`답을 정리할 AI 선택${e.engine ? T` · 엔진 ${e.engine === "opencode" ? "OpenCode" : T("내장")}` : ""}`; b.textContent = m.external ? T`${m.model} · 외부 전송` : m.model; b.className = `${m.external ? "ext" : ""}${tab === "know" ? "" : " away"}`; }
+      chosen = e;
+      showAnswerer();
       return;
     }
     case "turn": for (const x of turns.values()) x.next.replaceChildren(); turn(e.sid, e.text); setBusy(true); break;
@@ -274,9 +273,20 @@ function setTab(t, r) {
   log.hidden = tab !== "ai"; $("team").hidden = tab === "ai"; $("at").hidden = tab === "know";
   for (const id of ["mode", "context", "queue"]) $(id).hidden = tab !== "ai";
   $("usage").classList.toggle("away", tab !== "ai");
-  $("model").classList.toggle("away", tab !== "know"); $("models").classList.toggle("away", tab !== "ai");
+  showAnswerer(); $("models").classList.toggle("away", tab !== "ai");
   $("input").placeholder = tab === "ai" ? T("질문 또는 수정할 내용. @ 파일·팀원, / 명령") : tab === "know" ? T("저장된 노하우에 질문. 예: 이 오류를 전에 어떻게 해결했지?") : room ? T`${room} 에게 1:1 보내기` : T("팀 전체에 보내기. @이름 으로 부르기, @AI 는 서버 AI");
   closePopup(); grow(); showReply(); showRooms(); showMsgs(true);
+}
+let chosen = {};
+/** 노하우 화면의 답을 정리할 AI. 관리자가 노하우 AI 를 따로 지정했으면 표시만 하고, 아니면 여기서 선택. */
+function showAnswerer() {
+  const b = $("model"), fixed = talk.ai, m = fixed || chosen.model;
+  b.hidden = !m; b.disabled = !!fixed;
+  if (!m) return;
+  b.title = fixed ? T("관리자가 지정한 노하우 AI 가 답을 정리") : T`답을 정리할 AI 선택${chosen.engine ? T` · 엔진 ${chosen.engine === "opencode" ? "OpenCode" : T("내장")}` : ""}`;
+  const name = m.external ? T`${m.model} · 외부 전송` : m.model;
+  b.textContent = fixed ? T`노하우 AI: ${name}` : name;
+  b.className = `${m.external ? "ext" : ""}${tab === "know" ? "" : " away"}`;
 }
 const tell = (t, r) => { setTab(t, r); send({ type: "tab", tab: t, room }); input.focus(); };
 

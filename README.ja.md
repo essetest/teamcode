@@ -21,7 +21,7 @@
 | AI メンバー | サーバー、VS Code、外部の AI プログラム（Claude Code、Codex、OpenCode）がメンバーとして作業します。検証と人の承認が必須です |
 | セキュアコーディングの助言 | 人と AI がコードを書いている間に、脆弱な実装と対策を自動で知らせます。インターネットもモデルも不要です。AI が作った「高」レベルの弱点は提出時に止めます |
 | 隔離された検証 | ネットワークのないコンテナーでビルド、テスト、ミューテーションテスト、静的解析を行います（Java、Maven） |
-| AI の接続 | ローカル AI（llama.cpp、Ollama、LM Studio、vLLM）、クラウド AI（Claude、OpenAI、Gemini）、OpenRouter、OpenAI 互換 API から選べます。メイン AI と AI メンバーごとに別の AI を指定できます。外部への送信は既定で無効です |
+| AI の接続 | ローカル AI（llama.cpp、Ollama、LM Studio、vLLM）、クラウド AI（Claude、OpenAI、Gemini）、OpenRouter、OpenAI 互換 API から選べます。メイン AI、ノウハウ AI、AI メンバーごとに別の AI を指定できます。外部への送信は既定で無効です |
 | 接続方式 | VPN 専用（既定）または直接接続（HTTPS）を選べます |
 | メッセンジャー | Telegram、Slack、Mattermost から作業を依頼し、通知を受け取れます。コードは送信しません |
 

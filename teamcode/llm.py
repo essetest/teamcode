@@ -44,6 +44,21 @@ def choose(user_key: str, repo_ids: list[int], want: str | None = None) -> dict:
     return v
 
 
+def knowhow_ai() -> dict | None:
+    """따로 지정한 노하우 AI. 없으면 메인 AI 가 겸함."""
+    return db.row("SELECT * FROM model_versions WHERE knowhow AND status<>'retired'")
+
+
+def for_knowhow(repo_ids: list[int], user_key: str = "nightly", want: str | None = None) -> dict:
+    """노하우 추출·요약·답변에 쓸 모델. want 는 메인 AI 가 겸할 때만 적용. 전송이 허용되지 않아도 메인 AI 로 바꾸지 않음."""
+    v = knowhow_ai()
+    if not v:
+        return choose(user_key, repo_ids, want)
+    if providers.is_external(v["provider"]) and v["provider"] not in providers.allowed(repo_ids):
+        raise PermissionError("이 프로젝트에서는 노하우 AI 로 전송할 수 없음. 관리자 확인 필요")
+    return v
+
+
 def limits(v: dict) -> dict:
     """확장이 대화 길이를 맞출 때 쓰는 값."""
     m, p = load().model, v.get("params") or {}

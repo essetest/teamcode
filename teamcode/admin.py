@@ -339,7 +339,7 @@ def external_show(_a):
 
 def local_needed(_a):
     """기본 모델 서버가 필요한지 확인. 켜기 도구가 사용: 모두 다른 AI 를 쓰면 모델 서버를 켜지 않음."""
-    r = db.row("""SELECT 1 FROM model_versions v WHERE provider='local' AND (status IN ('active','canary') OR offered AND status<>'retired'
+    r = db.row("""SELECT 1 FROM model_versions v WHERE provider='local' AND (status IN ('active','canary') OR (offered OR knowhow) AND status<>'retired'
         OR EXISTS (SELECT 1 FROM users u WHERE u.kind='ai' AND u.active AND u.runner<>'mcp' AND u.model=v.name))""")
     print("yes" if r else "no")
 

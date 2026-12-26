@@ -5,11 +5,13 @@ import { CodeRef, Gateway, HttpError, Person, TalkMsg } from "./gateway";
 import { T } from "./i18n";
 
 export type TalkState =
-  | { type: "talk"; on: false; why: string; know: boolean; unread: Record<string, number> }
-  | { type: "talk"; on: true; know: boolean; people: Person[]; unread: Record<string, number>; reads: Record<string, number> }
+  | { type: "talk"; on: false; why: string; know: boolean; ai?: KnowAi; unread: Record<string, number> }
+  | { type: "talk"; on: true; know: boolean; ai?: KnowAi; people: Person[]; unread: Record<string, number>; reads: Record<string, number> }
   | { type: "talkMsgs"; messages: TalkMsg[]; reset: boolean };
 
 /** 노하우와의 대화방. 본인만 조회. 개인 폴더에서도 사용. */
+/** 따로 지정한 노하우 AI. 없으면 지금 고른 AI 가 답을 정리. */
+export interface KnowAi { name: string; model: string; external: boolean }
 export const KNOW = "#knowhow";
 /** 글이 속한 대화방. 빈 값: 전체 대화방, 그 외: 1:1 상대 이름. */
 export const roomOf = (m: Pick<TalkMsg, "to" | "from" | "mine" | "bot">): string => (m.bot === "knowhow" ? KNOW : m.to === null ? "" : m.mine ? m.to : m.from);
@@ -23,6 +25,7 @@ export class Talk implements vscode.Disposable {
   private why = T("서버 연결 필요");
   /** 노하우와 대화 가능 여부. 0.1.8 이상 서버. */
   private know = false;
+  private ai?: KnowAi;
   private timer?: NodeJS.Timeout;
   private busy?: Promise<void>;
   /** 지금 화면에 보이는 대화방. 보고 있지 않으면 undefined. */
@@ -47,11 +50,12 @@ export class Talk implements vscode.Disposable {
     this.people = [];
     this.why = !st ? T("서버 연결 필요") : this.agent.me?.kind === "ai" ? T("AI 팀원 계정에서는 사용하지 않음") : !st.repo ? T("서버에 등록한 저장소를 열면 팀원과 대화 가능. 관리자에게 저장소 등록 요청") : "";
     this.know = false;
+    this.ai = undefined;
     if (st && this.agent.me?.kind !== "ai") { this.store = st!.store_id; await this.poll(); }
     else this.changed.fire(this.state());
   }
 
-  state(): TalkState { return this.why ? { type: "talk", on: false, why: this.why, know: this.know, unread: this.unread() } : { type: "talk", on: true, know: this.know, people: this.people, unread: this.unread(), reads: this.reads }; }
+  state(): TalkState { return this.why ? { type: "talk", on: false, why: this.why, know: this.know, ai: this.ai, unread: this.unread() } : { type: "talk", on: true, know: this.know, ai: this.ai, people: this.people, unread: this.unread(), reads: this.reads }; }
   all(): TalkState { return { type: "talkMsgs", messages: [...this.msgs.values()].sort((a, b) => a.id - b.id), reset: true }; }
   get(id: number): TalkMsg | undefined { return this.msgs.get(id); }
   unread(): Record<string, number> {
@@ -70,9 +74,10 @@ export class Talk implements vscode.Disposable {
     if (!id) return;
     try {
       if (!this.why && (first || Math.random() < 0.05)) this.people = await this.gw.call<Person[]>("GET", `/api/talk/people?store_id=${id}`);
-      const r = await this.gw.call<{ messages: TalkMsg[]; rev: number; reads: Record<string, number>; knowhow?: boolean }>("GET", `/api/talk?store_id=${id}&after=${this.rev}&bots=1`, undefined, 20_000);
+      const r = await this.gw.call<{ messages: TalkMsg[]; rev: number; reads: Record<string, number>; knowhow?: boolean; knowhow_ai?: KnowAi | null }>("GET", `/api/talk?store_id=${id}&after=${this.rev}&bots=1`, undefined, 20_000);
       if (id !== this.store) return;
       this.know = !!r.knowhow;
+      this.ai = r.knowhow_ai ?? undefined;
       const fresh = r.messages.filter(m => this.msgs.get(m.id)?.rev !== m.rev || this.msgs.get(m.id)?.state !== m.state);
       for (const m of fresh) {
         const before = this.msgs.get(m.id);
@@ -126,7 +131,7 @@ export class Talk implements vscode.Disposable {
     await this.poll();
     return r;
   }
-  /** 노하우에 질문. model: 답을 정리할 AI. 생략하면 메인 AI. */
+  /** 노하우에 질문. model: 답을 정리할 AI. 생략하면 메인 AI. 노하우 AI 를 따로 지정한 서버에서는 노하우 AI 가 답함. */
   async ask(text: string, model?: string): Promise<number> {
     if (!this.know) throw new Error(this.store ? T("이 서버는 노하우 대화를 지원하지 않음. 서버를 0.1.8 이상으로 업그레이드") : this.why || T("서버 연결 필요"));
     const { id } = await this.gw.call<{ id: number }>("POST", "/api/talk/ask", { store_id: this.store, text, model: model ?? null });

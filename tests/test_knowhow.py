@@ -1,6 +1,7 @@
 """노하우 대화와 자동 정리 시험. 실행: scripts/dev.sh test tests/test_knowhow.py"""
 import json
 import os
+import time
 
 import pytest
 
@@ -10,7 +11,7 @@ if os.environ.get("TEAMCODE_TEST") != "1":
 from test_members import env, get, http, key, member, post  # noqa: F401
 from test_talk import box, say, wait
 
-from teamcode import db, harvest, knowhow, llm, providers, sessions
+from teamcode import db, gate, harvest, knowhow, llm, providers, sessions
 
 
 @pytest.fixture
@@ -38,7 +39,6 @@ def ask(who, env, text, store=None, **kw):
 
 
 def wait_bot(who, store, qid):
-    import time
     for _ in range(100):
         r = [m for m in get(who, "/api/talk", store_id=store, bots=1)["messages"] if m["reply_to"] == qid]
         if r and r[0]["state"] != "writing":
@@ -182,3 +182,66 @@ def test_parse_and_pick():
     assert harvest.pick([item, item], lines)[0]["from"] == [1] and len(harvest.pick([item, item], lines)) == 1
     assert harvest.pick([{**item, "from": [2]}], lines) == [] == harvest.pick([{**item, "from": "1"}], lines)
     assert knowhow.plain([], [], "found", "알림") == "알림"
+
+
+@pytest.fixture
+def curator(env):                                                                            # noqa: F811
+    """따로 지정한 노하우 AI. 시험 뒤 원래대로 복원."""
+    name = f"know-{env['tag']}"
+    gate.register(name, "know-model", None, None)
+    before = db.row("SELECT id FROM model_versions WHERE knowhow")
+    with db.pool().connection() as c:
+        c.execute("UPDATE model_versions SET knowhow=false WHERE knowhow")
+        c.execute("UPDATE model_versions SET knowhow=true WHERE name=%s", (name,))
+    yield name
+    db.run("UPDATE model_versions SET knowhow=false, status='retired' WHERE name=%s", name)
+    if before:
+        db.run("UPDATE model_versions SET knowhow=true WHERE id=%s", before["id"])
+
+
+def test_knowhow_ai(env, model, curator, monkeypatch):                                       # noqa: F811
+    """노하우 AI 는 추출·요약·답변만, 메인 AI 는 대화와 팀 대화."""
+    dev, r, main = env["h"]["dev"], env["demo"]["id"], llm.pick_version("nightly")["name"]
+    mid = note(dev, r, "캐시 만료 오류", "캐시 만료 시간은 십분 이하로 설정", "failure")
+    ask(dev, env, "캐시 만료 오류 해결 방법", model=main)                                       # 이전 확장이 모델 이름을 보내도 노하우 AI 가 답함
+    assert model.seen[-1]["model"] == curator
+    db.run("UPDATE memories SET lesson=NULL WHERE id=%s", mid)
+    model.reply = "상황: 캐시\n시도: 설정\n결과: 실패\n교훈: 십분 이하"
+    assert sessions.distill(mid) and model.seen[-1]["model"] == curator
+    model.reply = "[]"
+    harvest.extract(r, {1: {"who": "a", "human": True, "text": "캐시 만료는 십분으로 결정"}})
+    assert model.seen[-1]["model"] == curator
+    say(dev, env, "@AI 안녕")
+    for _ in range(100):
+        if model.seen[-1]["ctx"]["purpose"] == "팀 대화":
+            break
+        time.sleep(0.05)
+    assert model.seen[-1]["ctx"]["purpose"] == "팀 대화" and model.seen[-1]["model"] != curator
+    assert get(dev, "/api/talk", store_id=r, bots=1)["knowhow_ai"]["name"] == curator and curator not in [v["name"] for v in llm.choices("dev", [r])]
+    gate.set_stage(main, "active", "test")                                                    # 메인 AI 를 바꿔도 노하우 AI 는 유지
+    assert llm.knowhow_ai()["name"] == curator
+    # 외부 서비스인데 전송이 허용되지 않은 저장소: 메인 AI 로 몰래 바꾸지 않고 찾은 사례만 표시
+    monkeypatch.setattr(providers, "is_external", lambda p: True)
+    monkeypatch.setattr(providers, "allowed", lambda ids: set())
+    n = len(model.seen)
+    with pytest.raises(PermissionError):
+        llm.for_knowhow([r])
+    assert "노하우 AI" in ask(dev, env, "캐시 만료 오류 해결 방법")["text"] and len(model.seen) == n
+
+
+def test_assign_knowhow_ai(env):                                                             # noqa: F811
+    adm = env["h"]["adm"]
+    before = db.row("SELECT provider, name FROM model_versions WHERE knowhow")
+    try:
+        post(adm, "/api/ai/assign", {"target": "knowhow"})
+        assert get(adm, "/api/ai")["knowhow"]["inherits"] and llm.for_knowhow([env["demo"]["id"]])["name"] == llm.pick_version("nightly")["name"]
+        post(adm, "/api/ai/assign", {"target": "knowhow", "connection": "local"})
+        s = get(adm, "/api/ai")
+        assert not s["knowhow"]["inherits"] and s["knowhow"]["connection"] == "local" and "노하우 AI" in next(c for c in s["connections"] if c["name"] == "local")["used_by"]
+        post(env["h"]["dev"], "/api/ai/assign", {"target": "knowhow"}, 403)
+        post(adm, "/api/members", {"name": "knowhow", "runner": "server", "sponsor": f"adm-{env['tag']}"}, 409)
+    finally:
+        with db.pool().connection() as c:
+            c.execute("UPDATE model_versions SET knowhow=false WHERE knowhow")
+            if before:
+                c.execute("UPDATE model_versions SET knowhow=true WHERE name=%s", (before["name"],))

@@ -147,7 +147,7 @@ teamcode.sh admin curate                                                # 整理
 
 ### 会話の自動整理の設定
 
-`config/site.yaml` に追加し、`teamcode.sh up` を実行します。整理にはメイン AI を使います。
+`config/site.yaml` に追加し、`teamcode.sh up` を実行します。整理にはノウハウ AI を使います。指定していない場合はメイン AI を使います。
 
 ```yaml
 chat_notes:
@@ -192,6 +192,7 @@ teamcode.sh admin search-eval --file /data/search-team.yaml     # チームの�
 ノウハウはモデルの外のデータベースに文章で保存されているため、新しいモデルを接続するとすぐに使えます。
 
 - 別の AI サービスやモデルにすぐ切り替える場合は、`teamcode.sh ai` または Web の `AI接続` を使います。以前のモデルは削除されません
+- ノウハウ AI を別に指定している場合、メイン AI を変えてもノウハウ AI は変わりません。変更は `teamcode.sh ai use knowhow <接続> <モデル>` です
 - 既定のモデルサーバーのモデルを評価してから交換する場合は、次の手順で行います
 
 ```bash

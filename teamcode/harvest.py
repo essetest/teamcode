@@ -69,7 +69,7 @@ def pick(items: list, lines: dict[int, dict]) -> list[dict]:
 
 def extract(repo_id: int, lines: dict[int, dict]) -> tuple[list[dict], str]:
     """대화 1묶음 → 노하우 후보와 사용한 모델. 모델 호출 실패는 예외로 전달해 다음 주기에 재시도."""
-    v = llm.choose("nightly", [repo_id])
+    v = llm.for_knowhow([repo_id])
     body = "\n".join(f"[{n}] {x['who']}{'' if x['human'] else '(AI)'}: {x['text'][:1500]}" for n, x in lines.items())
     for limit in (1200, 4000):
         msg = llm.chat([{"role": "system", "content": SYSTEM}, {"role": "user", "content": f"<대화>\n{body[:40_000]}\n</대화>"}], v, max_tokens=limit,

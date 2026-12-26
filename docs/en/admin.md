@@ -147,7 +147,7 @@ teamcode.sh admin curate                                                # clean 
 
 ### Automatic key points from chats
 
-Add this to `config/site.yaml`, then run `teamcode.sh up`. The main AI does the work.
+Add this to `config/site.yaml`, then run `teamcode.sh up`. The know-how AI does the work, or the main AI if no know-how AI is set.
 
 ```yaml
 chat_notes:
@@ -192,6 +192,7 @@ We recommend semantic search. Adjust the relevance threshold with `search.min_si
 Know-how is stored as text in a database outside the model, so a new model can use it as soon as you connect it.
 
 - To switch to another AI service or model right away, use `teamcode.sh ai` or `AI connections` in the web interface. The previous model is kept
+- If you set a separate know-how AI, it stays the same when you change the main AI. Change it with `teamcode.sh ai use knowhow <connection> <model>`
 - To evaluate a new model for the default model server before you switch, follow these steps
 
 ```bash

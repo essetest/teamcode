@@ -4,6 +4,16 @@
 
 ## English
 
+### 0.2.0 (2026-12-26)
+
+- You can choose a separate know-how AI. It extracts and summarizes know-how and answers know-how questions, while the main AI and AI teammates write and analyze code
+- If you do not choose one, the main AI does both jobs, as before
+- Choose it in the web interface (`AI connections`), in VS Code (`/ai`) or with `teamcode.sh ai use knowhow <connection> <model>`
+- If the know-how AI is an external service that may not receive a project, TeamCode lists the cases it found instead of switching to another AI
+- The manuals now describe two roles: the know-how AI and the development AI
+- `knowhow` can no longer be used as a member name
+- Upgrading adds a database column. Back up first as usual
+
 ### 0.1.9 (2026-12-26)
 
 - The VS Code extension, web interface, commands, messenger replies and installers are available in Korean, English and Japanese. AI answers use the same language
@@ -100,6 +110,16 @@ Security release. Upgrade from 0.1.1 is recommended.
 
 ## 日本語
 
+### 0.2.0 (2026-12-26)
+
+- ノウハウ AI を別に指定できます。ノウハウの抽出、要約、質問への回答を担当し、コードの作成と分析はメイン AI と AI メンバーが担当します
+- 指定しない場合は、これまでどおりメイン AI が兼任します
+- 指定する場所: Web の `AI接続`、VS Code の `/ai`、`teamcode.sh ai use knowhow <接続> <モデル>`
+- ノウハウ AI が外部サービスで、プロジェクトの送信が許可されていない場合は、別の AI に切り替えず、見つかった事例だけを表示します
+- マニュアルの説明を、ノウハウ AI と開発 AI の 2 つの役割に分けました
+- `knowhow` はメンバー名に使えなくなりました
+- アップグレードすると DB に列が追加されます。通常どおり事前にバックアップしてください
+
 ### 0.1.9 (2026-12-26)
 
 - VS Code 拡張機能、Web 画面、コマンド、メッセンジャーの返信、インストーラーが韓国語、英語、日本語に対応しました。AI の回答も同じ言語になります
@@ -195,6 +215,16 @@ Security release. Upgrade from 0.1.1 is recommended.
 - AI メンバー: サーバー、VS Code、MCP 経由
 
 ## 한국어
+
+### 0.2.0 (2026-12-26)
+
+- 노하우 AI를 따로 지정 가능. 노하우 추출, 요약, 노하우 질문에 답변 담당. 코드 작성과 분석은 메인 AI와 AI 팀원 담당
+- 지정하지 않으면 이전과 같이 메인 AI가 겸함
+- 지정 위치: 웹 `AI 연결`, VS Code `/ai`, `teamcode.sh ai use knowhow <연결> <모델>`
+- 노하우 AI가 외부 서비스이고 전송이 허용되지 않은 프로젝트: 다른 AI로 바꾸지 않고 찾은 사례만 표시
+- 매뉴얼의 AI 설명을 노하우 AI와 개발 AI 두 역할로 구분
+- `knowhow`는 팀원 이름으로 사용 불가
+- 업그레이드 시 DB 열 추가. 평소와 같이 백업 먼저
 
 ### 0.1.9 (2026-12-26)
 

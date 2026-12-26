@@ -392,7 +392,7 @@ def test_cli_menu(env, shell, monkeypatch):
         assert next(left, None) is None, out
         return out
     who = [m["name"] for m in call(env, "GET")["members"] if m["runner"] != "mcp"]
-    bot = str(who.index(env["bot"]) + 2)
+    bot = str(who.index(env["bot"]) + 3)                                        # 1: 메인 AI, 2: 노하우 AI
     out = menu("onprem", answers=["1", f"{MOCK}/ollama", "", ])                        # 모델을 고르지 않으면 연결만 저장
     assert "연결만 저장" in out and conn(env, "ollama")["title"] == "Ollama"
     out = menu("ollama", answers=["n", "없는모델", "big", "1", "1"])

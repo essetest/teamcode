@@ -128,7 +128,7 @@ def listing(u: dict, repo_id: int, after: int = 0, bots: bool = False) -> dict:
     for m in out:
         _localize(m)
     reads = db.rows("SELECT CASE r.peer_id WHEN -1 THEN '#knowhow' ELSE coalesce(p.name, '') END AS room, r.last_id FROM talk_reads r LEFT JOIN users p ON p.id=r.peer_id WHERE r.user_id=%s AND r.repo_id=%s AND (%s OR r.peer_id >= 0)", u["id"], repo_id, bots)
-    return {"messages": out, "rev": max([after, *(m["rev"] for m in out)]), "reads": {r["room"]: r["last_id"] for r in reads}, "knowhow": bots}
+    return {"messages": out, "rev": max([after, *(m["rev"] for m in out)]), "reads": {r["room"]: r["last_id"] for r in reads}, "knowhow": bots, "knowhow_ai": llm.limits(v) if bots and (v := llm.knowhow_ai()) else None}
 
 
 def _localize(m: dict) -> None:

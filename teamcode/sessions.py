@@ -319,7 +319,7 @@ def distill(memory_id: int) -> bool:
     if not m or m["lesson"]:
         return False
     try:
-        v = llm.choose("nightly", [m["repo_id"]])
+        v = llm.for_knowhow([m["repo_id"]])
         # 4줄 요약은 낮은 추론 강도로 충분. 한 번에 1건만 요청해 사용자의 대화가 밀리지 않게 함
         quick = {"chat_template_kwargs": {"reasoning_effort": "low"}} if v.get("provider", "local") == "local" and load().model.get("reasoning_effort") else {}
         with _distilling:

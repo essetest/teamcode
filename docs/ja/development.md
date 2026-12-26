@@ -36,7 +36,7 @@
 ```bash
 scripts/build-images.sh sandbox     # 検証用のイメージ
 scripts/dev.sh setup                # 仮想環境、テスト用 DB、サンプルリポジトリ
-scripts/dev.sh test                 # サーバーのテスト 295 件、約 4 分。モデルは不要
+scripts/dev.sh test                 # サーバーのテスト 297 件、約 4 分。モデルは不要
 scripts/dev.sh test tests/test_team.py
 scripts/dev.sh gateway              # テスト用サーバー http://127.0.0.1:8000
 scripts/dev.sh stop

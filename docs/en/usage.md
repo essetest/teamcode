@@ -18,7 +18,7 @@ This manual uses the English labels. To change the language, see [Display langua
 | Create unit tests | Right-click in the file → Team Code → `Write Unit Tests` |
 | Undo an accepted edit | `Revert applied edits` under the proposal |
 | See what a change affects | `Change impact` under the proposal |
-| Connect AI services and change the AI of the main AI or a teammate (administrators) | The gear above the chat, `AI Connection Settings`, or F1 → `Team Code: AI Connection Settings` |
+| Connect AI services and change the AI of the main AI, the know-how AI or a teammate (administrators) | The gear above the chat, `AI Connection Settings`, or F1 → `Team Code: AI Connection Settings` |
 | Connect a new AI service (administrators) | Type `/connect` in the input box, or click `+ Add AI` above the chat |
 | Change the AI you talk to | Click a model name at the top of the `AI` tab, or type `/models`. Choosing another service starts a new chat |
 | Ask the know-how | The `Know-how` tab, or `/know question`. See [Who you talk to](#who-you-talk-to) |
@@ -125,7 +125,7 @@ You need to open a repository that is registered on the server. The members are 
 | `Ask` | Questions answered from the registered repositories |
 | `Know-how` | Search cases, correct lessons, handle entries that need review, add and approve rules |
 | `Members` | People and AI teammates. Register or stop an AI teammate, reissue its key |
-| `AI connections` | Register local AI, cloud AI, OpenRouter or an OpenAI-compatible API, choose the AI for the main AI and each teammate, and set allowed transfers |
+| `AI connections` | Register local AI, cloud AI, OpenRouter or an OpenAI-compatible API, choose the AI for the main AI, the know-how AI and each teammate, and set allowed transfers |
 | `Projects` | Modules and owners, know-how flow, effect of know-how, Secure Coding results |
 | `Skills` | Approve automatically drafted procedures |
 | `Sent outside` | Log of requests sent to external AI services |
@@ -190,7 +190,7 @@ git commit -m "<title>" --trailer "AI-Task: <task number>"
 | The team's `All` room | 10 minutes after the last message | Decisions, causes and fixes, things to avoid |
 | AI chats without a rating | 10 minutes after the chat ends | Only what the developer said or confirmed |
 
-- The main AI picks the key points. The source messages are saved with them, and content that is not in the chat is not saved
+- The know-how AI picks the key points (the main AI if no know-how AI is set). The source messages are saved with them, and content that is not in the chat is not saved
 - The room shows what was saved as `Auto-collected`. It is used right away but listed for review, so correct or delete anything that is wrong
 - If you delete the source message, know-how that nobody has reviewed is deleted too
 - Direct messages and questions in the `Know-how` tab are never collected. To keep one, use its `Know-how` button

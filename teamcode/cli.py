@@ -214,6 +214,9 @@ def ai_status(_a=None):
     s = api("GET", "/api/ai")
     say(f"외부 AI 전송: {'허용' if s['external_enabled'] else '꺼짐 (서버에서 teamcode.sh external on 으로 변경)'}\n\n[누가 어떤 AI 를 쓰는지]\n  메인 AI: {_who(s['main'])}")
     _blocked(s["main"])
+    if k := s.get("knowhow"):
+        say(f"  노하우 AI: {tr('메인 AI 와 동일 → ') if k['inherits'] else ''}{_who(k)}")
+        _blocked(k if not k["inherits"] else {})
     for m in s["members"]:
         say(f"  {m['name']} ({m['runner_name']}{'' if m['active'] else tr(', 중지')}): {tr('메인 AI 와 동일 → ') if m['inherits'] else ''}{_who(m['ai'])}")
         _blocked(m)
@@ -291,7 +294,7 @@ def _ping(name: str, model: str) -> bool:
 
 def _use(target: str, name: str, m: dict, **kw) -> None:
     api("POST", "/api/ai/assign", json={"target": target, "connection": name, "model": m["id"], "context": m.get("context"), "price_in": m.get("price_in"), "price_out": m.get("price_out"), **kw})
-    say(f"지정 완료: {'메인 AI' if target == 'main' else '선택 가능 모델' if target == 'offer' else target} → {name} / {m['id'] or '기본 모델'}")
+    say(f"지정 완료: {'메인 AI' if target == 'main' else '노하우 AI' if target == 'knowhow' else '선택 가능 모델' if target == 'offer' else target} → {name} / {m['id'] or '기본 모델'}")
 
 
 def ai_setup(a):
@@ -342,7 +345,7 @@ def ai_setup(a):
         good = False
     if not good and not _yes("그래도 이 모델을 사용할까요?"):
         return None
-    who = _choose("이 AI 를 누가 사용할까요?", [("main", "메인 AI (질문, 코드 수정, 담당을 정하지 않은 작업)"), *((t["name"], f"AI 팀원 {t['name']}") for t in s["members"] if t["runner"] != "mcp")])
+    who = _choose("이 AI 를 누가 사용할까요?", [("main", "메인 AI (질문, 코드 수정, 담당을 정하지 않은 작업)"), ("knowhow", "노하우 AI (노하우 추출, 요약, 노하우 질문에 답변)"), *((t["name"], f"AI 팀원 {t['name']}") for t in s["members"] if t["runner"] != "mcp")])
     if not who:
         return say("연결만 저장")
     _use(who, name, m)
@@ -393,7 +396,7 @@ def ai_test(a):
 def ai_use(a):
     if a.connection == "main":
         api("POST", "/api/ai/assign", json={"target": a.target})
-        return say(f"지정 완료: {a.target} → 메인 AI 와 동일")
+        return say(f"지정 완료: {'노하우 AI' if a.target == 'knowhow' else a.target} → 메인 AI 와 동일")
     m = {"id": a.model}
     if a.connection != "local":
         try:                                    # 문맥 길이와 단가를 서비스가 알려 주면 함께 저장
@@ -401,7 +404,7 @@ def ai_use(a):
         except SystemExit:
             pass
     _use(a.target, a.connection, {**m, **({"context": a.context} if a.context else {})}, effort=a.effort, offer=True if a.offer else None)
-    for x in ([api("GET", "/api/ai")["main"]] if a.target == "main" else [y for y in api("GET", "/api/ai")["members"] if y["name"] == a.target]):
+    for x in ([api("GET", "/api/ai")[a.target]] if a.target in ("main", "knowhow") else [y for y in api("GET", "/api/ai")["members"] if y["name"] == a.target]):
         _blocked(x)
 
 
@@ -446,8 +449,8 @@ def ai_commands(s) -> None:
     cmd("models", ai_models, "서비스가 제공하는 모델 목록", "connection").add_argument("word", nargs="?", default="", help="찾을 단어")
     cmd("test", ai_test, "답변과 도구 호출 시험", "connection").add_argument("model", nargs="?", default="")
     x = cmd("use", ai_use, "사용할 AI 지정")
-    x.add_argument("target", help="main(메인 AI), AI 팀원 이름, offer(VS Code 에서 직접 고를 수 있는 모델로 추가)")
-    x.add_argument("connection", help="연결 이름. local: 기본 로컬 AI, main: 메인 AI 와 동일(AI 팀원만)")
+    x.add_argument("target", help="main(메인 AI), knowhow(노하우 AI), AI 팀원 이름, offer(VS Code 에서 직접 고를 수 있는 모델로 추가)")
+    x.add_argument("connection", help="연결 이름. local: 기본 로컬 AI, main: 메인 AI 와 동일(AI 팀원, 노하우 AI)")
     x.add_argument("model", nargs="?", default="")
     x.add_argument("--context", type=int, help="최대 입력 토큰")
     x.add_argument("--effort", choices=EFFORTS, help="추론 강도")

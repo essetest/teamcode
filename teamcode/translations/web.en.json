@@ -325,5 +325,9 @@
  "해제": "Unlink",
  "왼쪽 목록에서 선택": "Choose from the list on the left",
  "제공": "Provided",
- "미제공": "Not provided"
+ "미제공": "Not provided",
+ "노하우 추출, 요약, 노하우 질문에 답변": "Extracts and summarizes know-how, answers know-how questions",
+ "노하우 AI": "Know-how AI",
+ " · 메인 AI 가 겸함": " · done by the main AI",
+ "이 AI 사용 (메인 AI·노하우 AI·AI 팀원 지정, 시험)": "Use this AI (assign to the main AI, know-how AI or an AI teammate, test)"
 }

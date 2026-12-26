@@ -158,7 +158,7 @@ def test_lesson_uses_low_effort(monkeypatch):
     monkeypatch.setattr(sessions.llm, "chat", lambda m, v, **kw: seen.append(kw.get("chat_template_kwargs")) or {"content": "교훈: 확인"})
     for effort, provider in (("high", "local"), ("", "local"), ("high", "openrouter")):
         monkeypatch.setattr(sessions, "load", lambda e=effort: Cfg({"model": {"reasoning_effort": e}}))
-        monkeypatch.setattr(sessions.llm, "choose", lambda *a, p=provider: {"provider": p})
+        monkeypatch.setattr(sessions.llm, "for_knowhow", lambda *a, p=provider: {"provider": p})
         assert sessions.distill(1)
     assert seen == [{"reasoning_effort": "low"}, None, None]
 
@@ -198,7 +198,7 @@ def test_lesson_retries_when_model_only_thinks(monkeypatch):
     asked, saved = [], []
     monkeypatch.setattr(db, "row", lambda *_: {"id": 1, "repo_id": 1, "content": "기록", "lesson": None})
     monkeypatch.setattr(db, "run", lambda *a: saved.append(a) or 1)
-    monkeypatch.setattr(llm, "choose", lambda *_: {"provider": "local"})
+    monkeypatch.setattr(llm, "for_knowhow", lambda *_: {"provider": "local"})
     monkeypatch.setattr(llm, "chat", lambda *_a, max_tokens, **_k: asked.append(max_tokens) or {"content": "" if max_tokens < 1000 else "교훈: 요약"})
     assert sessions.distill(1) and asked == [600, 4000] and "교훈: 요약" in saved[0]
 

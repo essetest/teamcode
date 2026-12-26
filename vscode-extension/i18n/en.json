@@ -595,5 +595,10 @@
  "VS Code 표시 언어와 동일": "Same as the VS Code display language",
  "화면과 AI 답변의 언어": "Language of the screens and AI answers",
  "화면과 AI 답변의 언어 선택: 한국어, English, 日本語": "Choose the language of the screens and AI answers: 한국어, English, 日本語",
- "대화": "Chat"
+ "대화": "Chat",
+ "노하우 추출, 요약, 노하우 질문에 답변": "Extracts and summarizes know-how, answers know-how questions",
+ "노하우 AI": "Know-how AI",
+ "$(book) 노하우 AI": "$(book) Know-how AI",
+ "관리자가 지정한 노하우 AI 가 답을 정리": "The know-how AI chosen by the administrator writes the answer",
+ "노하우 AI: {0}": "Know-how AI: {0}"
 }

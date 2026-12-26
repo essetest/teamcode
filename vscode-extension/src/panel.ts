@@ -106,7 +106,7 @@ export class ChatPanel implements vscode.WebviewViewProvider {
     await this.typed(p.text, p.extra, `/${name}${args ? ` ${args}` : ""}`);
   }
 
-  /** 노하우에 질문. 답은 지금 고른 AI 가 정리. */
+  /** 노하우에 질문. 답은 노하우 AI, 따로 지정하지 않은 서버에서는 지금 고른 AI 가 정리. */
   async know(text: string): Promise<void> {
     if (this.tab !== "know") await this.openTab("know");
     await this.talk.ask(text, this.agent.model?.name).catch(e => { this.post({ type: "insert", text }); throw e; });

@@ -90,6 +90,7 @@ def _blocked(ids: list[int], provider: str) -> list[str]:
 
 def _used(name: str) -> list[str]:
     out = ["메인 AI"] if db.row("SELECT 1 FROM model_versions WHERE provider=%s AND status IN ('active','canary')", name) else []
+    out += ["노하우 AI"] if db.row("SELECT 1 FROM model_versions WHERE provider=%s AND knowhow AND status<>'retired'", name) else []
     out += [r["name"] for r in db.rows("""SELECT u.name FROM users u JOIN model_versions v ON v.name=u.model
         WHERE u.kind='ai' AND u.runner<>'mcp' AND v.provider=%s ORDER BY u.name""", name)]
     return out
@@ -127,10 +128,12 @@ def status(u: dict) -> dict:
                 ids = [r["id"] for r in db.rows("SELECT id FROM repos WHERE name = ANY(%s) AND folder_key IS NULL", m["repos"])]
                 x["blocked"] = _blocked(ids, x["ai"]["connection"])
             team.append(x)
-    head = {**_view(main), "trial": _view(trial)}
+    head, know = {**_view(main), "trial": _view(trial)}, llm.knowhow_ai()
+    curator = {**_view(know or main), "inherits": not know}
     if full:
-        head["blocked"] = _blocked([r["id"] for r in db.rows("SELECT id FROM repos WHERE folder_key IS NULL")], main["provider"])
-    return {"external_enabled": providers.enabled(), "can_edit": u["role"] == "admin", "main": head, "members": team, "connections": out,
+        ids = [r["id"] for r in db.rows("SELECT id FROM repos WHERE folder_key IS NULL")]
+        head["blocked"], curator["blocked"] = _blocked(ids, main["provider"]), _blocked(ids, (know or main)["provider"])
+    return {"external_enabled": providers.enabled(), "can_edit": u["role"] == "admin", "main": head, "knowhow": curator, "members": team, "connections": out,
             "services": [s for s in SERVICES if "preset" not in s or s["preset"] in conf], "projects": [{"name": p["name"], "repos": p["repos"]} for p in projects]}
 
 
@@ -233,7 +236,7 @@ def remove(actor: str, name: str) -> dict:
     if used := _used(name):
         raise ValueError(f"사용 중이라 삭제 불가: {', '.join(used)}. 먼저 다른 AI 로 변경")
     _forbid(name)                                       # 같은 이름을 다시 등록해도 이전 허용이 이어지지 않도록 함
-    db.run("UPDATE model_versions SET status='retired', offered=false WHERE provider=%s", name)
+    db.run("UPDATE model_versions SET status='retired', offered=false, knowhow=false WHERE provider=%s", name)
     db.run("DELETE FROM ai_connections WHERE name=%s", name)
     db.audit(actor, "ai.disconnect", name)
     return {"name": name}
@@ -304,9 +307,13 @@ def _version(name: str, model: str, context: int | None, effort: str | None, pri
 
 def assign(actor: str, target: str, connection: str | None = None, model: str = "", context: int | None = None, effort: str | None = None,
            offer: bool | None = None, price_in: float | None = None, price_out: float | None = None) -> dict:
-    """target: main = 메인 AI, offer = 사용자가 VS Code 에서 직접 고를 수 있는 모델, 그 외 = AI 팀원 이름. 팀원의 connection 을 비우면 메인 AI 와 동일."""
+    """target: main = 메인 AI, knowhow = 노하우 AI, offer = 사용자가 VS Code 에서 직접 고를 수 있는 모델, 그 외 = AI 팀원 이름. 팀원과 노하우 AI 의 connection 을 비우면 메인 AI 와 동일."""
     m = None
-    if target not in ("main", "offer"):
+    if target == "knowhow" and not connection:
+        db.run("UPDATE model_versions SET knowhow=false WHERE knowhow")
+        db.audit(actor, "ai.assign", target)
+        return {"target": target, "version": None}
+    if target not in ("main", "knowhow", "offer"):
         m = db.row("SELECT id, runner FROM users WHERE name=%s AND kind='ai'", target)
         if not m:
             raise LookupError(f"AI 팀원 없음: {target}")
@@ -322,6 +329,10 @@ def assign(actor: str, target: str, connection: str | None = None, model: str = 
     v = _version(connection, model.strip(), context, effort, (price_in, price_out))
     if target == "main":
         gate.set_stage(v["name"], "active", actor, keep=True)
+    elif target == "knowhow":
+        with db.pool().connection() as c:       # 한 트랜잭션: 지정이 비는 순간 방지
+            c.execute("UPDATE model_versions SET knowhow=false WHERE knowhow")
+            c.execute("UPDATE model_versions SET knowhow=true WHERE id=%s", (v["id"],))
     elif m:
         members.change(actor, m["id"], "edit", model=v["name"])
     if target == "offer" or offer is not None:

@@ -11,7 +11,7 @@ interface Connection {
 }
 interface Service { id: string; title: string; group: string; preset?: string; url?: string; external?: boolean; note: string }
 export interface AiStatus {
-  external_enabled: boolean; can_edit: boolean; main: Used & { blocked?: string[] }; connections: Connection[]; services: Service[]; projects: { name: string; repos: string[] }[];
+  external_enabled: boolean; can_edit: boolean; main: Used & { blocked?: string[] }; knowhow?: Used & { inherits: boolean; blocked?: string[] }; connections: Connection[]; services: Service[]; projects: { name: string; repos: string[] }[];
   members: { id: number; name: string; runner: string; runner_name: string; active: boolean; inherits: boolean; ai: Used | null; blocked?: string[] }[];
 }
 interface AiModel { id: string; title?: string; context?: number; tools?: boolean; price_in?: number; price_out?: number }
@@ -50,6 +50,8 @@ export class Ai {
     if (!s.can_edit) void vscode.window.showInformationMessage(T("Team Code: AI 연결 변경은 관리자만 가능. 현재 상태만 표시"));
     const items: Item<() => Promise<void>>[] = [line(T("누가 어떤 AI 를 쓰는지 (선택하면 변경)")),
       { label: T("$(server-process) 메인 AI"), description: who(s.main), detail: s.main.blocked?.length ? T`외부 전송이 허용되지 않은 저장소: ${s.main.blocked.slice(0, 5).join(", ")}` : undefined, v: () => this.assign(s, "main", T("메인 AI")) },
+      ...(s.knowhow ? [{ label: T("$(book) 노하우 AI"), description: `${s.knowhow.inherits ? T("메인 AI 와 동일 · ") : ""}${who(s.knowhow)}`,
+        detail: !s.knowhow.inherits && s.knowhow.blocked?.length ? T`외부 전송이 허용되지 않은 저장소: ${s.knowhow.blocked.slice(0, 5).join(", ")}` : T("노하우 추출, 요약, 노하우 질문에 답변"), v: () => this.assign(s, "knowhow", T("노하우 AI")) }] : []),
       ...s.members.map(m => ({ label: `$(hubot) ${m.name}`, description: `${m.runner_name}${m.active ? "" : T(" · 중지")} · ${m.inherits ? T("메인 AI 와 동일 · ") : ""}${who(m.ai)}`,
         detail: m.blocked?.length ? T`외부 전송이 허용되지 않은 저장소: ${m.blocked.slice(0, 5).join(", ")}` : undefined,
         v: m.runner === "mcp" ? () => Promise.reject(new Error(T("외부 AI 프로그램 팀원은 그 프로그램(Claude Code, Codex 등)에서 AI 를 선택"))) : () => this.assign(s, m.name, m.name) })),
@@ -116,6 +118,7 @@ export class Ai {
     if (!await this.test(r.name, m.id, true)) return;
     const list = { label: T("모델 목록에 추가"), description: T("대화할 때 /models 에서 골라 사용. 메인 AI 는 그대로 유지"), v: "offer" }, main = { label: T("메인 AI"), description: T("팀 전체의 기본 AI. 질문, 코드 수정, 담당을 정하지 않은 작업"), v: "main" };
     const target = await pick(T("이 AI 를 어디에 사용할까요?"), [...(s.main.ready ? [list, main] : [main, list]),
+      ...(s.knowhow ? [{ label: T("노하우 AI"), description: T("노하우 추출, 요약, 노하우 질문에 답변"), v: "knowhow" }] : []),
       ...s.members.filter(t => t.runner !== "mcp").map(t => ({ label: t.name, description: T`AI 팀원 · ${t.runner_name}`, v: t.name }))]);
     if (!target) return;
     if (target === "offer") return this.offer(r.name, m, external);
@@ -155,7 +158,7 @@ export class Ai {
 
   private async use(target: string, connection: string, m: AiModel): Promise<string> {
     const r = await this.gw.call<{ version: string }>("POST", "/api/ai/assign", { target, connection, model: m.id, context: m.context, price_in: m.price_in, price_out: m.price_out });
-    void vscode.window.showInformationMessage(`Team Code: ${target === "main" ? T("메인 AI") : target === "offer" ? T("모델 목록에 추가") : target} → ${m.title ?? m.id} (${connection})`);
+    void vscode.window.showInformationMessage(`Team Code: ${target === "main" ? T("메인 AI") : target === "knowhow" ? T("노하우 AI") : target === "offer" ? T("모델 목록에 추가") : target} → ${m.title ?? m.id} (${connection})`);
     await this.agent.refresh().catch(() => undefined);
     return r.version;
   }
@@ -177,7 +180,7 @@ export class Ai {
     const m = await this.model(c);
     if (!m || !await this.test(c, m.id, true)) return;
     await this.use(target, c, m);
-    const now = await this.status(), left = target === "main" ? now.main.blocked : now.members.find(x => x.name === target)?.blocked;
+    const now = await this.status(), left = target === "main" ? now.main.blocked : target === "knowhow" ? now.knowhow?.blocked : now.members.find(x => x.name === target)?.blocked;
     const got = now.connections.find(x => x.name === c)!;
     if (external && (left?.length || !got.allow_default && !got.projects?.length)) await this.allow(c);
   }
