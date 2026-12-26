@@ -15,7 +15,7 @@ An AI development environment that keeps your team's know-how, even when you cha
 
 | Feature | Description |
 | --- | --- |
-| Team Code extension for VS Code | Analyzes the open folder and proposes edits. Files stay untouched until you accept. Uses the OpenCode engine or a built-in engine |
+| Team Code extension for VS Code | Analyzes the open folder and proposes edits, and lets you chat with people and AI teammates. By default files stay untouched until you accept. Uses the OpenCode engine or a built-in engine |
 | Know-how | Created automatically from accepts, rejections, reverts and test results. Past failures in a file are supplied just before the AI edits it |
 | Team rules | Rules approved by their owner are supplied to all work in that module, repository or project |
 | AI teammates | The server, a VS Code window or an external AI program (Claude Code, Codex, OpenCode) can work as a team member. Verification and human approval are required |

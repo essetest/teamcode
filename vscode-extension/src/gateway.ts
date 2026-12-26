@@ -45,6 +45,13 @@ export interface Impact {
   symbols: string[]; files: string[]; past: { id: number; title: string; lesson: string | null; kind: Kind }[];
   groups: { repo: string; module: string | null; owners: string[]; callers: { path: string; line: number; symbol: string; calls: string }[] }[];
 }
+/** 팀 대화의 글 1건. from: 보낸 구성원, to: 1:1 상대(null 이면 전체 대화방), called: 나를 부른 글. */
+export interface TalkMsg {
+  id: number; rev: number; from: string; kind: "human" | "ai"; to: string | null; text: string; refs: CodeRef[]; reply_to: number | null; via_ai: boolean;
+  state: "ok" | "writing" | "failed" | "deleted"; mine: boolean; called: boolean; created_at: string;
+}
+export interface CodeRef { path: string; start: number; end: number; code: string }
+export interface Person { name: string; kind: "human" | "ai"; runner: string | null; about: string; role: string; me: boolean; external: boolean }
 export interface Closed { outcome: "success" | "failure" | "unrated"; reason: string; memory: number | null }
 
 export class HttpError extends Error {
@@ -107,7 +114,8 @@ export class Gateway {
     }
   }
 
-  async chat(sid: string, messages: Msg[], tools: unknown[], maxTokens: number, signal: AbortSignal, onText: (t: string, thinking: number) => void): Promise<Collector> {
+  async chat(sid: string, all: Msg[], tools: unknown[], maxTokens: number, signal: AbortSignal, onText: (t: string, thinking: number) => void): Promise<Collector> {
+    const messages = all.map(({ turn: _, ...m }) => m);
     const r = await this.send("POST", "/v1/chat/completions",
       { model: "teamcode-code", session_id: sid, messages, tools, max_tokens: maxTokens, stream: true, stream_options: { include_usage: true } }, signal);
     const out = new Collector(), dec = new TextDecoder();

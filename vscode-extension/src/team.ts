@@ -77,7 +77,7 @@ export class Team implements vscode.TreeDataProvider<Node>, vscode.TextDocumentC
   }
 
   // ── 맡기기 ────────────────────────────────────────────
-  async assign(): Promise<string | undefined> {
+  async assign(draft = ""): Promise<string | undefined> {
     const st = this.agent.store;
     if (!st?.repo) throw new Error("등록 저장소에서만 사용 가능. 관리자에게 저장소 등록 요청");
     const ms = (await this.gw.call<Member[]>("GET", "/api/members")).filter(m => m.kind === "ai" && m.active && m.repos.includes(st.repo!));
@@ -87,7 +87,7 @@ export class Team implements vscode.TreeDataProvider<Node>, vscode.TextDocumentC
     if (!who) return;
     const kind = await vscode.window.showQuickPick([{ label: "결함 수정", v: "fix" }, { label: "기능 추가·변경", v: "feature" }], { title: "작업 종류" });
     if (!kind) return;
-    const text = await vscode.window.showInputBox({ title: `${who.name || "서버 AI"} 에게 맡길 작업`, prompt: `기준: 서버에 올라간 ${st.repo} 기본 브랜치. 이 PC 에서 아직 올리지 않은 수정은 미포함${at.label ? ` · 함께 전달: ${at.label}` : ""}`,
+    const text = await vscode.window.showInputBox({ title: `${who.name || "서버 AI"} 에게 맡길 작업`, value: draft, prompt: `기준: 서버에 올라간 ${st.repo} 기본 브랜치. 이 PC 에서 아직 올리지 않은 수정은 미포함${at.label ? ` · 함께 전달: ${at.label}` : ""}`,
       placeHolder: "예: 주문 금액이 정확히 10만원일 때 할인이 적용되지 않는 오류 수정", ignoreFocusOut: true, validateInput: v => (v.trim().length < 5 ? "5자 이상 입력" : undefined) });
     if (!text) return;
     return await this.create(who.name, kind.v, text.trim() + (at.label ? `\n(요청할 때 열어 둔 위치: ${at.label})` : ""));

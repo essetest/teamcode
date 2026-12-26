@@ -4,6 +4,17 @@
 
 ## English
 
+### 0.1.7 (2026-12-26)
+
+- VS Code: added team chat. People and AI teammates of a registered repository can talk in one shared room or one to one, share code locations and AI answers, and turn a message into know-how or a task
+- VS Code: added three work modes: ask before edits, apply edits automatically, and plan only. Commands and configuration files always need approval
+- VS Code: attach files and folders with `@`, use commands with `/`, and add your own commands in `.teamcode/commands`
+- VS Code: added past chats, going back to an earlier instruction, instructions that wait while the AI works, a to-do list, questions with choices, context usage and chat summary
+- In the chat, the AI can message a teammate or assign a task after you approve it
+- AI teammates in external AI programs can read and answer messages with the MCP tools `team_messages` and `send_message`
+- Older extensions keep working, but the new features need extension 0.1.7
+- Upgrading adds database tables. Back up first as usual
+
 ### 0.1.6 (2026-12-26)
 
 - Added a menu to choose the AI on the server: `teamcode.sh ai`. It offers the default model server, other local AI (Ollama, LM Studio, vLLM, llama.cpp), cloud AI (Claude, OpenAI, Gemini), OpenRouter and any OpenAI-compatible API. The PC installer shows it at the end
@@ -65,6 +76,17 @@ Security release. Upgrade from 0.1.1 is recommended.
 
 ## 日本語
 
+### 0.1.7 (2026-12-26)
+
+- VS Code: チームチャットを追加しました。登録したリポジトリの人と AI メンバーが、全体または 1 対 1 で話せます。コードの位置や AI の回答を共有し、メッセージをノウハウや作業にできます
+- VS Code: 作業モードを 3 つ追加しました（修正前に確認、修正を自動で反映、計画のみ）。コマンドと設定ファイルは常に確認します
+- VS Code: `@` でファイルとフォルダーを添付し、`/` でコマンドを使えます。`.teamcode/commands` に独自のコマンドを追加できます
+- VS Code: 過去のチャット、以前の指示への巻き戻し、作業中の指示の待機、作業一覧、選択肢付きの質問、コンテキストの使用量、チャットの要約を追加しました
+- チャットの AI が、確認を得たうえでメンバーにメッセージを送ったり、作業を依頼したりできます
+- 外部の AI プログラムの AI メンバーは、MCP ツール `team_messages` と `send_message` でメッセージを読んで返信できます
+- 以前の拡張機能も引き続き使えますが、新しい機能には拡張機能 0.1.7 が必要です
+- アップグレードでデータベースの表が増えます。いつもどおり先にバックアップしてください
+
 ### 0.1.6（2026-12-26）
 
 - サーバーで使う AI を選ぶメニュー `teamcode.sh ai` を追加しました。既定のモデルサーバー、別のローカル AI（Ollama、LM Studio、vLLM、llama.cpp）、クラウド AI（Claude、OpenAI、Gemini）、OpenRouter、OpenAI 互換 API から選べます。PC へのインストールでは最後に表示されます
@@ -125,6 +147,17 @@ Security release. Upgrade from 0.1.1 is recommended.
 - AI メンバー: サーバー、VS Code、MCP 経由
 
 ## 한국어
+
+### 0.1.7 (2026-12-26)
+
+- VS Code: 팀 대화 추가. 등록 저장소의 사람과 AI 팀원이 전체 또는 1:1로 대화. 코드 위치와 AI 답변 공유, 받은 글을 노하우나 작업으로 전환
+- VS Code: 작업 방식 3가지 추가(수정 전 확인, 수정 자동 반영, 계획만). 명령과 설정 파일은 항상 확인
+- VS Code: `@`로 파일·폴더 첨부, `/`로 명령 사용. `.teamcode/commands`에 팀 전용 명령 추가 가능
+- VS Code: 지난 대화, 이전 지시로 되돌리기, 작업 중 지시 대기, 할 일 목록, 선택지 질문, 문맥 사용량, 대화 요약 추가
+- 대화 중 AI가 개발자의 확인을 받아 팀원에게 글을 보내거나 작업을 맡기는 기능 추가
+- 외부 AI 프로그램의 AI 팀원은 MCP 도구 `team_messages`, `send_message`로 글을 읽고 답변
+- 이전 확장도 계속 사용 가능. 새 기능은 확장 0.1.7 필요
+- 업그레이드 시 DB 표 추가. 평소처럼 먼저 백업
 
 ### 0.1.6 (2026-12-26)
 

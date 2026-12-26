@@ -20,7 +20,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
-from . import client, connect, curate, db, duty, gitops, index, llm, mcp, members, providers, secure, sessions, team
+from . import client, connect, curate, db, duty, gitops, index, llm, mcp, members, providers, secure, sessions, talk, team
 from . import __version__
 from .config import data_path, load, vpn_first
 from .mask import mask, mask_obj
@@ -518,8 +518,9 @@ def session_for(u: dict, sid: str) -> dict:
 
 
 @app.get("/api/client/config")
-def client_config(u: dict = Depends(user_of)):
-    return client.config(u if members.is_ai(u) else None)
+def client_config(ext: str = "", u: dict = Depends(user_of)):
+    """ext: 확장의 버전. 이전 확장에는 처리할 수 없는 도구를 보내지 않음."""
+    return client.config(u if members.is_ai(u) else None, ext)
 
 
 @app.post("/api/workspace/resolve")
@@ -823,6 +824,67 @@ def edit_member(mid: int, b: MemberEdit, u: dict = Depends(user_of)):
     if u["role"] != "admin" and not (m and m["sponsor_id"] == u["id"] and b.action == "off"):
         raise HTTPException(403, "관리자만 변경 가능. 책임자는 중지만 가능")
     return _guard(members.change, u["name"], mid, b.action, b.model, b.about, b.repos)
+
+
+# ── 팀 대화 ────────────────────────────────────────────
+class CodeRef(BaseModel):
+    path: str = Field(min_length=1, max_length=1000)
+    start: int = Field(1, ge=1)
+    end: int = Field(1, ge=1)
+    code: str = Field("", max_length=20_000)
+
+
+class TalkIn(BaseModel):
+    store_id: int
+    text: str = Field(min_length=1, max_length=talk.MAX)
+    to: str | None = Field(None, max_length=100)            # 1:1 상대 이름. 생략 시 전체 대화방
+    refs: list[CodeRef] = Field(default_factory=list, max_length=5)
+    reply_to: int | None = None
+    via_ai: bool = False
+
+
+class TalkRead(BaseModel):
+    store_id: int
+    room: str = Field("", max_length=100)                   # 빈 값: 전체 대화방
+    last_id: int = Field(ge=0)
+
+
+def talk_store(u: dict, store_id: int) -> None:
+    store_check(u, store_id)
+    if not db.row("SELECT 1 FROM repos WHERE id=%s AND folder_key IS NULL", store_id):
+        raise HTTPException(409, "팀 대화는 서버에 등록한 저장소에서만 사용 가능")
+
+
+@app.get("/api/talk")
+def talk_list(store_id: int, after: int = 0, u: dict = Depends(user_of)):
+    talk_store(u, store_id)
+    return talk.listing(u, store_id, max(0, after))
+
+
+@app.get("/api/talk/people")
+def talk_people(store_id: int, u: dict = Depends(user_of)):
+    talk_store(u, store_id)
+    return [{"name": p["name"], "kind": p["kind"], "runner": p["runner"], "about": p["about"], "role": p["role"], "me": p["id"] == u["id"],
+             "external": members.is_ai(p) and providers.is_external(members.provider_of(p))} for p in talk.people(store_id)]
+
+
+@app.post("/api/talk", status_code=201)
+def talk_send(b: TalkIn, u: dict = Depends(need("user", "reviewer", "admin"))):
+    talk_store(u, b.store_id)
+    return _guard(talk.send, u, b.store_id, b.text, b.to, [r.model_dump() for r in b.refs], b.reply_to, b.via_ai)
+
+
+@app.post("/api/talk/read")
+def talk_read(b: TalkRead, u: dict = Depends(user_of)):
+    talk_store(u, b.store_id)
+    _guard(talk.read, u, b.store_id, b.room or None, b.last_id)
+    return {"ok": True}
+
+
+@app.delete("/api/talk/{mid}")
+def talk_remove(mid: int, u: dict = Depends(need("user", "reviewer", "admin"))):
+    _guard(talk.remove, u, mid)
+    return {"id": mid}
 
 
 @app.get("/api/flow")

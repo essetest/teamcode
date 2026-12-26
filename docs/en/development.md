@@ -36,7 +36,7 @@ You need Linux, WSL or a Mac, Python 3.12 or later, Docker, Git and internet acc
 ```bash
 scripts/build-images.sh sandbox     # images for verification
 scripts/dev.sh setup                # virtual environment, test database, sample repository
-scripts/dev.sh test                 # 266 server tests, about 4 minutes, no model needed
+scripts/dev.sh test                 # 272 server tests, about 4 minutes, no model needed
 scripts/dev.sh test tests/test_team.py
 scripts/dev.sh gateway              # test server at http://127.0.0.1:8000
 scripts/dev.sh stop
@@ -63,9 +63,11 @@ Automated test in a real VS Code. `scripts/dev.sh gateway` must be running.
 ```bash
 export TEAMCODE_TEST_URL=http://127.0.0.1:8000 TEAMCODE_TEST_KEY=<API key>
 TEAMCODE_TEST_ENGINE=builtin node test/run.mjs <VS Code program> mock
+TEAMCODE_TEST_ENGINE=builtin node test/run.mjs <VS Code program> chat
 ```
 
 - To test the OpenCode engine, set `TEAMCODE_TEST_ENGINE=opencode` and `TEAMCODE_OPENCODE=<program>`
+- To test team chat, use `talk` and also set `TEAMCODE_TEST_PEER=<key of another user>`, `TEAMCODE_TEST_REPO` and `TEAMCODE_TEST_CLONE`
 - TeamCode runs an unmodified, pinned version of OpenCode as a separate process. OpenCode never receives the server address or API key
 
 ## 4. Where to make changes
@@ -74,6 +76,8 @@ TEAMCODE_TEST_ENGINE=builtin node test/run.mjs <VS Code program> mock
 | --- | --- | --- |
 | VS Code chat prompt and tools | `SYSTEM` and `TOOLS` in `client.py`. New tools also need `tools.ts` in the extension | `test_sessions.py` |
 | Assigned task prompt and tools | `agent.py` | `test_flow.py` |
+| Team chat and AI replies | `talk.py`. The screen is `talk.ts` and `media/chat.js` in the extension | `test_talk.py`, extension `talk` |
+| Work modes, attachments and past chats in the extension | `agent.ts`, `attach.ts`, `history.ts` | Extension `chat` |
 | Success and failure rules | `judge` in `sessions.py` | `test_sessions.py` |
 | Who can approve rules | `can_approve` in `team.py` | `test_team.py` |
 | AI connections: the services to choose from | `SERVICES` in `connect.py`. The server menu is `ai_menu` in `deploy/teamcode.sh` | `test_connect.py` |

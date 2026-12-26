@@ -34,7 +34,7 @@
 ```bash
 scripts/build-images.sh sandbox     # 검증용 이미지
 scripts/dev.sh setup                # 가상환경, 시험용 DB, 예제 저장소
-scripts/dev.sh test                 # 서버 시험 266개, 약 4분. 모델 불필요
+scripts/dev.sh test                 # 서버 시험 272개, 약 4분. 모델 불필요
 scripts/dev.sh test tests/test_team.py
 scripts/dev.sh gateway              # 시험용 서버 http://127.0.0.1:8000
 scripts/dev.sh stop
@@ -61,9 +61,11 @@ npm run package             # team-code-<버전>.vsix 생성
 ```bash
 export TEAMCODE_TEST_URL=http://127.0.0.1:8000 TEAMCODE_TEST_KEY=<API 키>
 TEAMCODE_TEST_ENGINE=builtin node test/run.mjs <VS Code 실행 파일> mock
+TEAMCODE_TEST_ENGINE=builtin node test/run.mjs <VS Code 실행 파일> chat
 ```
 
 - OpenCode 엔진 시험: `TEAMCODE_TEST_ENGINE=opencode`, `TEAMCODE_OPENCODE=<실행 파일>`
+- 팀 대화 시험: `talk`. `TEAMCODE_TEST_PEER=<다른 사용자의 키>`, `TEAMCODE_TEST_REPO`, `TEAMCODE_TEST_CLONE` 추가
 - OpenCode는 고치지 않은 고정 버전을 별도 프로세스로 실행. 서버 주소와 API 키는 전달하지 않음
 
 ## 4. 목적별 수정 위치
@@ -72,6 +74,8 @@ TEAMCODE_TEST_ENGINE=builtin node test/run.mjs <VS Code 실행 파일> mock
 | --- | --- | --- |
 | VS Code 대화 지시문·도구 | `client.py`의 `SYSTEM`, `TOOLS`. 새 도구는 확장의 `tools.ts`도 추가 | `test_sessions.py` |
 | 위임 작업 지시문·도구 | `agent.py` | `test_flow.py` |
+| 팀 대화, AI의 답 | `talk.py`. 화면은 확장의 `talk.ts`, `media/chat.js` | `test_talk.py`, 확장 `talk` |
+| 확장의 작업 방식, 첨부, 지난 대화 | `agent.ts`, `attach.ts`, `history.ts` | 확장 `chat` |
 | 성공·실패 판정 | `sessions.py`의 `judge` | `test_sessions.py` |
 | 규칙 승인 권한 | `team.py`의 `can_approve` | `test_team.py` |
 | AI 연결: 선택 가능한 서비스 | `connect.py`의 `SERVICES`. 서버 메뉴는 `deploy/teamcode.sh`의 `ai_menu` | `test_connect.py` |

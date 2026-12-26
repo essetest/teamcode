@@ -1,4 +1,4 @@
-// 실제 VS Code 안에서 실행하는 시험. mock: 가짜 모델로 기능 전체, learn·reuse: 실제 모델로 노하우 축적과 재사용
+// 실제 VS Code 안에서 실행하는 시험. mock·chat·talk: 가짜 모델로 기능 전체, learn·reuse: 실제 모델로 노하우 축적과 재사용
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
@@ -461,6 +461,217 @@ async function member(): Promise<void> {
   await api.duty.stop();
 }
 
+/** 작업 방식·첨부·명령·지난 대화. 화면(웹뷰)이 보내는 것과 같은 요청을 직접 전달. */
+async function chat(): Promise<void> {
+  const original = read(SRC), ui = (m: object) => (api.panel as unknown as { handle(m: object): Promise<void> }).handle(m), DOC = "docs/auto.md";
+  const type = async (text: string) => { events = []; await ui({ type: "ask", text }); const e = of("done").at(-1)?.error; assert.ok(!e, e); };
+  const clean = () => { for (const e of api.agent.edits.pending()) api.agent.edits.reject(e.id); for (const f of ["docs", ".vscode"]) fs.rmSync(path.join(root, f), { recursive: true, force: true }); };
+  await check("서버가 새 도구 제공", async () => { assert.equal((api.agent as unknown as { config: { tools: { function: { name: string } }[] } }).config.tools.filter(t => ["update_todo", "ask_user", "send_team_message"].includes(t.function.name)).length, 3); });
+  await check("계획만: 수정과 명령 차단, 계획 뒤 진행 선택", async () => {
+    await type("/plan 자동 반영 시험");
+    assert.equal(api.agent.mode, "plan");
+    assert.equal(of("step").filter(e => e.state === "fail" && e.text.includes("계획만 세우는 상태")).length, 3);
+    assert.equal(of("approve").length + of("edits").length, 0);
+    assert.ok(!fs.existsSync(path.join(root, DOC)));
+    assert.equal(of("plan").length, 1);
+    assert.equal(of("turn")[0].text, "/plan 자동 반영 시험");
+  });
+  await check("수정 전 확인: 파일 미변경", async () => {
+    await ui({ type: "mode", mode: "ask" });
+    await type("자동 반영 시험");
+    assert.ok(!fs.existsSync(path.join(root, DOC)));
+    assert.equal(api.agent.edits.pending().length, 2);
+    clean();
+  });
+  await check("수정 자동 반영: 코드는 바로 반영, 설정 파일과 명령은 확인", async () => {
+    await ui({ type: "mode", mode: "auto" });
+    await type("자동 반영 시험");
+    assert.equal(read(DOC).toString(), "자동 반영\n");
+    assert.ok(!fs.existsSync(path.join(root, ".vscode/tasks.json")));
+    assert.deepEqual(api.agent.edits.pending().map(e => e.rel), [".vscode/tasks.json"]);
+    assert.equal(of("approve").length, 1);                                     // 명령은 자동 상태에서도 승인 요청
+    assert.match(said(), /설정 파일은 자동 반영 대상이 아니므로/);
+    for (const e of api.agent.edits.pending()) await api.agent.reject(e.id);
+    assert.deepEqual(await api.agent.undo(api.agent.lastTurn()!), []);
+    assert.ok(!fs.existsSync(path.join(root, DOC)));
+    await ui({ type: "mode", mode: "ask" });
+    clean();
+  });
+  await check("@파일·@폴더 첨부, 비밀 파일 거절", async () => {
+    await type(`첨부 확인 @${SRC}#5-7 @src/test @없는파일 @홍길동`);
+    assert.match(said(), new RegExp(`받은 첨부: <첨부 파일="${SRC}" 줄="5-7">, <첨부 폴더="src/test">$`));
+    await assert.rejects(ui({ type: "ask", text: "첨부 확인 @.env" }), /비밀 파일/);
+    await assert.rejects(ui({ type: "ask", text: `첨부 확인 @${SRC}#99999` }), /줄 없음/);
+    await type("첨부 확인 @../outside.txt");
+    assert.match(said(), /받은 첨부: 없음/);
+  });
+  await check("/명령: 변경 검토, 저장소의 사용자 명령, 없는 명령은 일반 지시", async () => {
+    fs.appendFileSync(path.join(root, SRC), "// 변경\n");
+    fs.writeFileSync(path.join(root, ".env"), "TOKEN=do-not-read-2\n");
+    await type("/review 첨부 확인");
+    assert.match(said(), /변경분 있음/);
+    const sent = JSON.stringify((api.agent as unknown as { messages: unknown }).messages);
+    assert.ok(sent.includes("+// 변경") && sent.includes("pom.xml") && !sent.includes("do-not-read") && !/\.env/.test(sent), "커밋하지 않은 비밀 파일은 이름도 제외");
+    fs.writeFileSync(path.join(root, SRC), original);
+    fs.mkdirSync(path.join(root, ".teamcode/commands"), { recursive: true });
+    fs.writeFileSync(path.join(root, ".teamcode/commands/점검.md"), `---\ndescription: 점검\n---\n첨부 확인 @${SRC}#1-2 $ARGUMENTS\n`);
+    await type("/점검 지금");
+    assert.match(said(), /줄="1-2"/);
+    fs.rmSync(path.join(root, ".teamcode"), { recursive: true });
+    await type("/없는명령 첨부 확인");
+    assert.match(said(), /받은 첨부/);
+  });
+  await check("할 일, 개발자에게 질문, 문맥 사용량 표시", async () => {
+    await type("할 일 표시 시험");
+    assert.deepEqual(of("todo").map(e => e.items.map(i => i.status).join()), ["doing,todo", "done,done"]);
+    assert.ok(of("usage").at(-1)!.used > 0);
+    const off = api.agent.onUi(e => { if (e.type === "question") setTimeout(() => void ui({ type: "reply", id: e.id, text: e.options[1] }), 30); });
+    await type("하나 골라 진행");
+    off.dispose();
+    assert.match(said(), /개발자의 답: 제외/);
+  });
+  await check("진행 중 입력은 대기 후 순서대로 실행, 취소 가능", async () => {
+    events = [];
+    const p = api.agent.input("암호는 사과 할인 기준 설명"), q = [api.agent.input("할인 기준 설명"), api.agent.input("암호 확인")];
+    assert.equal(of("queue").at(-1)!.items.length, 2);
+    api.agent.unqueue(0);
+    await Promise.all([p, ...q]);
+    assert.deepEqual(of("turn").map(e => e.text), ["암호는 사과 할인 기준 설명", "암호 확인"]);
+    assert.match(said(), /기억한 암호: 사과/);
+  });
+  await check("지난 대화: 새 대화에는 이전 내용 없음, 다시 열면 이어서 기억", async () => {
+    const id = api.agent.current;
+    await vscode.commands.executeCommand("teamcode.newChat");
+    await type("암호 확인");
+    assert.match(said(), /기억한 암호: 없음/);
+    const old = (await api.agent.history.list()).find(t => t.id === id)!;
+    events = [];
+    await api.agent.open(old);
+    const back = of("restore").at(-1)!.events;
+    assert.ok(back.some(e => e.type === "turn" && e.text === "암호 확인") && back.some(e => e.type === "text" && /사과/.test(e.text)));
+    await type("암호 확인");
+    assert.match(said(), /기억한 암호: 사과/);
+    assert.equal((await api.agent.history.list()).filter(t => t.id === id).length, 1);
+  });
+  await check("다른 외부 서비스로는 지난 대화를 열지 않음", async () => {
+    const t = (await api.agent.history.list())[0], c = await api.agent.history.open(t.id), models = api.agent.store!.models;
+    await api.agent.history.save({ ...c, id: "00000000-0000-4000-8000-000000000001", provider: "anthropic", model: "c1" });
+    const x = (await api.agent.history.list()).find(v => v.id.endsWith("0001"))!;
+    api.agent.store = { ...api.agent.store!, models: [{ ...models[0], name: "other", provider: "openai", external: true }] };
+    await assert.rejects(api.agent.open(x), /전송되는 상황을 막기 위해/);
+    api.agent.store = { ...api.agent.store!, models };
+    await api.agent.history.drop(x.id);
+  });
+  await check("이 지시 이전으로 되돌리기: 코드와 대화 모두", async () => {
+    await vscode.commands.executeCommand("teamcode.newChat");
+    await type("암호는 포도 할인 기준 설명");
+    await type("암호는 수박 할인 오류 수정");
+    const sid = api.agent.lastTurn()!;
+    await api.agent.accept(api.agent.edits.of(sid)[0].id);
+    assert.notDeepEqual(read(SRC), original);
+    events = [];
+    const r = await api.agent.rewind(sid, true, "시험");
+    assert.deepEqual([r.text, r.skipped], ["암호는 수박 할인 오류 수정", []]);
+    assert.deepEqual(read(SRC), original);
+    assert.equal(of("input")[0].text, r.text);
+    await type("암호 확인");
+    assert.match(said(), /기억한 암호: 포도$/);
+  });
+  await check("대화 요약 뒤에도 이어서 기억", async () => {
+    const p = api.agent.compactNow();
+    assert.ok(api.agent.busy);
+    await p;
+    await type("암호 확인");
+    assert.match(said(), /기억한 암호: 포도/);
+  });
+  await check("서버에 등록하지 않은 폴더: 팀 대화는 이유를 표시하고 나머지는 정상", async () => {
+    const st = api.talk.state();
+    assert.ok(st.type === "talk" && !st.on && /등록/.test(st.why), JSON.stringify(st));
+    await type("팀에 알리기");
+    assert.equal(of("approve").length, 0);
+  });
+  await check("실제 화면에서 오류 없이 표시", async () => {
+    await vscode.commands.executeCommand("teamcode.focus");
+    await until("화면 준비", () => (api.panel as unknown as { ready: boolean }).ready, 15);
+  });
+}
+
+/** 팀 대화: 이 창의 사용자(A)와 다른 PC 의 동료(B, 직접 호출). */
+async function talk(): Promise<void> {
+  const B = process.env.TEAMCODE_TEST_PEER!, AI_NAME = (await human<{ name: string }[]>("GET", `/api/talk/people?store_id=${api.agent.store!.store_id}`) as { name: string; kind: string }[]).find(p => p.kind === "ai")!.name;
+  const store = api.agent.store!.store_id, me = api.agent.me!.name, ui = (m: object) => (api.panel as unknown as { handle(m: object): Promise<void> }).handle(m);
+  const peer = async <T,>(method: string, p: string, body?: unknown): Promise<T> => {
+    const r = await fetch(URL_ + p, { method, headers: { Authorization: `Bearer ${B}`, "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+    assert.ok(r.ok, `${r.status} ${await r.clone().text()}`);
+    return await r.json() as T;
+  };
+  type M = { id: number; from: string; text: string; state: string; to: string | null; reply_to: number | null; refs: { path: string; code: string }[]; via_ai: boolean };
+  const all = () => { const s = api.talk.all(); return s.type === "talkMsgs" ? s.messages : []; }, theirs = async () => (await peer<{ messages: M[] }>("GET", `/api/talk?store_id=${store}`)).messages;
+  const name = (await peer<{ name: string }>("GET", "/api/me")).name, tag = `t${Date.now()}`;
+  const type = async (text: string) => { events = []; await ui({ type: "ask", text }); const e = of("done").at(-1)?.error; assert.ok(!e, e); };
+  api.talk.pace = { now: 200, idle: 200 };
+  await api.talk.poll();
+  await check("전체 대화방: 코드 위치를 붙여 전송, 동료가 읽음", async () => {
+    await ui({ type: "talkSend", room: "", text: `${tag} 확인 부탁 @${SRC}#5-7` });
+    const m = (await theirs()).find(m => m.text.startsWith(tag))!;
+    assert.deepEqual([m.from, m.to, m.refs[0].path], [me, null, SRC]);
+    assert.ok(m.refs[0].code.split("\n").length === 3);
+    await assert.rejects(ui({ type: "talkSend", room: "", text: "@.env" }).then(async () => { if ((await theirs()).at(-1)!.refs.length) throw new Error("비밀 파일 전송됨"); }), /비밀 파일/);
+  });
+  await check("동료의 1:1 글 수신, 읽지 않은 수 표시, 화면을 보면 읽음 처리", async () => {
+    await vscode.commands.executeCommand("teamcode.talk", "");
+    const { id } = await peer<{ id: number }>("POST", "/api/talk", { store_id: store, text: `${tag} 1:1`, to: me });
+    await until("수신", () => all().some(m => m.id === id), 10);
+    assert.ok((api.talk.unread()[name] ?? 0) >= 1);
+    await vscode.commands.executeCommand("teamcode.talk", name);
+    await until("읽음", () => !api.talk.unread()[name], 10);
+  });
+  await check("@AI 팀원 호출: 답 표시, 노하우 초안과 질문이 연결", async () => {
+    await vscode.commands.executeCommand("teamcode.talk", "");
+    const r = await api.talk.send("", `@${AI_NAME} 할인 기준이 어디 있나요 ${tag}`);
+    assert.deepEqual(r.answering, [AI_NAME]);
+    const a = await until("AI 답", () => all().find(m => m.reply_to === r.id && m.state !== "writing"), 30);
+    assert.deepEqual([a.from, a.state], [AI_NAME, "ok"], a.text);
+    const n = api.talk.note(a.id);
+    assert.ok(n.title.includes("할인 기준") && n.text.startsWith("질문: ") && n.text.includes("답: "));
+  });
+  await check("AI 가 팀에 보내는 글: 거부하면 미전송, 승인하면 전송하고 AI 작성 표시", async () => {
+    answer = "no";
+    await type("팀에 알리기");
+    assert.equal(of("approve")[0].kind, "message");
+    const n = (await theirs()).filter(m => m.via_ai).length;
+    assert.match(said(), /전송을 거부/);
+    answer = "yes";
+    await type("팀에 알리기");
+    const now = (await theirs()).filter(m => m.via_ai);
+    assert.equal(now.length, n + 1);
+    assert.equal(now.at(-1)!.from, me);
+    assert.match(said(), /구성원|사람|전송 완료/);
+  });
+  await check("AI 가 작업을 맡김: 승인 후 등록", async () => {
+    answer = "no";
+    await type("작업 위임");
+    assert.equal(of("approve")[0].kind, "task");
+    assert.match(said(), /거부/);
+    answer = "yes";
+    await type("작업 위임");
+    const id = /작업 (T[\w-]+) 등록/.exec(said())?.[1];
+    assert.ok(id, said());
+    await human("POST", `/api/tasks/${id}/cancel`, {});
+    answer = "no";
+  });
+  await check("AI 답변을 동료에게 공유, 본인 글 삭제", async () => {
+    await type("할인 오류 수정");
+    await api.panel.share(undefined, name);
+    const m = (await theirs()).filter(m => m.to === name).at(-1)!;
+    assert.match(m.text, /^\[AI 대화 공유\] 할인 오류 수정/);
+    assert.match(m.refs[0].code, /\+.*amount >= DISCOUNT_LIMIT/);
+    await api.talk.remove(m.id);
+    assert.deepEqual((await theirs()).filter(x => x.id === m.id).map(x => [x.text, x.state]), [["", "deleted"]]);
+    for (const e of api.agent.edits.pending()) await api.agent.reject(e.id);
+  });
+}
+
 export async function run(): Promise<void> {
   root = vscode.workspace.workspaceFolders![0].uri.fsPath;
   await check("확장 시작과 서버 연결", async () => {
@@ -474,6 +685,6 @@ export async function run(): Promise<void> {
     });
     return `저장 공간 ${JSON.stringify(api.agent.store)}`;
   });
-  if (results[0].ok) await ({ mock, learn, reuse, team, member } as Record<string, () => Promise<void>>)[process.env.TEAMCODE_TEST_MODE ?? "mock"]();
+  if (results[0].ok) await ({ mock, chat, talk, learn, reuse, team, member } as Record<string, () => Promise<void>>)[process.env.TEAMCODE_TEST_MODE ?? "mock"]();
   if (results.some(r => !r.ok)) throw new Error("시험 실패");
 }

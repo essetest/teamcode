@@ -3,7 +3,7 @@
   "displayName": "Team Code",
   "description": "조직의 노하우가 사라지지 않고, 모델을 바꿔도 이어지는 AI 개발 도구. 내부 TeamCode 서버 필요",
   "publisher": "teamcode",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "private": true,
   "engines": {
     "vscode": "^1.106.0"
@@ -238,6 +238,45 @@
         "title": "폴더 보안 점검",
         "category": "Team Code",
         "icon": "$(shield)"
+      },
+      {
+        "command": "teamcode.history",
+        "title": "지난 대화",
+        "category": "Team Code",
+        "icon": "$(history)"
+      },
+      {
+        "command": "teamcode.mode",
+        "title": "작업 방식 변경",
+        "category": "Team Code"
+      },
+      {
+        "command": "teamcode.compact",
+        "title": "대화 요약해 줄이기",
+        "category": "Team Code"
+      },
+      {
+        "command": "teamcode.focus",
+        "title": "대화 입력창으로 이동",
+        "category": "Team Code"
+      },
+      {
+        "command": "teamcode.mention",
+        "title": "대화에 추가",
+        "category": "Team Code",
+        "icon": "$(mention)"
+      },
+      {
+        "command": "teamcode.talk",
+        "title": "팀 대화 열기",
+        "category": "Team Code",
+        "icon": "$(comment-discussion)"
+      },
+      {
+        "command": "teamcode.share",
+        "title": "마지막 AI 답변을 팀에 공유",
+        "category": "Team Code",
+        "icon": "$(live-share)"
       }
     ],
     "submenus": [
@@ -251,6 +290,11 @@
         {
           "submenu": "teamcode.editor",
           "group": "1_teamcode@1"
+        },
+        {
+          "command": "teamcode.mention",
+          "when": "editorTextFocus && teamcode.kind != ai",
+          "group": "1_teamcode@2"
         }
       ],
       "teamcode.editor": [
@@ -280,6 +324,11 @@
         {
           "command": "teamcode.secure.scan",
           "group": "7_teamcode@2"
+        },
+        {
+          "command": "teamcode.mention",
+          "when": "teamcode.kind != ai",
+          "group": "7_teamcode@0"
         }
       ],
       "view/title": [
@@ -291,7 +340,7 @@
         {
           "command": "teamcode.connect",
           "when": "view == teamcode.chat",
-          "group": "navigation@2"
+          "group": "navigation@5"
         },
         {
           "command": "teamcode.ai",
@@ -306,7 +355,7 @@
         {
           "command": "teamcode.model",
           "when": "view == teamcode.chat",
-          "group": "navigation@3"
+          "group": "model@1"
         },
         {
           "command": "teamcode.rule.add",
@@ -342,6 +391,11 @@
           "command": "teamcode.ai",
           "when": "view == teamcode.team",
           "group": "navigation@3"
+        },
+        {
+          "command": "teamcode.history",
+          "when": "view == teamcode.chat && teamcode.kind != ai",
+          "group": "navigation@2"
         }
       ],
       "view/item/context": [
@@ -495,6 +549,18 @@
         {
           "command": "teamcode.ai",
           "when": "teamcode.kind != ai"
+        },
+        {
+          "command": "teamcode.talk",
+          "when": "teamcode.kind != ai"
+        },
+        {
+          "command": "teamcode.share",
+          "when": "teamcode.kind != ai"
+        },
+        {
+          "command": "teamcode.history",
+          "when": "teamcode.kind != ai"
         }
       ]
     },
@@ -565,9 +631,38 @@
             "표시하지 않음"
           ],
           "description": "편집 중인 코드의 보안약점 조언. 코드는 TeamCode 서버로만 전송하고 AI 모델에는 보내지 않음. AI 수정안에 대한 조언은 서버 설정(secure)을 따름"
+        },
+        "teamcode.mode": {
+          "type": "string",
+          "enum": [
+            "ask",
+            "auto",
+            "plan"
+          ],
+          "default": "ask",
+          "scope": "machine",
+          "enumDescriptions": [
+            "수정안을 확인한 뒤 반영",
+            "수정을 바로 반영. 명령 실행과 설정 파일 변경은 확인",
+            "조사와 계획만"
+          ],
+          "description": "새 창의 작업 방식. 대화 중에는 입력창 아래 버튼 또는 Shift+Tab 으로 변경"
         }
       }
-    }
+    },
+    "keybindings": [
+      {
+        "command": "teamcode.focus",
+        "key": "ctrl+alt+j",
+        "mac": "cmd+alt+j"
+      },
+      {
+        "command": "teamcode.mention",
+        "key": "ctrl+alt+k",
+        "mac": "cmd+alt+k",
+        "when": "editorTextFocus"
+      }
+    ]
   },
   "scripts": {
     "check": "tsc --noEmit",

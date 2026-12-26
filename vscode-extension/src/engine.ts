@@ -16,7 +16,7 @@ export interface EngineHost {
   /** 도구 실행. 실패는 예외. */
   tool(name: string, args: Record<string, unknown>, callId: string, child: boolean): Promise<string>;
   /** 모델 응답 1개 완성. child: 하위 작업의 응답. */
-  message(m: Msg, child: boolean): void;
+  message(m: Msg, child: boolean, tokens: number): void;
   text(t: string, thinking: number): void;
   compacting(): void;
 }
@@ -76,8 +76,8 @@ export class Engine {
     this.started = "";
   }
 
-  /** 지시 1개 처리. 반환: 마지막 답변. */
-  async ask(sid: string, prompt: string, root: string, cfg: ClientConfig, models: Model[], model: Model, host: EngineHost, signal: AbortSignal): Promise<string> {
+  /** 지시 1개 처리. 반환: 마지막 답변. prior: OpenCode 를 새로 시작할 때 함께 전달할 이전 대화. */
+  async ask(sid: string, prompt: string, prior: () => string, root: string, cfg: ClientConfig, models: Model[], model: Model, host: EngineHost, signal: AbortSignal): Promise<string> {
     await this.start(root, cfg, models);
     const run: Run = this.run = { sid, host, signal, steps: 0, max: cfg.max_steps };
     const ref = { providerID: "teamcode", id: model.name };
@@ -85,6 +85,7 @@ export class Engine {
       if (!this.session) {
         const s = await this.api<{ data: { id: string } }>("POST", "/api/session", { location: { directory: root }, model: ref, title: "Team Code" });
         this.session = { id: s.data.id, model: model.name };
+        prompt = prior() + prompt;
       } else if (this.session.model !== model.name) {
         await this.api("POST", `/api/session/${this.session.id}/model`, { model: ref });
         this.session.model = model.name;
@@ -271,7 +272,7 @@ export class Engine {
     r.end();
     const m = got.message();
     if (m.provider_state && m.tool_calls) this.states.set(m.tool_calls[0].id, m.provider_state);
-    if (primary) run.host.message(m, child);
+    if (primary) run.host.message(m, child, got.tokens);
   }
 
   private toGateway(m: Record<string, unknown>): Msg {

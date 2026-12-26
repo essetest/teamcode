@@ -6,7 +6,7 @@ import * as path from "node:path";
 import { test } from "node:test";
 import { Guard } from "../src/guard";
 import { program } from "../src/program";
-import { allowedCommand, Collector, compact, countLines, estimate, hidden, ignoreComment, Msg, numbered, replaceOnce, safeUrl, summarizeFiles, unified } from "../src/text";
+import { allowedCommand, Collector, commandFile, compact, countLines, estimate, fillCommand, fuzzy, hidden, ignoreComment, Msg, needsCheck, numbered, pathMark, pathMarks, replaceOnce, safeUrl, summarizeFiles, transcript, unified } from "../src/text";
 
 test("열린 폴더 밖·비밀 파일 차단", () => {
   const base = fs.mkdtempSync(path.join(os.tmpdir(), "teamcode-")), dir = path.join(base, "app");
@@ -121,4 +121,42 @@ test("보안 예외 주석: 파일 종류와 위치에 맞는 형식", () => {
   assert.equal(ignoreComment("a.jsp", "<p>", "x"), "<%-- x --%>");
   assert.equal(ignoreComment("a.vue", "<template></template>\n<script setup>\n", "x"), "// x");
   assert.equal(ignoreComment("a.html", "<script>a()</script>\n", "x"), "<!-- x -->");
+});
+
+test("입력창의 @파일 표시", () => {
+  assert.deepEqual(pathMarks('@src/A.java 와 @"docs/할인 기준.md"#3 비교, @src/B.java#9-2.'), [{ path: "src/A.java" }, { path: "docs/할인 기준.md", start: 3, end: 3 }, { path: "src/B.java", start: 2, end: 9 }]);
+  assert.deepEqual(pathMarks("메일 a@b.c, 주석 @Override, (@src/A.java)"), [{ path: "Override" }, { path: "src/A.java" }]);
+  assert.deepEqual(pathMarks("@a.txt @a.txt"), [{ path: "a.txt" }]);
+  for (const [p, a, b] of [["src/A.java", 3, 9], ["docs/할인 기준.md", 4, 4], ["a#b.txt", undefined, undefined]] as const)
+    assert.deepEqual(pathMarks(pathMark(p, a, b)), [a ? { path: p, start: a, end: b } : { path: p }]);
+});
+
+test("파일 이름 찾기: 이름에서 맞은 것 우선, 띄엄띄엄 입력 허용", () => {
+  const f = ["docs/order/readme.md", "src/OrderService.java", "src/OrderServiceTest.java", "src/Pay.java"];
+  assert.deepEqual(fuzzy(f, "orders").slice(0, 2), ["src/OrderService.java", "src/OrderServiceTest.java"]);
+  assert.equal(fuzzy(f, "ordertest")[0], "src/OrderServiceTest.java");
+  assert.deepEqual(fuzzy(["src/order/", "src/OrderService.java"], "order"), ["src/OrderService.java", "src/order/"]);
+  assert.deepEqual(fuzzy(f, "없음"), []);
+  assert.equal(fuzzy(f, "", 2).length, 2);
+});
+
+test("사용자 명령 파일", () => {
+  const c = commandFile("---\r\ndescription: \"배포 점검\"\r\n---\r\n$ARGUMENTS 배포 전 확인\r\n");
+  assert.deepEqual(c, { description: "배포 점검", body: "$ARGUMENTS 배포 전 확인" });
+  assert.equal(fillCommand(c.body, "운영 $& 서버"), "운영 $& 서버 배포 전 확인");
+  assert.deepEqual([fillCommand("점검", "추가"), fillCommand("점검", "")], ["점검\n\n추가", "점검"]);
+  assert.equal(commandFile("첫 줄\n둘째").description, "첫 줄");
+});
+
+test("자동 반영에서 제외하는 설정 파일", () => {
+  for (const f of [".vscode/tasks.json", "app/.VSCode/settings.json", ".github/workflows/ci.yml", "AGENTS.md", "sub/Jenkinsfile", ".mvn/maven.config", "a.code-workspace", ".teamcode/commands/x.md"]) assert.ok(needsCheck(f), f);
+  for (const f of ["src/A.java", "docs/agents.txt", "vscode/a.json", "pom.xml"]) assert.ok(!needsCheck(f), f);
+});
+
+test("이전 대화 전달: 최근 내용부터, 시스템 지시 제외", () => {
+  const ms: Msg[] = [{ role: "system", content: "비공개" }, { role: "user", content: "오래된 질문" }, { role: "assistant", content: "", tool_calls: [{ id: "1", type: "function", function: { name: "read_file", arguments: "{}" } }] },
+    { role: "tool", tool_call_id: "1", content: "가".repeat(1000) }, { role: "assistant", content: "마지막 답" }];
+  const all = transcript(ms, 10_000);
+  assert.match(all, /^개발자: 오래된 질문\n\nAI: \[도구 read_file \{\}\]\n\n도구 결과: 가{400}\n\nAI: 마지막 답$/);
+  assert.equal(transcript(ms, 20), "AI: 마지막 답");
 });

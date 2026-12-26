@@ -128,6 +128,7 @@ url = "<server address>/mcp"
 bearer_token_env_var = "TEAMCODE_AI_KEY"
 ```
 
+- Team chat: the program reads messages addressed to it with `team_messages` and answers with `send_message`. It answers only while it is connected, so add "also check and answer team messages" to your instruction if you need it
 - Example first instruction: `Use the teamcode tools to check your assigned tasks, complete them one at a time and submit them. Check the verification results too`
 - Masking and transfer logging cover only what TeamCode returns. TeamCode cannot control files that the program reads from the PC and sends by itself
 

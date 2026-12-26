@@ -1,23 +1,29 @@
 // 대화창(웹뷰)과 노하우 목록
 import { randomBytes } from "node:crypto";
 import * as vscode from "vscode";
-import { Agent, UiEvent } from "./agent";
+import { Agent, Mode, MODES } from "./agent";
+import { attach, commandPrompt, COMMANDS, ownCommands } from "./attach";
 import { SCHEME } from "./edits";
 import { Gateway, Memory, Rule } from "./gateway";
+import { Talk } from "./talk";
+import { fuzzy, pathMark } from "./text";
 
 export class ChatPanel implements vscode.WebviewViewProvider {
   private view?: vscode.WebviewView;
   private ready = false;
-  private queue: unknown[] = [];
-  /** 화면을 다시 열어도 같은 내용 표시. */
-  private history: unknown[] = [];
-  constructor(private readonly ext: vscode.Uri, private readonly agent: Agent) {
+  /** 연결 상태 등 대화와 무관한 표시. 화면을 다시 열 때 마지막 값 전달. */
+  private last = new Map<string, unknown>();
+  private room = "";
+  private tab: "ai" | "team" = "ai";
+  /** 열어 둔 파일과 선택 영역을 함께 전달할지. */
+  private useHere = true;
+  constructor(private readonly ext: vscode.Uri, private readonly agent: Agent, private readonly talk: Talk) {
     agent.onUi(e => {
-      if (e.type === "reset") this.history = this.history.filter(x => ["duty", "ai", "store", "model"].includes((x as UiEvent).type));
-      if (["duty", "ai", "store", "model"].includes(e.type)) this.history = this.history.filter(x => (x as UiEvent).type !== e.type);
-      if (e.type !== "thinking") this.history.push(e);
+      if (["duty", "ai", "store", "model"].includes(e.type)) this.last.set(e.type, e);
+      if (e.type === "input" && e.text) void this.openTab("ai", undefined, false);
       this.post(e);
     });
+    talk.onChange(e => { this.post(e); this.badge(); });
   }
 
   resolveWebviewView(v: vscode.WebviewView): void {
@@ -29,24 +35,88 @@ export class ChatPanel implements vscode.WebviewViewProvider {
     v.webview.html = `<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${v.webview.cspSource}; script-src 'nonce-${nonce}'">
 <meta name="viewport" content="width=device-width"><link rel="stylesheet" href="${at("chat.css")}"></head><body>
-<header><span id="duty" role="status" hidden></span><span id="status" role="status"></span><button id="model" title="모델 선택" hidden></button><span id="ai" role="status" hidden></span></header><main id="log" aria-live="polite"></main>
-<footer><div id="context"></div><textarea id="input" rows="3" aria-label="지시 입력" placeholder="질문 또는 수정할 내용 입력"></textarea>
-<div class="row"><span class="hint">Enter 보내기 · Shift+Enter 줄바꿈</span><button id="send">보내기</button></div></footer>
+<header><nav role="tablist"><button role="tab" id="tabAi">AI 대화</button><button role="tab" id="tabTeam">팀 대화<span id="unread" hidden></span></button><span class="gap"></span><button id="usage" hidden></button></nav>
+<span id="duty" role="status" hidden></span><span id="status" role="status"></span><span id="ai" role="status" hidden></span></header>
+<main id="log" aria-live="polite"></main><section id="team" hidden><div id="rooms" role="tablist"></div><div id="msgs" aria-live="polite"></div></section>
+<footer><div id="queue"></div><div id="replying" hidden></div><div id="popup" role="listbox" hidden></div><div class="box"><textarea id="input" rows="3" aria-label="지시 입력"></textarea>
+<div class="tools"><button id="mode" title="작업 방식 변경 (Shift+Tab)"></button><button id="model" title="모델 선택" hidden></button><button id="at" title="파일·팀원 넣기 (@)">@</button><button id="slash" title="명령 (/)">/</button><span class="gap"></span><button id="send">보내기</button></div></div>
+<button id="context" title="누르면 함께 전달 여부 변경"></button></footer>
 <script nonce="${nonce}" src="${at("chat.js")}"></script></body></html>`;
     v.webview.onDidReceiveMessage(m => this.handle(m).catch(e => vscode.window.showErrorMessage(`Team Code: ${(e as Error).message}`)));
-    v.onDidDispose(() => { this.view = undefined; this.ready = false; });
+    v.onDidDispose(() => { this.view = undefined; this.ready = false; this.talk.watch(undefined); });
+    v.onDidChangeVisibility(() => this.watch());
+    this.badge();
+  }
+  private watch(): void { this.talk.watch(this.view?.visible && this.tab === "team" ? this.room : undefined); }
+  private badge(): void {
+    const n = this.talk.count;
+    if (this.view) this.view.badge = n ? { value: n, tooltip: `읽지 않은 팀 대화 ${n}건` } : undefined;
   }
 
   post(m: unknown): void {
-    if (this.ready) void this.view?.webview.postMessage(m);
-    else this.queue.push(m);
+    if (this.ready) void this.view?.webview.postMessage(m);                  // 화면이 없으면 다시 열 때 전체 내용 전달
   }
-  context(): void { this.post({ type: "context", text: here().label }); }
+  context(): void { this.post({ type: "context", text: here().label, on: this.useHere }); }
+  async openTab(tab: "ai" | "team", room?: string, show = true): Promise<void> {
+    if (show) await this.show();
+    this.tab = tab;
+    if (room !== undefined) this.room = room;
+    this.post({ type: "tab", tab, room: this.room });
+    this.watch();
+  }
+  /** 입력창에 글 넣기. 파일 위치(@경로#줄)를 넣을 때 사용. */
+  async insert(text: string): Promise<void> { await this.show(); this.post({ type: "insert", text }); }
   async show(): Promise<void> { await vscode.commands.executeCommand("teamcode.chat.focus"); }
 
   async submit(text: string): Promise<void> {
-    await this.show();
-    await this.agent.ask(text, here().prompt);
+    await this.openTab("ai");
+    await this.agent.input(text, here().prompt);
+  }
+  /** 화면에서 입력한 지시: @파일 내용 첨부 후 실행. */
+  async typed(text: string, extra = "", shown = text): Promise<void> {
+    const at = await attach(this.agent, text);
+    await this.agent.input(text, [this.useHere ? here().prompt : "", at.prompt, extra].filter(Boolean).join("\n\n"), shown);
+  }
+
+  async command(name: string, args = ""): Promise<void> {
+    const run = (id: string) => vscode.commands.executeCommand(`teamcode.${id}`);
+    switch (name) {
+      case "new": await run("newChat"); return;
+      case "history": case "model": case "ai": case "compact": await run(name); return;
+      case "ask": case "auto": this.agent.setMode(name); return;
+      case "plan": this.agent.setMode("plan"); if (!args) return; break;
+      case "team": await this.openTab("team", args.replace(/^@/, "") || undefined); return;
+      case "share": await this.share(); return;
+      case "task": await run("task.new"); return;
+      case "note": await run("knowledge.add"); return;
+      case "security": await run("secure.scan"); return;
+    }
+    const p = await commandPrompt(this.agent, name, args);
+    if (!p) throw new Error(`없는 명령: /${name}. / 를 입력하면 목록 표시`);
+    await this.typed(p.text, p.extra, `/${name}${args ? ` ${args}` : ""}`);
+  }
+
+  /** AI 답변 1건을 팀원에게 전달. */
+  async share(sid?: string, to?: string): Promise<void> {
+    const id = sid ?? this.agent.lastTurn();
+    if (!id) throw new Error("공유할 AI 답변 없음");
+    const s = this.agent.summary(id), st = this.talk.state();
+    if (st.type !== "talk" || !st.on) throw new Error(st.type === "talk" && !st.on ? st.why : "팀 대화를 사용할 수 없음");
+    const room = to ?? (await vscode.window.showQuickPick([{ label: "$(organization) 전체 대화방", v: "" }, ...st.people.filter(p => !p.me).map(p => ({ label: `$(${p.kind === "ai" ? "hubot" : "person"}) ${p.name}`, description: p.external ? "외부 전송" : "1:1", v: p.name }))],
+      { title: "AI 답변 공유", placeHolder: "질문, 답변, 바꾼 내용을 보낼 곳" }))?.v;
+    if (room === undefined) return;
+    await this.talk.send(room, s.text.slice(0, 12_000), s.diff ? [{ path: "변경분.diff", start: 1, end: s.diff.split("\n").length, code: s.diff.slice(0, 20_000) }] : []);
+    await this.openTab("team", room);
+  }
+
+  /** @ 뒤에 입력한 글자로 구성원과 파일 찾기. */
+  private async complete(q: string, n: number): Promise<void> {
+    const st = this.talk.state(), solo = this.tab === "team" && !!this.room, people = st.type === "talk" && st.on && !solo ? st.people.filter(p => !p.me && p.name.toLowerCase().includes(q.toLowerCase())).slice(0, 8) : [];
+    const files = await this.agent.files().catch(() => [] as string[]), dirs = new Set<string>();
+    for (const f of files) for (let i = f.indexOf("/"); i > 0 && dirs.size < 5000; i = f.indexOf("/", i + 1)) dirs.add(f.slice(0, i + 1));
+    const ai = st.type === "talk" && st.on && "ai".startsWith(q.toLowerCase()) && this.tab === "team" && !solo ? [{ text: "@AI", label: "AI", note: "서버 AI 에게 질문", icon: "ai" }] : [];
+    this.post({ type: "found", n, items: [...ai, ...people.map(p => ({ text: `@${p.name}`, label: p.name, note: [p.kind === "ai" ? "AI 팀원" : "팀원", p.external ? "외부 전송" : "", p.about].filter(Boolean).join(" · ").slice(0, 80), icon: p.kind })),
+      ...fuzzy([...files, ...dirs], q, 20).map(f => ({ text: pathMark(f), label: f.replace(/\/$/, "").split("/").at(-1)! + (f.endsWith("/") ? "/" : ""), note: f, icon: "file" }))] });
   }
 
   private async handle(m: { type: string; [k: string]: unknown }): Promise<void> {
@@ -54,11 +124,54 @@ export class ChatPanel implements vscode.WebviewViewProvider {
     switch (m.type) {
       case "ready":
         this.ready = true;
-        this.queue = [];
-        await this.view?.webview.postMessage({ type: "restore", events: this.history });
+        for (const e of [...this.last.values(), { type: "restore", events: this.agent.screen() }, this.talk.state(), this.talk.all(), { type: "tab", tab: this.tab, room: this.room }]) this.post(e);
         this.context();
         return;
-      case "ask": await this.agent.ask(String(m.text), here().prompt); return;
+      case "ask": {
+        const text = String(m.text), c = /^\/([\w가-힣-]+)(?:\s+([\s\S]*))?$/.exec(text);
+        // 명령 목록에 없는 /경로 등은 일반 지시로 처리
+        if (c && [...COMMANDS, ...await ownCommands(this.agent)].some(x => x.name === c[1])) await this.command(c[1], (c[2] ?? "").trim());
+        else await this.typed(text);
+        return;
+      }
+      case "tab": this.tab = m.tab === "team" ? "team" : "ai"; this.room = String(m.room ?? ""); this.watch(); return;
+      case "complete": await this.complete(String(m.q), Number(m.n)); return;
+      case "commands": this.post({ type: "commands", items: [...COMMANDS, ...(await ownCommands(this.agent)).map(({ body: _, ...c }) => c)] }); return;
+      case "mode": if (String(m.mode) in MODES) this.agent.setMode(m.mode as Mode); return;
+      case "here": this.useHere = !this.useHere; this.context(); return;
+      case "unqueue": this.agent.unqueue(Number(m.i)); return;
+      case "compact": await vscode.commands.executeCommand("teamcode.compact"); return;
+      case "reply": this.agent.reply(id, m.text === null ? undefined : String(m.text)); return;
+      case "goPlan": this.agent.setMode(m.mode === "auto" ? "auto" : "ask"); await this.agent.input("위 계획대로 진행", "", "계획대로 진행"); return;
+      case "share": await this.share(sid); return;
+      case "rewind": {
+        const how = await vscode.window.showQuickPick([{ label: "대화와 코드", description: "이 지시부터 반영한 수정도 되돌림. 이유는 실패 노하우로 저장", v: true }, { label: "대화만", description: "코드는 그대로 유지. 확인하지 않은 수정안은 거절 처리", v: false }], { title: "이 지시 이전으로 되돌리기" });
+        if (!how) return;
+        const reason = how.v ? await why("되돌리는 이유") : "";
+        if (reason === undefined) return;
+        const r = await this.agent.rewind(sid, how.v, reason);
+        if (r.skipped.length) void vscode.window.showWarningMessage(`반영 후 직접 고친 파일은 유지: ${r.skipped.join(", ")}`);
+        return;
+      }
+      case "talkSend": {
+        const text = String(m.text), room = String(m.room ?? "");
+        const { refs } = await attach(this.agent, text);
+        await this.talk.send(room, text, refs, m.replyTo ? Number(m.replyTo) : undefined).catch(e => { this.post({ type: "insert", text }); throw e; });
+        if (this.tab !== "team" || this.room !== room) await this.openTab("team", room);
+        return;
+      }
+      case "talkRemove":
+        if (await vscode.window.showWarningMessage("이 글을 모두에게서 삭제", { modal: true }, "삭제") === "삭제") await this.talk.remove(Number(m.id));
+        return;
+      case "talkNote": await vscode.commands.executeCommand("teamcode.knowledge.add", this.talk.note(Number(m.id))); return;
+      case "talkTask": await vscode.commands.executeCommand("teamcode.task.new", undefined, this.talk.get(Number(m.id))?.text); return;
+      case "talkAsk": {
+        const x = this.talk.get(Number(m.id));
+        if (!x) return;
+        await this.openTab("ai");
+        this.post({ type: "insert", text: `팀 대화에서 ${x.from} 의 글을 확인하고 답변 초안 작성:\n> ${x.text.slice(0, 4000).split("\n").join("\n> ")}\n${x.refs.map(r => (r.path.endsWith(".diff") ? "" : pathMark(r.path, r.start, r.end))).join(" ")}\n` });
+        return;
+      }
       case "stop": this.agent.stop(); return;
       case "connect": await vscode.commands.executeCommand("teamcode.connect"); return;
       case "ai": await vscode.commands.executeCommand("teamcode.ai"); return;

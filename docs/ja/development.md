@@ -36,7 +36,7 @@
 ```bash
 scripts/build-images.sh sandbox     # 検証用のイメージ
 scripts/dev.sh setup                # 仮想環境、テスト用 DB、サンプルリポジトリ
-scripts/dev.sh test                 # サーバーのテスト 266 件、約 4 分。モデルは不要
+scripts/dev.sh test                 # サーバーのテスト 272 件、約 4 分。モデルは不要
 scripts/dev.sh test tests/test_team.py
 scripts/dev.sh gateway              # テスト用サーバー http://127.0.0.1:8000
 scripts/dev.sh stop
@@ -63,9 +63,11 @@ npm run package             # team-code-<バージョン>.vsix を作成
 ```bash
 export TEAMCODE_TEST_URL=http://127.0.0.1:8000 TEAMCODE_TEST_KEY=<API キー>
 TEAMCODE_TEST_ENGINE=builtin node test/run.mjs <VS Code の実行ファイル> mock
+TEAMCODE_TEST_ENGINE=builtin node test/run.mjs <VS Code の実行ファイル> chat
 ```
 
 - OpenCode エンジンをテストする場合は、`TEAMCODE_TEST_ENGINE=opencode` と `TEAMCODE_OPENCODE=<実行ファイル>` を指定します
+- チームチャットの試験は `talk` です。`TEAMCODE_TEST_PEER=<別のユーザーのキー>`、`TEAMCODE_TEST_REPO`、`TEAMCODE_TEST_CLONE` も設定します
 - OpenCode は、変更を加えていない固定バージョンを別プロセスとして実行します。サーバーのアドレスと API キーは OpenCode に渡しません
 
 ## 4. 目的別の変更箇所
@@ -74,6 +76,8 @@ TEAMCODE_TEST_ENGINE=builtin node test/run.mjs <VS Code の実行ファイル> m
 | --- | --- | --- |
 | VS Code チャットの指示文とツール | `client.py` の `SYSTEM` と `TOOLS`。新しいツールは拡張機能の `tools.ts` にも追加 | `test_sessions.py` |
 | 依頼された作業の指示文とツール | `agent.py` | `test_flow.py` |
+| チームチャットと AI の返信 | `talk.py`。画面は拡張機能の `talk.ts`、`media/chat.js` | `test_talk.py`、拡張機能の `talk` |
+| 拡張機能の作業モード、添付、過去のチャット | `agent.ts`、`attach.ts`、`history.ts` | 拡張機能の `chat` |
 | 成功と失敗の判定 | `sessions.py` の `judge` | `test_sessions.py` |
 | ルールの承認権限 | `team.py` の `can_approve` | `test_team.py` |
 | AI の接続: 選べるサービス | `connect.py` の `SERVICES`。サーバーのメニューは `deploy/teamcode.sh` の `ai_menu` | `test_connect.py` |

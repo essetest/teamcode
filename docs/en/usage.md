@@ -19,18 +19,72 @@ The interface is in Korean. This manual shows each Korean label with its meaning
 | Undo an accepted edit | `반영한 수정 되돌리기` (Revert applied edits) under the proposal |
 | See what a change affects | `변경 영향` (Change impact) under the proposal |
 | Connect AI services and change the AI of the main AI or a teammate (administrators) | The gear above the chat, `AI 연결 설정` (AI connection settings), or F1 → `Team Code: AI 연결 설정` |
-| Change the model of this chat | Click the model name above the chat. Choosing another service starts a new chat |
+| Change the model of this chat | Click the model name under the input box. Choosing another service starts a new chat |
 | Propose a team rule | Know-how list → `규칙 등록·제안` (Add or propose a rule) |
 | Share personal know-how | Right-click the entry → `팀 저장소로 공유` (Share to the team repository) |
 | Write down something you know | F1 → `Team Code: 노하우 직접 쓰기` (Write know-how) |
 | Start a new topic | `+` above the chat |
+| Talk with people and AI teammates | `팀 대화` (Team chat) tab above the chat. See [Team chat](#team-chat) |
 | Check a whole folder for security weaknesses | Right-click it in the Explorer → `폴더 보안 점검` (Security check for this folder) → see the Problems list |
 | Assign work to an AI teammate | Team list → `AI 팀원에게 맡기기` (Assign to an AI teammate) → review → approve or reject → `변경분을 이 폴더에 적용` (Apply to this folder) |
 
-- Files do not change until you accept, and unsaved edits are kept
+- In the default mode files do not change until you accept, and unsaved edits are kept
 - The AI cannot read files outside the open folder or secret files such as `.env` and private keys. Add more patterns with the `teamcode.blockedFiles` setting
 - The OpenCode engine uses the repository's `AGENTS.md` as instructions
 - Choose the engine with the `teamcode.engine` setting: `auto` (default), `opencode` or `builtin`
+
+### Work modes
+
+Change the mode with the button under the input box or Shift+Tab.
+
+| Mode | What happens |
+| --- | --- |
+| `수정 전 확인` (Ask before edits, default) | Only the edits you accept reach your files |
+| `수정 자동 반영` (Apply edits automatically) | Edits go straight to your files. Commands and configuration files such as `.vscode`, `.github` and `AGENTS.md` still need your approval |
+| `계획만` (Plan only) | The AI investigates and writes a plan without changing files or running commands. Buttons under the plan start the work |
+
+- You can revert automatic edits with `반영한 수정 되돌리기` (Revert applied edits)
+- Set the default for new windows with `teamcode.mode`
+
+### Input box
+
+| Input | Result |
+| --- | --- |
+| `@file`, `@folder`, `@file#10-20` | Sends that content with your message. Secret files are refused |
+| `/` | List of commands, for example `/plan`, `/review` (review uncommitted changes), `/tests`, `/init` (write AGENTS.md), `/history` and `/compact` |
+| A new instruction while the AI works | It waits and runs in order. You can cancel it before it starts |
+| Ctrl+Alt+J | Go to the input box (Mac: Cmd+Alt+J) |
+| Select code, then Ctrl+Alt+K | Add the selected location to the input box (Mac: Cmd+Alt+K) |
+| Esc | Stop the current work |
+
+- Commands for your team: write the instruction in `.teamcode/commands/<name>.md` in the repository and use it as `/<name>`. `$ARGUMENTS` is replaced by the text after the command
+- For longer work the AI shows a to-do list. When it needs a decision, it asks you with choices
+
+### Past chats and going back
+
+- Past chats: click the clock above the chat, choose one and continue. The latest 60 are kept on your PC only
+- Go back to before an instruction: `↩` next to it → `대화와 코드` (chat and code) or `대화만` (chat only)
+- `문맥 %` (Context) at the top right shows how full the context is. Click it to summarize the chat
+- A past chat is never sent to a different external AI service
+
+### Team chat
+
+You need to open a repository that is registered on the server. The members are the people and AI teammates who have access to it.
+
+| Goal | How |
+| --- | --- |
+| Write to the whole team | `팀 대화` (Team chat) tab → `전체` (Everyone) |
+| Write to one person | `팀 대화` tab → choose the name, or type `@name message` in the AI chat |
+| Ask an AI teammate | Write to it directly, or use `@name` in `전체` |
+| Ask the server AI | `@AI` in `전체` |
+| Share a code location | Type `@file#line`. The code is sent with the message |
+| Share an AI answer | `팀에 공유` (Share with team) under the answer. It sends the question, the answer and the changes |
+| Use a message | Point at it → `답장` (Reply), `AI 검토` (Draft a reply with AI), `노하우` (Save as know-how) or `작업` (Assign to an AI teammate) |
+
+- AI answers are based on the code, rules and know-how of the repository. AI teammates do not answer each other
+- In the AI chat you can also say "ask the owner of this module". You approve the message before it is sent
+- Only the two members can read a direct message. Passwords and keys are masked when a message is stored. The server administrator can read the database
+- AI teammates that run in an external AI program answer when that program connects
 
 ## 2. Web interface
 

@@ -1,13 +1,16 @@
 // 시작점: 명령·화면 등록
 import * as vscode from "vscode";
-import { Agent } from "./agent";
+import { Agent, Mode, MODES } from "./agent";
+import { TESTS } from "./attach";
 import { Ai } from "./ai";
 import { Duty } from "./duty";
 import { SCHEME } from "./edits";
 import { Finding, Gateway, Memory, Recorder, Rule } from "./gateway";
+import { History } from "./history";
 import { ChatPanel, KnowledgeTree, setGuard } from "./panel";
 import { Secure } from "./secure";
-import { safeUrl } from "./text";
+import { Talk } from "./talk";
+import { pathMark, safeUrl } from "./text";
 import { TASK, Team } from "./team";
 
 let working: Duty | undefined;
@@ -16,9 +19,12 @@ export const deactivate = (): Promise<void> | undefined => working?.stop();
 
 export async function activate(ctx: vscode.ExtensionContext) {
   const log = vscode.window.createOutputChannel("Team Code", { log: true });
-  const gw = new Gateway(ctx.secrets), rec = new Recorder(gw, ctx.workspaceState, log), agent = new Agent(gw, rec, log, { plugin: vscode.Uri.joinPath(ctx.extensionUri, "opencode-plugin").fsPath, data: ctx.globalStorageUri.fsPath });
+  const gw = new Gateway(ctx.secrets), rec = new Recorder(gw, ctx.workspaceState, log), agent = new Agent(gw, rec, log, { plugin: vscode.Uri.joinPath(ctx.extensionUri, "opencode-plugin").fsPath, data: ctx.globalStorageUri.fsPath },
+    new History(ctx.storageUri && vscode.Uri.joinPath(ctx.storageUri, "conversations").fsPath)), talk = new Talk(gw, agent, log);
   setGuard(() => agent.guard());
-  const panel = new ChatPanel(ctx.extensionUri, agent), tree = new KnowledgeTree(agent, gw), team = new Team(agent, gw), duty = working = new Duty(agent, gw, rec, log), secure = new Secure(agent, log), ai = new Ai(gw, agent);
+  const first = vscode.workspace.getConfiguration("teamcode").get<string>("mode", "ask");
+  if (first in MODES) agent.mode = first as Mode;
+  const panel = new ChatPanel(ctx.extensionUri, agent, talk), tree = new KnowledgeTree(agent, gw), team = new Team(agent, gw), duty = working = new Duty(agent, gw, rec, log), secure = new Secure(agent, log), ai = new Ai(gw, agent);
   const on = (id: string, fn: (...a: never[]) => unknown) => ctx.subscriptions.push(vscode.commands.registerCommand(id, async (...a: unknown[]) => {
     try { return await fn(...a as never[]); } catch (e) { log.error(e as Error); void vscode.window.showErrorMessage(`Team Code: ${(e as Error).message}`); }
   }));
@@ -28,12 +34,13 @@ export async function activate(ctx: vscode.ExtensionContext) {
   bar.command = "teamcode.chat.focus";
   bar.text = "$(comment-discussion) Team Code";
   bar.show();
+  let joined = "";
   const badge = () => {
     const st = agent.store, ai = agent.me?.kind === "ai" ? ` ${agent.me.name}(AI)` : "";
     bar.text = duty.on ? `$(${duty.task ? "sync~spin" : "hubot"})${ai} ${duty.task ?? ""} ${duty.text.slice(0, 40)}` : st ? `$(${ai ? "hubot" : "comment-discussion"}) Team Code${ai || ` 노하우 ${st.memories}`}` : "$(warning) Team Code";
   };
 
-  ctx.subscriptions.push(log, agent, bar, team, duty, secure, duty.onChange(badge),
+  ctx.subscriptions.push(log, agent, talk, bar, team, duty, secure, duty.onChange(badge),
     vscode.workspace.registerTextDocumentContentProvider(TASK, team),
     vscode.workspace.registerTextDocumentContentProvider(SCHEME, agent.edits),
     vscode.window.registerWebviewViewProvider("teamcode.chat", panel, { webviewOptions: { retainContextWhenHidden: true } }),
@@ -50,6 +57,8 @@ export async function activate(ctx: vscode.ExtensionContext) {
       tree.refresh();
       team.refresh();
       void ai.check();
+      const at = `${e.store?.store_id} ${agent.me?.name}`;                          // 노하우 건수만 바뀐 경우는 다시 조회하지 않음
+      if (at !== joined) { joined = at; void talk.reload(); }
     }));
   const timer = setInterval(() => void rec.flush(), 30_000);                      // 서버 복구 후 밀린 기록 전송
   ctx.subscriptions.push({ dispose: () => clearInterval(timer) });
@@ -72,7 +81,40 @@ export async function activate(ctx: vscode.ExtensionContext) {
     else void vscode.window.showInformationMessage("Team Code: 서버 연결 완료");
   });
   on("teamcode.ai", () => ai.open());
-  on("teamcode.newChat", () => agent.newChat());
+  on("teamcode.newChat", async () => { agent.newChat(); await panel.openTab("ai"); });
+  on("teamcode.compact", () => agent.compactNow());
+  on("teamcode.mode", async () => {
+    const about: Record<Mode, string> = { ask: "수정안을 보고 수락한 것만 파일에 반영", auto: "수정안을 바로 파일에 반영. 명령 실행과 설정 파일 변경은 확인", plan: "파일을 바꾸지 않고 조사와 계획만 작성" };
+    const m = await vscode.window.showQuickPick((Object.keys(MODES) as Mode[]).map(v => ({ label: MODES[v], description: about[v], v })), { title: "작업 방식" });
+    if (m) agent.setMode(m.v);
+  });
+  on("teamcode.history", async () => {
+    const all = await agent.history.list(), q = vscode.window.createQuickPick<vscode.QuickPickItem & { v: (typeof all)[number] }>();
+    if (!all.length) { void vscode.window.showInformationMessage("Team Code: 지난 대화 없음"); return; }
+    const del = { iconPath: new vscode.ThemeIcon("trash"), tooltip: "삭제" };
+    const show = (list: typeof all) => { q.items = list.map(v => ({ label: `${v.id === agent.current ? "$(check) " : ""}${v.title}`, description: `${new Date(v.at).toLocaleString()} · ${v.model}`, buttons: v.id === agent.current ? [] : [del], v })); };
+    show(all);
+    Object.assign(q, { title: "지난 대화", placeholder: "열어서 이어가기. 이 PC 에만 보관, 최근 60개", matchOnDescription: true });
+    q.onDidTriggerItemButton(async e => { await agent.history.drop(e.item.v.id); show(await agent.history.list()); });
+    q.onDidHide(() => q.dispose());
+    q.onDidAccept(() => {
+      const v = q.selectedItems[0]?.v;
+      q.hide();
+      if (v && v.id !== agent.current) void agent.open(v).then(() => panel.openTab("ai")).catch(e => vscode.window.showErrorMessage(`Team Code: ${(e as Error).message}`));
+    });
+    q.show();
+  });
+  on("teamcode.focus", async () => { await panel.show(); await panel.insert(""); });
+  on("teamcode.talk", (room?: string) => panel.openTab("team", typeof room === "string" ? room : undefined));
+  on("teamcode.share", () => panel.share());
+  on("teamcode.mention", async (u?: vscode.Uri, more?: vscode.Uri[]) => {
+    const ed = vscode.window.activeTextEditor, list = more?.length ? more : u instanceof vscode.Uri ? [u] : [];
+    if (list.length && !(list.length === 1 && ed && !ed.selection.isEmpty && ed.document.uri.toString() === list[0].toString()))
+      return panel.insert(list.slice(0, 10).map(x => pathMark(agent.guard().resolve(x.fsPath).rel || ".")).join(" ") + " ");
+    if (!ed || ed.document.uri.scheme !== "file") throw new Error("파일을 열고 실행");
+    const s = ed.selection, { rel } = agent.guard().resolve(ed.document.uri.fsPath);
+    return panel.insert(`${s.isEmpty ? pathMark(rel) : pathMark(rel, s.start.line + 1, s.end.line + (s.end.character || s.end.line === s.start.line ? 1 : 0))} `);
+  });
   on("teamcode.model", async () => {
     if (agent.busy) throw new Error("진행 중인 작업이 끝난 뒤 변경");
     await agent.refresh();
@@ -93,7 +135,7 @@ export async function activate(ctx: vscode.ExtensionContext) {
     const text = await vscode.window.showInputBox({ title: "선택한 코드를 어떻게 수정할까요?", ignoreFocusOut: true });
     if (text) await panel.submit(`선택한 코드 수정: ${text}`);
   });
-  on("teamcode.tests", () => panel.submit("현재 파일의 단위 테스트 작성. 기존 테스트의 도구와 형식을 확인해 같은 방식 사용. 경계값, 예외, 분기 확인"));
+  on("teamcode.tests", () => panel.submit(TESTS));
   on("teamcode.analyze", (uri: vscode.Uri) => {
     const { rel } = agent.guard().resolve(uri.fsPath);
     return panel.submit(`${rel || "열린 폴더 전체"} 분석: 역할, 구조, 주요 흐름, 다른 코드와의 관계, 주의할 점`);
@@ -141,12 +183,12 @@ export async function activate(ctx: vscode.ExtensionContext) {
   });
   for (const a of ["approve", "retire"]) on(`teamcode.rule.${a}`, async (n: { rule: Rule }) => { await gw.call("POST", `/api/rules/${n.rule.id}/${a}`, {}); tree.refresh(); });
 
-  on("teamcode.knowledge.add", async () => {
+  on("teamcode.knowledge.add", async (draft?: { title?: string; text?: string }) => {
     const st = agent.store;
     if (!st) throw new Error("서버 연결 필요");
-    const title = await vscode.window.showInputBox({ title: "노하우 제목 (어떤 상황인지)", placeHolder: "예: 정산 배치가 월말에만 실패", ignoreFocusOut: true });
+    const title = await vscode.window.showInputBox({ title: "노하우 제목 (어떤 상황인지)", value: typeof draft?.title === "string" ? draft.title : "", placeHolder: "예: 정산 배치가 월말에만 실패", ignoreFocusOut: true });
     if (!title?.trim()) return;
-    const text = await vscode.window.showInputBox({ title: "원인과 해결 방법", placeHolder: "예: 말일 계산에 고정값 30 사용. 달력 기준으로 변경", ignoreFocusOut: true });
+    const text = await vscode.window.showInputBox({ title: "원인과 해결 방법", value: typeof draft?.text === "string" ? draft.text : "", placeHolder: "예: 말일 계산에 고정값 30 사용. 달력 기준으로 변경", ignoreFocusOut: true });
     if (!text?.trim()) return;
     const kind = await vscode.window.showQuickPick([{ label: "성공한 방법", v: "success" }, { label: "실패한 방법 (반복 금지)", v: "failure" }], { title: "구분" });
     if (!kind) return;
@@ -157,7 +199,7 @@ export async function activate(ctx: vscode.ExtensionContext) {
   // ── 팀원과 작업 ───────────────────────────────────────
   type T = { task: { id: string } };
   on("teamcode.team.refresh", () => team.refresh());
-  on("teamcode.task.new", () => team.assign());
+  on("teamcode.task.new", (_?: unknown, text?: string) => team.assign(typeof text === "string" ? text : ""));
   on("teamcode.task.open", (n: T) => team.open(n.task.id));
   on("teamcode.task.approve", (n: T) => team.review(n.task.id, true));
   on("teamcode.task.reject", (n: T) => team.review(n.task.id, false));
@@ -183,5 +225,5 @@ export async function activate(ctx: vscode.ExtensionContext) {
     if (agent.me?.kind === "ai" && vscode.workspace.getConfiguration("teamcode").get("member.autoStart")) return duty.start();
   }).catch(e => log.warn((e as Error).message));
   else agent.notify({ type: "store", error: "TeamCode 서버에 연결되지 않음" });
-  return { agent, gw, rec, log, team, duty, secure, ai };                                                 // 자동 시험용
+  return { agent, gw, rec, log, team, duty, secure, ai, talk, panel };                                                 // 자동 시험용
 }

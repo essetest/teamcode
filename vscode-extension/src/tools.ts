@@ -3,8 +3,9 @@ import { execFile, spawn } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import * as vscode from "vscode";
+import type { Todo } from "./agent";
 import { Edit, Edits, readText } from "./edits";
-import { Gateway, Impact, Store } from "./gateway";
+import { Gateway, Impact, Person, Store, TalkMsg } from "./gateway";
 import { Guard, unify } from "./guard";
 import { program } from "./program";
 import { hidden, numbered, replaceOnce, summarizeFiles } from "./text";
@@ -20,8 +21,13 @@ export interface Host {
   onReplaced(id: string): void;
   /** 처음 고치는 파일이면 과거 실패·결함과 모듈 규칙. 없으면 빈 값. */
   caution(e: Edit): Promise<string>;
-  /** AI 팀원 근무: 수정안을 바로 반영. */
-  apply?(e: Edit): Promise<void>;
+  /** AI 팀원 근무 또는 자동 반영: 수정안을 바로 반영. false: 사람의 확인이 필요한 파일이라 반영하지 않음. */
+  apply?(e: Edit): Promise<boolean>;
+  todo(items: Todo[]): void;
+  /** 개발자에게 질문. 화면 앞에 사람이 없으면 없음. undefined 반환: 답하지 않음. */
+  ask?(question: string, options: string[]): Promise<string | undefined>;
+  /** 팀원에게 보내기·작업 맡기기 확인. */
+  confirm?(kind: "message" | "task", body: string, reason: string): Promise<boolean>;
 }
 
 const EXCLUDE = "**/{node_modules,.git,target,build,dist,out,.gradle,.venv,__pycache__,bin,obj}/**";
@@ -87,24 +93,78 @@ export class Tools {
         return null;
       });
       case "run_command": return await this.command(s("command"), s("reason"), h);
+      case "update_todo": {
+        const items = (Array.isArray(a.items) ? a.items : []).slice(0, 30).map((x: { text?: unknown; status?: unknown }) => ({ text: String(x?.text ?? "").trim().slice(0, 200), status: (["doing", "done"].includes(String(x?.status)) ? x.status : "todo") as Todo["status"] })).filter(x => x.text);
+        if (!items.length) throw new Error("items 필요");
+        h.todo(items);
+        return `할 일 ${items.length}개 표시. 완료 ${items.filter(x => x.status === "done").length}개`;
+      }
+      case "ask_user": {
+        if (!h.ask) throw new Error("화면 앞에 사람이 없음. 확인할 수 있는 근거로 판단");
+        const q = s("question").trim(), options = (Array.isArray(a.options) ? a.options : []).map(x => String(x).trim().slice(0, 300)).filter(Boolean).slice(0, 4);
+        if (!q) throw new Error("question 필요");
+        const v = await h.ask(q.slice(0, 1000), options);
+        h.signal.throwIfAborted();
+        return v === undefined ? "개발자가 답하지 않음. 가장 안전한 방법으로 진행하고 그 이유를 답변에 기재" : `개발자의 답: ${v}`;
+      }
+      case "list_team": {
+        const ps = await this.people(h);
+        return [...ps.map(p => `- ${p.name} (${p.kind === "ai" ? "AI 팀원" : "사람"}${p.me ? ", 지금 대화 중인 개발자" : ""})${p.about ? `: ${p.about.slice(0, 300)}` : ""}`), ...h.store.modules.map(m => `모듈 ${m.name}: 담당 ${m.owners.join(", ") || "미지정"}`)].join("\n");
+      }
+      case "read_team_messages": {
+        this.team(h);
+        const r = await this.gw.call<{ messages: TalkMsg[] }>("GET", `/api/talk?store_id=${h.store.store_id}`);
+        const ms = r.messages.filter(m => !m.to && m.state === "ok").slice(-Math.min(50, Math.max(1, Number(a.count) || 20)));    // 1:1 대화는 AI 에게 전달하지 않음
+        return ms.map(m => `[${new Date(m.created_at).toLocaleString()}] ${m.from}: ${m.text.slice(0, 1500)}`).join("\n\n") || "글 없음";
+      }
+      case "send_team_message": return await this.message(s("to").replace(/^@/, "").trim(), s("text").trim(), h);
+      case "assign_task": {
+        this.team(h);
+        const who = s("assignee").replace(/^@/, "").trim(), text = s("instruction").trim();
+        if (text.length < 5) throw new Error("instruction 필요");
+        if (who && !(await this.people(h)).some(p => p.name === who && p.kind === "ai")) throw new Error(`AI 팀원 없음: ${who}. list_team 으로 확인`);
+        if (!await h.confirm?.("task", text, `${who || "서버 AI"} 에게 작업 맡기기`)) return "개발자가 거부함. 다시 요청하지 말고 진행";
+        const { id } = await this.gw.call<{ id: string }>("POST", "/api/tasks", { repo: h.store.repo, instruction: text, kind: "fix", assignee: who || null });
+        return `작업 ${id} 등록. 결과는 검증 후 팀원 목록에 표시되며 지금 기다리지 않음`;
+      }
       default: throw new Error(`없는 도구: ${name}`);
     }
+  }
+
+  private team(h: Host): void { if (!h.store.repo) throw new Error("서버에 등록한 저장소에서만 팀 기능 사용 가능"); }
+  private people(h: Host): Promise<Person[]> { this.team(h); return this.gw.call<Person[]>("GET", `/api/talk/people?store_id=${h.store.store_id}`); }
+
+  /** 팀원에게 보내기. AI 팀원이 답하는 글이면 답이 올 때까지 최대 2분 대기. */
+  private async message(to: string, text: string, h: Host): Promise<string> {
+    if (!text) throw new Error("text 필요");
+    if (to && !(await this.people(h)).some(p => p.name === to && !p.me)) throw new Error(`구성원 없음: ${to}. list_team 으로 확인`);
+    this.team(h);
+    if (!await h.confirm?.("message", text, to ? `${to} 에게 1:1 보내기` : "팀 전체 대화방에 보내기")) return "개발자가 전송을 거부함. 다시 요청하지 말고 진행";
+    const r = await this.gw.call<{ id: number; answering: string[] }>("POST", "/api/talk", { store_id: h.store.store_id, text: text.slice(0, 12_000), to: to || null, via_ai: true });
+    if (!r.answering.length) return "전송 완료. 답은 팀 대화 화면에 표시되며 지금 기다리지 않음";
+    for (const end = Date.now() + 120_000; Date.now() < end;) {
+      await new Promise<void>(ok => { const t = setTimeout(ok, 1500); h.signal.addEventListener("abort", () => { clearTimeout(t); ok(); }, { once: true }); });
+      h.signal.throwIfAborted();
+      const ms = (await this.gw.call<{ messages: TalkMsg[] }>("GET", `/api/talk?store_id=${h.store.store_id}`)).messages.filter(m => m.reply_to === r.id && m.kind === "ai");
+      if (ms.length >= r.answering.length && ms.every(m => m.state !== "writing")) return ms.map(m => `${m.from} 의 답:\n${m.text}`).join("\n\n");
+    }
+    return "전송 완료. 답이 늦어지고 있어 팀 대화 화면에서 확인 필요";
   }
 
   private async propose(h: Host, p: string, make: (old: string | null) => string | null): Promise<string> {
     const r = await this.edits.propose(h.sid, p, make);
     if (r.replaced) h.onReplaced(r.replaced.id);
     const past = await h.caution(r.edit);
-    await h.apply?.(r.edit);
-    return (h.apply ? "파일에 반영함" : "수정안 등록. 개발자 수락 후 파일에 반영") + (past ? `\n\n${past}` : "");
+    const done = await h.apply?.(r.edit);
+    return (done ? "파일에 반영함" : h.apply ? "수정안 등록. 설정 파일은 자동 반영 대상이 아니므로 개발자 수락 후 반영" : "수정안 등록. 개발자 수락 후 파일에 반영") + (past ? `\n\n${past}` : "");
   }
 
-  private rel(h: Host, root: { name: string }, f: string): string {
+  private rel(h: Pick<Host, "guard">, root: { name: string }, f: string): string {
     const r = unify(f.split(path.sep).join("/").replace(/^\.\//, ""));
     return h.guard.roots.length > 1 ? `${unify(root.name)}/${r}` : r;
   }
 
-  private async files(h: Host, filter: string): Promise<string[]> {
+  async files(h: Pick<Host, "guard" | "signal">, filter: string): Promise<string[]> {
     const out: string[] = [];
     for (const root of h.guard.roots) {
       const bin = rg();

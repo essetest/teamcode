@@ -1,7 +1,7 @@
 // OpenCode 안에서 실행. 파일·명령·노하우 도구를 Team Code 확장에 연결하고 OpenCode 기본 파일·명령 도구는 제외
 // 제외 이유: 수락 전 원본 미변경, 비밀 파일 차단, EUC-KR 등 파일 인코딩 유지, 명령 승인을 확장이 담당
 const DROP = ["read", "edit", "write", "patch", "glob", "grep", "shell", "question", "execute", "webfetch", "websearch"];
-const READ_ONLY = new Set(["list_files", "read_file", "search_text", "find_references", "get_problems", "search_knowledge", "check_impact"]);
+const READ_ONLY = new Set(["list_files", "read_file", "search_text", "find_references", "get_problems", "search_knowledge", "check_impact", "list_team", "read_team_messages"]);
 
 export default {
   id: "teamcode",

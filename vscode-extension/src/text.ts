@@ -73,6 +73,8 @@ export interface Msg {
   tool_call_id?: string;
   /** 외부 모델의 추론 기록 등 서비스 전용 값. 내용 해석 없이 그대로 되돌려 보냄. 기록·노하우에는 미포함. */
   provider_state?: unknown;
+  /** 이 메시지로 시작한 지시의 번호. 되돌리기 위치를 찾는 용도이며 서버로 보내지 않음. */
+  turn?: string;
 }
 
 /** 스트리밍 응답 조각 합치기. */
@@ -146,4 +148,60 @@ export function ignoreComment(file: string, before: string, text: string): strin
     return /\.(jspf?|tag)$/i.test(file) ? `<%-- ${text} --%>` : `<!-- ${text} -->`;
   }
   return /\.(java|[jt]sx?|[mc]js|c|h|cc|cpp|cxx|hpp|cs)$/i.test(file) ? `// ${text}` : `# ${text}`;
+}
+
+// ── 입력창: @파일, @구성원, / 명령 ─────────────────────
+/** 글에 적은 `@경로`, `@"공백 있는 경로"`, `@경로#10-20`. 실제로 있는 파일인지는 부르는 쪽에서 확인. */
+export function pathMarks(text: string): { path: string; start?: number; end?: number }[] {
+  const out: { path: string; start?: number; end?: number }[] = [], seen = new Set<string>();
+  for (const m of text.matchAll(/(?<![\w@./])@(?:"([^"\n]+)"|([^\s"#@]+))(?:#(\d+)(?:-(\d+))?)?/g)) {
+    const path = m[1] ?? m[2].replace(/[.,;:!?)\]}'"]+$/, "");
+    if (!path || seen.has(m[0])) continue;
+    seen.add(m[0]);
+    const a = m[3] ? Math.max(1, Number(m[3])) : undefined, b = m[4] ? Number(m[4]) : a;
+    out.push(a === undefined ? { path } : { path, start: Math.min(a, b!), end: Math.max(a, b!) });
+  }
+  return out;
+}
+export const pathMark = (rel: string, start?: number, end?: number): string => `@${/[\s#"@]/.test(rel) ? `"${rel}"` : rel}${start ? `#${start}${end && end !== start ? `-${end}` : ""}` : ""}`;
+
+/** 입력한 글자가 순서대로 들어 있는 항목을 가까운 순으로 정렬. 파일 이름에서 맞으면 우선. */
+export function fuzzy(items: string[], query: string, max = 30): string[] {
+  const q = query.toLowerCase();
+  if (!q) return items.slice(0, max);
+  const score = (s: string): number => {
+    const t = s.toLowerCase(), base = t.slice(t.replace(/\/$/, "").lastIndexOf("/") + 1), i = base.indexOf(q);
+    if (i >= 0) return i * 2 + base.length / 100 + (s.endsWith("/") ? 1 : 0);          // 같은 조건이면 폴더보다 파일 우선
+    const j = t.indexOf(q);
+    if (j >= 0) return 50 + j / 10 + t.length / 100;
+    let at = -1, gap = 0;
+    for (const c of q) { const n = t.indexOf(c, at + 1); if (n < 0) return Infinity; gap += n - at - 1; at = n; }
+    return 200 + gap;
+  };
+  return items.map(s => ({ s, n: score(s) })).filter(x => x.n < Infinity).sort((a, b) => a.n - b.n || a.s.length - b.s.length).slice(0, max).map(x => x.s);
+}
+
+/** 저장소의 사용자 명령 파일(.teamcode/commands/이름.md). 맨 앞의 description 은 목록에 표시, $ARGUMENTS 는 명령 뒤에 적은 글로 교체. */
+export function commandFile(text: string): { description: string; body: string } {
+  const t = lf(text), m = /^---\n([\s\S]*?)\n---\n?/.exec(t), body = (m ? t.slice(m[0].length) : t).trim();
+  return { description: (/^description:\s*(.+)$/m.exec(m?.[1] ?? "")?.[1] ?? body.split("\n")[0]).replace(/^["']|["']$/g, "").slice(0, 100), body };
+}
+export const fillCommand = (body: string, args: string): string => (body.includes("$ARGUMENTS") ? body.split("$ARGUMENTS").join(args) : args ? `${body}\n\n${args}` : body);
+
+/** 자동 반영 상태에서도 사람이 확인해야 하는 파일. VS Code·빌드·AI 의 동작을 바꾸는 설정이므로 코드 수정과 구분. */
+export const needsCheck = (rel: string): boolean =>
+  /(^|\/)(\.vscode|\.idea|\.devcontainer|\.github|\.gitlab|\.husky|\.teamcode|\.opencode|\.claude|\.mvn)\//i.test(rel) || /(^|\/)(AGENTS\.md|CLAUDE\.md|\.gitlab-ci\.yml|\.gitattributes|\.gitmodules|Jenkinsfile|[^/]+\.code-workspace)$/i.test(rel);
+
+/** 이전 대화를 글로 정리. 엔진을 다시 시작하거나 지난 대화를 이어갈 때 사용. 최근 내용부터 채움. */
+export function transcript(ms: Msg[], limit: number): string {
+  const out: string[] = [];
+  let left = limit;
+  for (const m of ms.filter(x => x.role !== "system").reverse()) {
+    const calls = (m.tool_calls ?? []).map(c => `[도구 ${c.function.name} ${c.function.arguments.slice(0, 200)}]`).join("\n");
+    const t = m.role === "tool" ? `도구 결과: ${m.content.slice(0, 400)}` : `${m.role === "user" ? "개발자" : "AI"}: ${[m.content.slice(0, 6000), calls].filter(Boolean).join("\n")}`;
+    if (t.length > left) break;
+    left -= t.length;
+    out.push(t);
+  }
+  return out.reverse().join("\n\n");
 }

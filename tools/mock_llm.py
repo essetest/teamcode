@@ -63,14 +63,30 @@ REPAIR = [("read_file", {"path": SRC}), ("edit_file", {"path": SRC, "old": "amou
 DOC = [("write_file", {"path": "docs/할인 기준.md", "content": "10만원 이상 10% 할인\n"}), ("run_command", {"command": "git push", "reason": "거부 확인"}), ("run_command", {"command": "git --version > build.log"})]
 SLOW = [("run_command", {"command": "sleep 20", "reason": "오래 걸리는 명령"}), FIX[1]]
 SUB = [("subagent", {"agent": "explore", "description": "할인 기준 조사", "prompt": "지시: 할인 기준 위치 설명"})]
+# 0.1.7 확장의 대화 기능 시험용
+TODO = [("update_todo", {"items": [{"text": "할인 기준 확인", "status": "doing"}, {"text": "결과 정리", "status": "todo"}]}), FIX[0],
+        ("update_todo", {"items": [{"text": "할인 기준 확인", "status": "done"}, {"text": "결과 정리", "status": "done"}]})]
+CONFIG = [("write_file", {"path": "docs/auto.md", "content": "자동 반영\n"}), ("write_file", {"path": ".vscode/tasks.json", "content": "{}\n"}), RUN[0]]
+CHOOSE = [("ask_user", {"question": "할인 기준 금액을 포함할까요?", "options": ["포함", "제외"]})]
+NOTIFY = [("list_team", {}), ("read_team_messages", {}), ("send_team_message", {"text": "할인 기준을 이상으로 바꿉니다"})]
+HANDOVER = [("assign_task", {"instruction": "할인 기준 금액 경계값 오류 수정"})]
 BLOCKED = [("read_file", {"path": ".env"}), ("read_file", {"path": "../outside.txt"}), ("read_file", {"path": "없는파일.txt"})]
+
+
+def _plain(messages: list[dict]) -> str:
+    """서버가 붙인 노하우를 뺀 대화 내용."""
+    return re.sub(r"<노하우>\n.*?</노하우>", "", "\n".join(str(m["content"]) for m in messages), flags=re.S)
 
 
 def client_reply(messages: list[dict]) -> dict:
     last = max(i for i, m in enumerate(messages) if m["role"] == "user")
     text, done = messages[last]["content"], messages[last + 1:]
     ask = text.rsplit("지시:", 1)[-1]
-    plan = next((p for w, p in (("아직 수정한", ASK), ("검증을 통과하지 못함", REPAIR), ("깨뜨리는", BREAK), ("안내 문서", DOC), ("오래 걸리는", SLOW), ("하위", SUB), ("SQL 조회", SQL), ("재검토", REVISE), ("차단", BLOCKED), ("명령", RUN), ("잘못", BAD), ("수정", EDIT)) if w in ask), ASK)
+    if "암호 확인" in ask:                                    # 이전 대화 전달 여부
+        return {"role": "assistant", "content": "기억한 암호: " + (", ".join(dict.fromkeys(re.findall(r"암호는 (\w+)", _plain(messages)))) or "없음")}
+    if "첨부 확인" in ask:
+        return {"role": "assistant", "content": "받은 첨부: " + (", ".join(re.findall(r'<첨부 [^>]+>', text)) or "없음") + (" 변경분 있음" if "<변경분>" in text else "")}
+    plan = next((p for w, p in (("할 일 표시", TODO), ("자동 반영", CONFIG), ("골라", CHOOSE), ("팀에 알리기", NOTIFY), ("작업 위임", HANDOVER), ("아직 수정한", ASK), ("검증을 통과하지 못함", REPAIR), ("깨뜨리는", BREAK), ("안내 문서", DOC), ("오래 걸리는", SLOW), ("하위", SUB), ("SQL 조회", SQL), ("재검토", REVISE), ("차단", BLOCKED), ("명령", RUN), ("잘못", BAD), ("수정", EDIT)) if w in ask), ASK)
     k = sum(m["role"] == "tool" for m in done)
     if k < len(plan):
         name, args = plan[k]
@@ -83,7 +99,7 @@ def client_reply(messages: list[dict]) -> dict:
         seen += "보안 조언을 반영해 다시 고쳤습니다.\n"
     if "<보안주의>" in text:
         seen += "보안 주의 사항을 먼저 확인했습니다.\n"
-    results = "\n".join(m["content"][:80] for m in done if m["role"] == "tool") if plan is BLOCKED else ""
+    results = "\n".join(m["content"][:80] for m in done if m["role"] == "tool") if plan in (BLOCKED, CONFIG, CHOOSE, NOTIFY, HANDOVER) else ""
     return {"role": "assistant", "content": f"{seen}**정리**: 할인 기준은 `{SRC}:6` 에 있습니다.\n{results}"}
 
 
@@ -125,6 +141,8 @@ async def chat(req: Request):
         msg = client_reply(b["messages"])
     elif "교훈을 뽑는" in str(b["messages"][0]["content"]):
         msg = {"role": "assistant", "content": "상황: 가짜 요약\n시도: 기록 확인\n결과: 기록과 동일\n교훈: 경계값은 >= 비교 사용"}
+    elif "요약하는 담당" in str(b["messages"][0]["content"]):
+        msg = {"role": "assistant", "content": "목표: 가짜 요약. " + " ".join(re.findall(r"암호는 \w+", _plain(b["messages"])))}
     elif b.get("tools"):
         plan = GEN if "단위 테스트 생성" in json.dumps(b["messages"][1], ensure_ascii=False) else FIX
         k = min(sum(m["role"] == "tool" for m in b["messages"]), len(plan) - 1)
@@ -143,6 +161,7 @@ async def chat(req: Request):
             for part in re.findall(r".{1,8}", msg["content"], re.S):
                 yield "data: " + json.dumps({"choices": [{"index": 0, "delta": {"content": part}}]}) + "\n\n"
             yield "data: " + json.dumps({"choices": [{"index": 0, "delta": {}, "finish_reason": "tool_calls" if msg.get("tool_calls") else "stop"}]}) + "\n\n"
+            yield "data: " + json.dumps({"choices": [], "usage": {"total_tokens": len(json.dumps(b["messages"], ensure_ascii=False)) // 3}}) + "\n\n"
             yield "data: [DONE]\n\n"
         return StreamingResponse(gen(), media_type="text/event-stream")
     return {"choices": [{"index": 0, "message": msg, "finish_reason": "stop"}], "usage": {"total_tokens": 100}}
