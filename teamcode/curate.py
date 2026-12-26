@@ -126,7 +126,7 @@ def interval(ok: int, n: int) -> tuple[float, float]:
 
 def effect(days: int = 90, repo_ids: list[int] | None = None) -> dict:
     """관련 사례를 찾은 작업만 비교: 제공한 작업 ↔ 일부러 제공하지 않은 작업(무작위). 두 묶음의 조건이 같아 공정한 비교."""
-    out = {}
+    out, days = {}, max(1, min(days, 3650))
     for name, where in (("제공", "memory_ids <> '{}' AND withheld_ids='{}'"), ("미제공", "withheld_ids <> '{}'")):
         r = db.row(f"""SELECT count(*) AS n, count(*) FILTER (WHERE outcome='success') AS ok FROM sessions
             WHERE outcome IN ('success','failure') AND {where} AND created_at > now() - make_interval(days => %s)

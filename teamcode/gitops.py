@@ -2,16 +2,22 @@
 
 보안 설계: 샌드박스에 연결하는 작업 폴더에는 .git 을 두지 않음.
 샌드박스 안 코드가 .git/config 를 바꿔 호스트에서 명령을 실행하는 경로를 차단하기 위함.
+샌드박스 안 코드가 하위 폴더에 새로 만든 .git 도 Git 실행 전에 제거(_scrub).
 """
 import os
 import shutil
+import stat
 import subprocess
+import time
 from pathlib import Path
 
 from .config import data_path
 
 EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 _IGNORE = "target/\nbuild/\n.gradle/\n.teamcode/\n*.class\n.idea/\n.vscode/\n"
+_SKIP_DIRS = {"target", "build", ".git", ".teamcode", ".gradle", "node_modules"}
+MAX_NEW = 200_000_000       # 작업 중 새로 생기거나 바뀐 파일의 합계 상한. 샌드박스 안 코드가 worker 의 메모리를 소진하는 상황 방지
+MAX_READ = 5_000_000        # 도구가 읽는 파일 1개의 상한
 
 
 def _git(args: list[str], env: dict | None = None, data: str | None = None, cwd: str | None = None) -> str:
@@ -49,6 +55,15 @@ def git(repo: dict, *args: str) -> str:
     return _git(["--git-dir", str(mirror_path(repo)), *args])
 
 
+def _remove(d: Path) -> None:
+    """폴더 삭제. 쓰기 권한을 없앤 하위 폴더까지 처리. 남으면 오류."""
+    for base, dirs, _ in os.walk(d):
+        for n in dirs:
+            if not os.path.islink(p := os.path.join(base, n)):
+                os.chmod(p, 0o755)
+    shutil.rmtree(d)
+
+
 class Workspace:
     """특정 커밋의 파일만 풀어 놓은 폴더. 변경분은 별도 index 로 계산."""
 
@@ -66,12 +81,34 @@ class Workspace:
                     "GIT_ALTERNATE_OBJECT_DIRECTORIES": str(mirror / "objects")}
         self._g("read-tree", commit)
         self._g("checkout-index", "-a", "-u")
+        self.born = time.time()
 
     def _g(self, *args: str, data: str | None = None) -> str:
         return _git(["-c", "core.bare=false", "-c", f"core.excludesFile={self.root / 'exclude'}",
-                     "-c", "core.hooksPath=/dev/null", *args], env=self.env, data=data, cwd=str(self.dir))
+                     "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", "-c", "submodule.recurse=false", *args], env=self.env, data=data, cwd=str(self.dir))
+
+    def _scrub(self) -> None:
+        """작업 폴더 안의 .git(폴더·파일·링크)을 모두 제거. 남겨 두면 git add 가 그 안의 설정(core.fsmonitor, filter)에 적힌 명령을 worker 권한으로 실행."""
+        todo, size = [self.dir], 0
+        while todo:
+            d = todo.pop()
+            if stat.S_IMODE(d.lstat().st_mode) & 0o700 != 0o700:      # 목록을 읽지 못하게 권한을 바꿔 숨긴 폴더
+                d.chmod(0o755)
+            with os.scandir(d) as entries:
+                for e in entries:
+                    folder = e.is_dir(follow_symlinks=False)
+                    if e.name.lower() == ".git":
+                        _remove(Path(e.path)) if folder else os.unlink(e.path)
+                    elif folder:
+                        todo.append(Path(e.path))
+                    elif e.is_file(follow_symlinks=False) and (st := e.stat(follow_symlinks=False)).st_ctime >= self.born \
+                            and not _SKIP_DIRS & set(Path(e.path).relative_to(self.dir).parts):
+                        size += st.st_size
+        if size > MAX_NEW:
+            raise ValueError(f"변경 파일 합계 {size // 1_000_000}MB. 상한 {MAX_NEW // 1_000_000}MB 초과")
 
     def diff(self) -> str:
+        self._scrub()
         self._g("add", "-A")
         return self._g("diff", "--cached", "--binary", "--no-ext-diff", "--no-textconv", "--ignore-submodules",
                        self.commit)
@@ -87,10 +124,19 @@ class Workspace:
             raise ValueError(f"작업 폴더 밖 경로: {rel}")
         return p
 
+    def file(self, rel: str) -> Path:
+        """읽을 일반 파일. 샌드박스 안 코드가 만든 이름 있는 파이프·장치는 읽는 순간 worker 가 멈추므로 거부."""
+        p = self.path(rel)
+        if not p.is_file():
+            raise ValueError(f"파일 없음: {rel}")
+        if p.stat().st_size > MAX_READ:
+            raise ValueError(f"파일 크기 초과: {rel}")
+        return p
+
     def files(self) -> list[str]:
         out = []
         for base, dirs, names in os.walk(self.dir):
-            dirs[:] = sorted(d for d in dirs if d not in ("target", "build", ".git", ".teamcode", ".gradle", "node_modules"))
+            dirs[:] = sorted(d for d in dirs if d not in _SKIP_DIRS)
             out += [os.path.relpath(os.path.join(base, n), self.dir) for n in sorted(names)]
         return out
 

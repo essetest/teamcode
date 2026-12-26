@@ -43,6 +43,7 @@ x-llama: &llama
   restart: unless-stopped
   environment: {LLAMA_API_KEY: "${TEAMCODE_LLM_KEY}"}
   volumes: ["${TEAMCODE_HOME}/models:/models:ro"]
+  security_opt: ["no-new-privileges:true"]
   networks: [back]
   logging: *log
   healthcheck: {test: ["CMD", "curl", "-fs", "http://127.0.0.1:8080/health"], interval: 10s, retries: 60, start_period: 10m}
@@ -54,6 +55,9 @@ services:
     environment: {POSTGRES_USER: teamcode, POSTGRES_DB: teamcode, POSTGRES_PASSWORD: "${TEAMCODE_DB_PASSWORD}"}
     volumes: ["pgdata:/var/lib/postgresql/data"]
     networks: [back]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]      # 시작 시 자료 폴더 소유자 확인 후 일반 계정으로 전환하는 데 필요한 권한만
+    security_opt: ["no-new-privileges:true"]
     shm_size: 1g
     logging: *log
     healthcheck: {test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U teamcode"], interval: 3s, retries: 40}
@@ -114,6 +118,9 @@ services:
     volumes: ["${TEAMCODE_HOME}/tls:/etc/nginx/tls:ro", "${TEAMCODE_HOME}/downloads:/srv/downloads/files:ro"]
     ports: ["${TEAMCODE_BIND}:${TEAMCODE_PORT}:8443", "${TEAMCODE_BIND}:${TEAMCODE_IDE_PORT}:8444"]
     networks: {front: {ipv4_address: "${TEAMCODE_SUBNET}.10"}}
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, SETGID, SETUID]
+    security_opt: ["no-new-privileges:true"]
     depends_on: {gateway: {condition: service_healthy}}
     logging: *log
     healthcheck: {test: ["CMD", "nginx", "-t"], interval: 30s, start_period: 30s, start_interval: 1s}
@@ -154,6 +161,8 @@ services:
       GITEA__cron_0X2E_update_checker__ENABLED: "false"
     volumes: ["gitdata:/var/lib/gitea", "gitconf:/etc/gitea"]
     networks: [front]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     logging: *log
 
 networks:

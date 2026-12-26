@@ -5,10 +5,10 @@ RUN apt-get update -q && apt-get install -y -q --no-install-recommends python3-v
 ENV TZ=Asia/Seoul LC_ALL=C.UTF-8 HOME=/tmp PYTHONUNBUFFERED=1 PATH=/opt/venv/bin:$PATH \
     TEAMCODE_DEFAULTS=/app/config/teamcode.yaml TEAMCODE_DB_DIR=/app/db
 COPY --from=docker /usr/local/bin/docker /usr/local/bin/docker
-COPY requirements.lock requirements-cloud.lock /app/
+COPY requirements.lock requirements-cloud.lock requirements-build.lock /app/
 # extra_ca: 사내 TLS 검사 장비가 있는 환경에서만 지정
 RUN --mount=type=secret,id=extra_ca,required=false,target=/run/extra_ca if [ -s /run/extra_ca ]; then export PIP_CERT=/run/extra_ca; fi; \
-    python3 -m venv /opt/venv && /opt/venv/bin/pip install -q --no-cache-dir -r /app/requirements.lock -r /app/requirements-cloud.lock setuptools wheel
+    python3 -m venv /opt/venv && /opt/venv/bin/pip install -q --no-cache-dir --require-hashes -r /app/requirements.lock -r /app/requirements-cloud.lock -r /app/requirements-build.lock
 COPY pyproject.toml /app/
 COPY teamcode /app/teamcode
 COPY config /app/config

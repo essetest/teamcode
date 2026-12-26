@@ -53,10 +53,14 @@ def execute(task: str, repo: str, jdk: int, script: str, timeout: int) -> tuple[
     _check(repo, jdk, task)
     if (ws := Path(load().data_dir, "work", task, "ws")).is_symlink() or not ws.is_dir():
         raise ValueError("작업 폴더 없음")
-    return _docker(["--network", "none", "--read-only", "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
-                    "--cpus", str(s.cpus), "--memory", s.memory, "--memory-swap", s.memory, "--pids-limit", str(s.pids),
-                    "--ulimit", "fsize=2147483648", "--tmpfs", f"/tmp:rw,exec,size={s.tmp_size},mode=1777",
+    return _docker(["--network", "none", "--read-only", *_limits(), "--tmpfs", f"/tmp:rw,exec,size={s.tmp_size},mode=1777",
                     "-v", f"{_host('work', task, 'ws')}:/work", "-v", f"{_host('m2', repo)}:/m2:ro"], jdk, script, min(int(timeout), 3600))
+
+
+def _limits() -> list[str]:
+    s = load().sandbox
+    return ["--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--cpus", str(s.cpus), "--memory", s.memory, "--memory-swap", s.memory,
+            "--pids-limit", str(s.pids), "--ulimit", "fsize=2147483648"]
 
 
 def warm(repo: str, jdk: int, timeout: int) -> tuple[int, str]:
@@ -64,7 +68,7 @@ def warm(repo: str, jdk: int, timeout: int) -> tuple[int, str]:
     _check(repo, jdk)
     settings = ["-v", f"{_host('m2-settings.xml')}:/settings.xml:ro"] if Path(load().data_dir, "m2-settings.xml").is_file() else []
     extra = os.environ.get("TEAMCODE_WARM_OPTS", "").split()
-    return _docker(["-v", f"{_host('work', 'warm-' + repo, 'ws')}:/work", "-v", f"{_host('m2', repo)}:/m2", *settings, *extra], jdk,
+    return _docker([*_limits(), "-v", f"{_host('work', 'warm-' + repo, 'ws')}:/work", "-v", f"{_host('m2', repo)}:/m2", *settings, *extra], jdk,
                    f"mvn -B -ntp {'-s /settings.xml' if settings else ''} -Dmaven.repo.local=/m2 -Dmaven.test.failure.ignore=true "
                    "test dependency:build-classpath -Dmdep.outputFile=/tmp/cp", timeout)
 

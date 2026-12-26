@@ -4,14 +4,16 @@ server_tokens off;
 include /etc/nginx/allow.conf;                      # 모든 서버 공통: 허용 대역(VPN 전용이면 VPN 대역)만 접속 가능
 resolver 127.0.0.11 valid=10s ipv6=off;             # Docker 내부 이름 조회. 꺼진 서비스가 있어도 proxy 는 시작
 
-map $request_method $login_key { POST $binary_remote_addr; default ''; }      # Git 로그인 시도 제한: 주소마다 1분에 10회
+map $request_method $login_key { POST $binary_remote_addr; default ''; }      # 로그인 시도 제한(Git, 개발서버 VS Code): 주소마다 1분에 10회
 limit_req_zone $login_key zone=login:1m rate=10r/m;
+add_header X-Content-Type-Options nosniff always;
+add_header Referrer-Policy same-origin always;
 limit_req_status 429;
 
 server {                                            # 웹 화면·API·Git
     listen 8443 @SSL@;
     include /etc/nginx/tls.conf;
-    client_max_body_size 200m;
+    client_max_body_size 40m;
     proxy_set_header Host $http_host;
     proxy_set_header X-Forwarded-Proto $scheme;
     proxy_set_header X-Real-IP $remote_addr;        # 실제 접속 주소. 클라이언트가 보낸 값은 덮어씀
@@ -31,6 +33,7 @@ server {                                            # 웹 화면·API·Git
         set $up http://git:3000;
         rewrite ^/git(/.*)$ $1 break;
         proxy_pass $up;
+        client_max_body_size 200m;
         proxy_request_buffering off;
         proxy_read_timeout 900s;
     }
@@ -42,6 +45,14 @@ server {                                            # 개발서버의 VS Code. �
     include /etc/nginx/tls.conf;
     client_max_body_size 200m;
     location ~ ^/([a-z][a-z0-9-]*)$ { return 302 $1/; }
+    location ~ ^/([a-z][a-z0-9-]*)/login$ {
+        limit_req zone=login burst=5 nodelay;
+        set $up http://ide-$1:8080;
+        rewrite ^/[^/]+(/.*)$ $1 break;
+        proxy_pass $up;
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
     location ~ ^/([a-z][a-z0-9-]*)/ {
         set $up http://ide-$1:8080;
         rewrite ^/[^/]+(/.*)$ $1 break;

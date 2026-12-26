@@ -5,6 +5,7 @@ status: pass | fail | warn(통과, 사람 확인) | skip
 """
 import json
 import re
+import shlex
 import uuid
 import xml.etree.ElementTree as ET
 
@@ -27,7 +28,9 @@ def parse_diff(diff: str) -> dict[str, dict]:
     for raw in diff.splitlines():
         if raw.startswith("diff --git "):
             m = re.match(r'diff --git "?a/(.*?)"? "?b/(.*?)"?$', raw)
-            cur = files.setdefault(m[2], {"new": False, "deleted": False, "old": m[1], "added": {}, "removed": []})
+            if not m:                           # 건너뛰면 그 파일이 검사에서 빠지므로 전체 거부
+                raise ValueError(f"변경분 형식 오류: {raw[:200]}")
+            cur = files.setdefault(m[2], {"new": False, "deleted": False, "old": m[1], "link": "", "added": {}, "removed": []})
             in_hunk = False
         elif cur is None:
             continue
@@ -36,6 +39,8 @@ def parse_diff(diff: str) -> dict[str, dict]:
         elif not in_hunk:
             cur["new"] |= raw.startswith("new file")
             cur["deleted"] |= raw.startswith("deleted file")
+            if x := re.match(r"new (?:file )?mode (120000|160000)", raw):
+                cur["link"] = x[1]
         elif raw.startswith("+"):
             cur["added"][line] = raw[1:]
             line += 1
@@ -51,6 +56,10 @@ def check_integrity(files: dict) -> dict:
     for path, f in files.items():
         added, removed = "\n".join(f["added"].values()), "\n".join(f["removed"])
         moved = f["old"] != path
+        if f.get("link") == "160000":
+            bad.append(f"다른 저장소 연결(submodule) 추가: {path}")
+        elif f.get("link"):
+            warn.append(f"바로가기(심볼릭 링크) 추가: {path} → {added[:200]}")
         if is_test(f["old"]) and (f["deleted"] or (moved and not is_test(path))):
             bad.append(f"테스트 파일 삭제: {f['old']}")
         elif is_test(path) and not f["new"]:
@@ -106,8 +115,14 @@ def test_results(ws: Workspace) -> dict[str, bool]:
     return out
 
 
+def _names(classes: list[str]) -> list[str]:
+    """테스트 결과 파일에서 읽은 클래스 이름. 저장소의 코드가 만든 값이므로 명령에 넣기 전에 형식 확인."""
+    return [c for c in classes if re.fullmatch(r"[\w.$*]+", c)]
+
+
 def run_tests(ws: Workspace, repo: dict, only: list[str] | None = None, coverage: bool = False) -> tuple[dict, str]:
-    sel = f"-Dtest='{','.join(only)}' -Dsurefire.failIfNoSpecifiedTests=false" if only else ""
+    only = _names(only or [])
+    sel = f"-Dtest={shlex.quote(','.join(only))} -Dsurefire.failIfNoSpecifiedTests=false" if only else ""
     agent = '-DargLine="-javaagent:/opt/tools/jacoco/jacocoagent.jar=destfile=/work/.teamcode/jacoco.exec"' if coverage else ""
     script = (f"rm -rf $(find . -path '*/target/surefire-reports' -type d); mkdir -p .teamcode; "
               f"{sandbox.MVN} -Dmaven.test.failure.ignore=true {sel} {agent} test")
@@ -133,15 +148,17 @@ def spotbugs(ws: Workspace, repo: dict) -> set[str] | None:
     f = ws.dir / ".teamcode/spotbugs.xml"
     if not f.exists():
         return None
-    out = set()
-    for b in _xml(ws, f).iter("BugInstance"):
+    root, out = _xml(ws, f), set()
+    if root is None:
+        return None
+    for b in root.iter("BugInstance"):
         c, m = b.find("Class"), b.find("Method")
         out.add(f"{b.get('type')} {c.get('classname')}" + (f"#{m.get('name')}" if m is not None else ""))
     return out
 
 
 def baseline(repo: dict, commit: str) -> dict:
-    """변경 전 상태의 테스트·정적 분석 결과. 커밋별 1회만 실행 후 재사용."""
+    """변경 전 상태의 테스트·정적 분석 결과. 빌드에 성공하면 커밋별 1회만 실행 후 재사용."""
     cache = data_path("baseline", repo["name"]) / f"{commit}.json"
     if cache.exists():
         return json.loads(cache.read_text())
@@ -154,7 +171,8 @@ def baseline(repo: dict, commit: str) -> dict:
             out["bugs"] = None if bugs is None else sorted(bugs)
         except BuildError as e:
             out = {"build": False, "passed": [], "all": [], "bugs": None, "error": str(e)}
-        cache.write_text(json.dumps(out, ensure_ascii=False))
+        if out["build"]:                        # 빌드 실패는 의존성 미수집 같은 일시 오류일 수 있음. 저장하면 이후 검증에서 기존 테스트 확인이 계속 빠짐
+            cache.write_text(json.dumps(out, ensure_ascii=False))
         return out
     finally:
         ws.discard()
@@ -193,6 +211,8 @@ def mutation(ws: Workspace, repo: dict, target: str, tests: list[str]) -> tuple[
     """(검출 수, 전체 수, 놓친 결함). PIT 사용. target: 정규화된 클래스 이름."""
     if repo["jdk"] < 11:
         return 0, 0, []
+    if not re.fullmatch(r"[A-Za-z_][\w.$]*", target):
+        raise ValueError("대상 클래스 이름 형식 오류")
     classes = ",".join([target, target + "$*"])
     script = f"""set -e; mkdir -p .teamcode
 mod=$(find . -path '*/target/classes/{target.replace('.', '/')}.class' | head -1 | sed 's#/target/classes/.*##'); cd "$mod"
@@ -201,14 +221,15 @@ ver=$(grep -o 'junit-platform-engine-[0-9.]*[0-9]' /tmp/cp | head -1 | sed 's/.*
 launcher=$(find /m2/org/junit/platform/junit-platform-launcher -name "*-$ver.jar" 2>/dev/null | head -1)
 java -cp "/opt/tools/pitest/*:$launcher:target/classes:target/test-classes:$(cat /tmp/cp)" \
  org.pitest.mutationtest.commandline.MutationCoverageReport --reportDir /work/.teamcode/pit --targetClasses '{classes}' \
- --targetTests '{",".join(tests)}' --sourceDirs src/main/java --outputFormats XML --timestampedReports=false --threads 4"""
+ --targetTests {shlex.quote(",".join(_names(tests)))} --sourceDirs src/main/java --outputFormats XML --timestampedReports=false --threads 4"""
     _, log = sandbox.run(ws.dir, repo, script)
     f = ws.dir / ".teamcode/pit/mutations.xml"
-    if not f.exists():
+    root = _xml(ws, f) if f.exists() else None
+    if root is None:
         raise RuntimeError("PIT 실행 실패: " + error_lines(log, 15))
     killed = total = 0
     alive = []
-    for m in _xml(ws, f).iter("mutation"):
+    for m in root.iter("mutation"):
         total += 1
         if m.get("detected") == "true":
             killed += 1
@@ -219,23 +240,24 @@ java -cp "/opt/tools/pitest/*:$launcher:target/classes:target/test-classes:$(cat
 
 def verify(repo: dict, commit: str, diff: str, kind: str = "fix", target: str | None = None) -> dict:
     cfg = load().verify
-    files = parse_diff(diff)
     checks: list[dict] = []
 
     def done(ok: bool) -> dict:
         return {"passed": ok, "checks": checks}
 
-    if not files:
-        checks.append(_r("무결성", "fail", "변경분 없음"))
-        return done(False)
-    checks.append(check_integrity(files))
-    if checks[-1]["status"] == "fail":
-        return done(False)
-
-    base = baseline(repo, commit)
     ws = Workspace(repo, commit, f"verify-{uuid.uuid4().hex[:8]}")
     try:
         ws.apply(diff)
+        # 받은 글이 아니라 실제로 적용된 결과를 검사: 'diff --git' 줄이 없는 옛 형식으로 테스트 삭제를 숨기는 경우 차단
+        files = parse_diff(ws.diff())
+        if not files:
+            checks.append(_r("무결성", "fail", "변경분 없음"))
+            return done(False)
+        links = sorted(p for p, f in parse_diff(diff).items() if f["link"] == "160000")
+        checks.append(check_integrity(files) if not links else _r("무결성", "fail", f"다른 저장소 연결(submodule) 추가: {', '.join(links)}"))
+        if checks[-1]["status"] == "fail":
+            return done(False)
+        base = baseline(repo, commit)
         try:
             res, log = run_tests(ws, repo, coverage=True)
         except BuildError as e:

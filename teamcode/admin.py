@@ -4,6 +4,7 @@ import hashlib
 import json
 import logging
 import os
+import re
 import secrets
 import sys
 from pathlib import Path
@@ -78,6 +79,10 @@ def ai_off_all(_a):
 
 
 def repo_add(a):
+    if not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9._-]{0,99}", a.name):      # 폴더 이름으로 사용
+        raise SystemExit("저장소 이름: 영문·숫자·._- 만 사용, 100자 이내")
+    if a.url.startswith("-") or re.match(r"[A-Za-z0-9+.-]+::", a.url):     # Git 옵션, 명령을 실행하는 주소 형식(ext:: 등) 차단
+        raise SystemExit("Git 주소 형식 오류")
     # 이미 있는 이름이면 주소·기준 브랜치만 교체. 노하우는 유지, 이전 주소는 별칭으로 보존
     db.run("""INSERT INTO repos(name,git_url,branch,jdk,train_allowed) VALUES (%s,%s,%s,%s,%s) ON CONFLICT (name) DO UPDATE SET
                 git_aliases = CASE WHEN repos.git_url = EXCLUDED.git_url THEN repos.git_aliases ELSE array_append(repos.git_aliases, repos.git_url) END,

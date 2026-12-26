@@ -17,4 +17,4 @@ allow=(); for n in ${TEAMCODE_VPN_NETWORKS//,/ }; do allow+=(-o "AllowUsers=dev@
 /usr/sbin/sshd -f /dev/null "${allow[@]}" -h ~/.hostkeys/ed25519 -p 2222 -o UsePAM=no -o PasswordAuthentication=no -o KbdInteractiveAuthentication=no \
   -o AllowAgentForwarding=no -o "SetEnv=TEAMCODE_OPENCODE=$TEAMCODE_OPENCODE JAVA_HOME=$JAVA_HOME PATH=$PATH" -o PidFile=none -o "Subsystem=sftp internal-sftp"
 export EXTENSIONS_GALLERY='{"serviceUrl":"","itemUrl":""}'      # 확장 장터 접속 차단
-exec code-server --bind-addr 0.0.0.0:8080 --auth password --disable-telemetry --disable-update-check --disable-workspace-trust ~/workspace
+exec code-server --bind-addr 0.0.0.0:8080 --auth password --disable-telemetry --disable-update-check ~/workspace

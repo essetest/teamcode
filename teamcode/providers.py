@@ -315,7 +315,8 @@ async def stream(version: dict, body: dict, ctx: dict) -> AsyncIterator[dict]:
     ext = is_external(name)
     # 비밀번호·키는 외부로 보내기 전에 가림. provider_state 는 서비스가 만든 서명 값이므로 원문 유지
     body = {**body, "messages": [{**mask_obj(m), **({"provider_state": s} if s else {})}
-                                 for m, s in zip(clean(body["messages"]), (x.get("provider_state") for x in body["messages"]))]}
+                                 for m, s in zip(clean(body["messages"]), (x.get("provider_state") for x in body["messages"]))],
+            **({"tools": mask_obj(body["tools"])} if body.get("tools") else {})}
     if ext:
         await asyncio.to_thread(_guard, ctx, body)
     t0, text, end, status = time.monotonic(), [], {}, "중단"
@@ -341,7 +342,7 @@ async def stream(version: dict, body: dict, ctx: dict) -> AsyncIterator[dict]:
 def _guard(ctx: dict, body: dict) -> None:
     e = load().external
     for rx in e.get("deny_patterns") or []:
-        if any(re.search(rx, json.dumps(m, ensure_ascii=False)) for m in clean(body["messages"])):
+        if any(re.search(rx, json.dumps(m, ensure_ascii=False)) for m in [*clean(body["messages"]), *(body.get("tools") or [])]):
             raise ProviderError(403, "외부 전송 금지 문구 포함. 내부 모델 선택 필요")
     limit = e.get("daily_tokens_per_user") or 0
     used = db.row("""SELECT coalesce(sum(coalesce(tokens_in,0)+coalesce(tokens_out,0)),0) AS n FROM external_calls

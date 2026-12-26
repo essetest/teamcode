@@ -95,7 +95,7 @@ async def embeddings(req: Request):
     for i, text in enumerate((await req.json())["input"]):
         v = [0.0] * 1024
         for w in re.findall(r"\w+", text.lower()):
-            v[int(hashlib.md5(w.encode()).hexdigest(), 16) % 1024] += 1
+            v[int(hashlib.md5(w.encode(), usedforsecurity=False).hexdigest(), 16) % 1024] += 1
         n = math.sqrt(sum(x * x for x in v)) or 1
         out.append({"index": i, "embedding": [x / n for x in v]})
     return {"data": out}

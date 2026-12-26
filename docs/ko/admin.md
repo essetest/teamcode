@@ -46,6 +46,7 @@ teamcode.sh ide-off <이름>                       # 중지. 홈 폴더 유지
 - 브라우저: 출력된 주소와 비밀번호로 접속
 - 설치된 VS Code: Remote-SSH 확장 → `ssh -p <포트> dev@<서버 이름>`. 공개키 등록 필요
 - 최초 1회 F1 → `Team Code: 서버 연결` → API 키 입력
+- 브라우저 VS Code는 제한 모드로 시작. 확인한 코드라면 왼쪽 아래 **Restricted Mode**를 눌러 폴더 신뢰. 그 전까지 확장은 파일 수정과 명령 실행 불가
 - 개발자마다 컨테이너 1개, 최대 62명. 자원 한도는 `.env`의 `IDE_CPUS`(4), `IDE_MEMORY`(8g)
 
 ### 방식 2: 내 PC의 소스와 서버의 Git

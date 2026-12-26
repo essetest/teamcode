@@ -1,8 +1,11 @@
 """게이트웨이: 인증, 모델 중계, 작업·검색 API, 웹 화면. 실행: python -m teamcode.gateway"""
 import asyncio
+import base64
+import hashlib
 import ipaddress
 import json
 import logging
+import re
 import secrets
 import time
 from collections import defaultdict
@@ -23,7 +26,7 @@ from .config import data_path, load, vpn_first
 from .mask import mask, mask_obj
 
 log = logging.getLogger("teamcode.gateway")
-app = FastAPI(title="teamcode gateway", version=__version__, docs_url=None, redoc_url=None)
+app = FastAPI(title="teamcode gateway", version=__version__, docs_url=None, redoc_url=None, openapi_url=None)
 _slots: dict[int, asyncio.Semaphore] = defaultdict(lambda: asyncio.Semaphore(load().gateway.per_user_concurrency))
 _bg: set = set()
 
@@ -51,10 +54,15 @@ async def check_address(req: Request, call_next):
         ok = ip.is_loopback or any(ip in ipaddress.ip_network(n) for n in networks())
     except (ValueError, AttributeError):        # 주소를 알 수 없으면 거부
         ip, ok = "확인 불가", False
+    req.state.ip = str(ip)
     if not ok:
-        log.warning("허용 대역 밖 접속 거부: %s %s", ip, req.url.path)
+        log.warning("허용 대역 밖 접속 거부: %s %r", ip, req.url.path)      # %r: 줄바꿈을 넣어 기록을 위조하는 경우 방지
         return JSONResponse({"detail": f"{'VPN 연결 필요. ' if vpn_first() else ''}현재 접속 주소 {ip} 는 허용 대역이 아님"}, 403)
-    return await call_next(req)
+    r = await call_next(req)
+    r.headers.setdefault("X-Content-Type-Options", "nosniff")
+    r.headers.setdefault("Referrer-Policy", "same-origin")
+    r.headers.setdefault("Cache-Control", "no-store")             # 코드와 노하우가 브라우저·중간 서버에 남지 않도록 함
+    return r
 
 
 # ── 인증 ───────────────────────────────────────────────
@@ -62,11 +70,12 @@ def user_of(req: Request, authorization: str = Header("")) -> dict:
     key = authorization.removeprefix("Bearer ").strip()
     u = members.by_key(key) if key else None
     if not u:
+        log.warning("인증 실패: %s %s %r", getattr(req.state, "ip", "-"), req.method, req.url.path)
         raise HTTPException(401, "API 키 오류", {"WWW-Authenticate": "Bearer"})
     if members.is_ai(u):                        # AI 팀원은 허용 목록에 있는 기능만 사용
         path = getattr(req.scope.get("route"), "path", "")
         if f"{req.method} {path}" not in members.ALLOWED[u["runner"]]:
-            log.warning("AI 팀원 차단 %s: %s %s", u["name"], req.method, req.url.path)
+            log.warning("AI 팀원 차단 %s: %s %r", u["name"], req.method, req.url.path)
             raise HTTPException(403, "AI 팀원에게 허용하지 않은 기능. 사람이 처리해야 함")
     return u
 
@@ -125,14 +134,44 @@ def models(u: dict = Depends(user_of)):
     return {"object": "list", "data": [{"id": m, "object": "model", "owned_by": "teamcode"} for m in names]}
 
 
+# 모델 서버로 전달하는 항목. 나머지(LoRA, 슬롯 번호, 서버 전용 옵션 등)는 무시
+OPTIONS = {"model", "messages", "stream", "stream_options", "max_tokens", "max_completion_tokens", "temperature", "top_p", "top_k", "min_p", "stop", "seed",
+           "presence_penalty", "frequency_penalty", "repeat_penalty", "tools", "tool_choice", "parallel_tool_calls", "response_format", "chat_template_kwargs",
+           "reasoning_effort"}
+
+
+async def chat_body(req: Request) -> tuple[dict, str | None]:
+    """형식을 확인한 요청 본문과 작업 번호."""
+    try:
+        body = await req.json()
+    except ValueError as e:
+        raise HTTPException(400, "JSON 형식 오류") from e
+    ms = body.get("messages") if isinstance(body, dict) else None
+    if not isinstance(ms, list) or not ms or not all(isinstance(m, dict) and isinstance(m.get("role"), str) for m in ms):
+        raise HTTPException(400, "messages 필요")
+    tools, sid = body.get("tools"), body.get("session_id")
+    if tools is not None and not (isinstance(tools, list) and all(isinstance(t, dict) and isinstance(t.get("function"), dict) for t in tools)):
+        raise HTTPException(400, "tools 형식 오류")
+    if not isinstance(sid, str | None) or not isinstance(body.get("model"), str | None):
+        raise HTTPException(400, "session_id, model 형식 오류")
+    for m in ms:                                # 주소로 지정한 첨부는 모델 서버가 대신 접속하게 되므로 본문에 포함한 자료만 허용
+        for part in m["content"] if isinstance(m.get("content"), list) else []:
+            if not isinstance(part, dict) or any(not _inline(v) for k, v in part.items() if k.endswith("_url")):
+                raise HTTPException(400, "첨부는 data: 형식만 사용 가능")
+    return {k: v for k, v in body.items() if k in OPTIONS}, sid
+
+
+def _inline(v) -> bool:
+    url = v.get("url") if isinstance(v, dict) else v
+    return isinstance(url, str) and url.startswith("data:")
+
+
 @app.post("/v1/chat/completions")
 async def chat(req: Request, u: dict = Depends(user_of)):
     """teamcode-code: 기본 모델. teamcode-rag: 저장소 지식 추가(질의응답용). 그 외: /v1/models 의 모델 이름.
     session_id 가 있으면 그 작업의 모델·저장소 기준, 없으면 접근 가능한 저장소 전체가 허용한 모델만 사용."""
-    body = await req.json()
-    if not isinstance(body.get("messages"), list) or not body["messages"]:
-        raise HTTPException(400, "messages 필요")
-    sid, want = body.pop("session_id", None), body.get("model")
+    body, sid = await chat_body(req)
+    want = body.get("model")
     try:
         version, ids = await run_in_threadpool(_model_for, u, sid, None if want in (None, "teamcode-code", "teamcode-rag") else want)
     except PermissionError as e:
@@ -143,7 +182,7 @@ async def chat(req: Request, u: dict = Depends(user_of)):
         return await _external(u, version, body, {"user_id": u["id"], "repo_id": ids[0] if sid else None, "purpose": "질문" if want == "teamcode-rag" else "대화", "ref": sid})
     body["messages"] = providers.clean(body["messages"])
     try:
-        out = await run_in_threadpool(llm.upstream_body, {k: v for k, v in body.items() if k not in ("lora", "id_slot")}, version)
+        out = await run_in_threadpool(llm.upstream_body, body, version)
     except (RuntimeError, httpx.HTTPError) as e:
         raise HTTPException(502, f"모델 서버 확인 필요: {e}") from e
     if body.get("model") == "teamcode-rag":
@@ -281,7 +320,7 @@ class DiffIn(BaseModel):
 
 class ReviewIn(BaseModel):
     decision: Literal["approve", "reject"]
-    reason: str = ""
+    reason: str = Field("", max_length=5000)
 
 
 class SearchIn(BaseModel):
@@ -379,28 +418,30 @@ def verify_task(tid: str, b: DiffIn, u: dict = Depends(need("user", "reviewer", 
     t = task_for(u, tid)
     if t["source"] != "manual" or t["user_id"] != u["id"]:
         raise HTTPException(409, "본인의 대화형 작업만 검증 요청 가능")
+    busy = HTTPException(409, "검증 요청 불가 상태: 대기·검증 중이거나 이미 검토한 작업")
     if t["status"] not in ("open", "review", "failed"):
-        raise HTTPException(409, f"검증 요청 불가 상태: {t['status']}")
+        raise busy
     repo = db.row("SELECT * FROM repos WHERE id=%s", t["repo_id"])
     try:
         gitops.fetch(repo)
         base = gitops.rev(repo, b.base_commit)
     except RuntimeError as e:
         raise HTTPException(400, "기준 커밋이 Git 서버에 없음. 기준 브랜치 push 여부 확인") from e
-    db.run("""INSERT INTO patches(task_id, ai_diff) VALUES (%s,%s) ON CONFLICT (task_id) DO UPDATE SET ai_diff=excluded.ai_diff""",
-           tid, b.diff.replace("\0", ""))
-    db.run("UPDATE tasks SET status='queued', base_commit=%s, error=NULL, learn=true WHERE id=%s", base, tid)
+    with db.pool().connection() as c:           # 한 트랜잭션: 동시에 온 요청이 검증 중인 변경분을 바꾸는 상황 방지
+        if not c.execute("UPDATE tasks SET status='queued', base_commit=%s, error=NULL, learn=true WHERE id=%s AND status IN ('open','review','failed')", (base, tid)).rowcount:
+            raise busy
+        c.execute("INSERT INTO patches(task_id, ai_diff) VALUES (%s,%s) ON CONFLICT (task_id) DO UPDATE SET ai_diff=excluded.ai_diff", (tid, b.diff.replace("\0", "")))
     return {"id": tid, "status": "queued"}
 
 
 @app.post("/api/tasks/{tid}/review")
 def review_task(tid: str, b: ReviewIn, bg: BackgroundTasks, u: dict = Depends(need("user", "reviewer", "admin"))):
     t = task_for(u, tid)
-    if t["status"] != "review":
-        raise HTTPException(409, f"검토 불가 상태: {t['status']}")
     ok = b.decision == "approve"
-    db.run("INSERT INTO reviews(task_id,user_id,decision,reason) VALUES (%s,%s,%s,%s)", tid, u["id"], b.decision, mask(b.reason))
-    db.run("UPDATE tasks SET status=%s, grade=%s WHERE id=%s", "approved" if ok else "rejected", "B" if ok else "C", tid)
+    with db.pool().connection() as c:           # 두 사람이 동시에 검토해도 1건만 반영
+        if not c.execute("UPDATE tasks SET status=%s, grade=%s WHERE id=%s AND status='review'", ("approved" if ok else "rejected", "B" if ok else "C", tid)).rowcount:
+            raise HTTPException(409, "검토 불가 상태: 검토 대기 중인 작업이 아님")
+        c.execute("INSERT INTO reviews(task_id,user_id,decision,reason) VALUES (%s,%s,%s,%s)", (tid, u["id"], b.decision, mask(b.reason)))
     db.audit(u["name"], f"task.{b.decision}", tid, reason=b.reason)
     bg.add_task(duty.learn, tid)                # 응답 후 노하우 저장
     return {"id": tid, "status": "approved" if ok else "rejected"}
@@ -647,7 +688,7 @@ def share_memory(mid: int, repo: str, u: dict = Depends(need("user", "reviewer",
 
 
 @app.delete("/api/memories/{mid}")
-def delete_memory(mid: int, u: dict = Depends(user_of)):
+def delete_memory(mid: int, u: dict = Depends(need("user", "reviewer", "admin"))):
     """잘못된 노하우 제거. 원본 작업 기록은 유지."""
     memory_for(u, mid)
     db.run("DELETE FROM memories WHERE id=%s", mid)
@@ -913,11 +954,21 @@ def health():
     return JSONResponse(out, 200 if all(out.values()) else 503)
 
 
+WEB = (Path(__file__).parent / "web.html").read_text(encoding="utf-8")
+
+
+def _hash(tag: str) -> str:
+    """화면 파일에 들어 있는 script·style 만 실행하도록 내용의 해시로 지정."""
+    return " ".join(f"'sha256-{base64.b64encode(hashlib.sha256(x.encode()).digest()).decode()}'" for x in re.findall(rf"<{tag}>(.*?)</{tag}>", WEB, re.S))
+
+
+CSP = (f"default-src 'none'; script-src {_hash('script')}; style-src {_hash('style')}; connect-src 'self'; "
+       "base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+
+
 @app.get("/", response_class=HTMLResponse)
 def web():
-    return HTMLResponse((Path(__file__).parent / "web.html").read_text(encoding="utf-8"), headers={
-        "Content-Security-Policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'",
-        "X-Frame-Options": "DENY"})
+    return HTMLResponse(WEB, headers={"Content-Security-Policy": CSP, "X-Frame-Options": "DENY"})
 
 
 if __name__ == "__main__":

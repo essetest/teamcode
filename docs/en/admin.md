@@ -46,6 +46,7 @@ teamcode.sh ide-off <name>                           # stops it and keeps the ho
 - Browser: open the printed address and enter the password
 - Installed VS Code: use the Remote-SSH extension with `ssh -p <port> dev@<server name>`. A public key is required
 - The first time, press F1 → `Team Code: 서버 연결` (Connect to server) and enter the API key
+- VS Code in the browser starts in Restricted Mode. Click **Restricted Mode** at the bottom left and trust the folder if you know the code. Until then, the extension does not edit files or run commands
 - Each developer gets one container, up to 62 developers. Set the limits with `IDE_CPUS` (4) and `IDE_MEMORY` (8g) in `.env`
 
 ### Option 2: source on the developer's PC, Git on the server

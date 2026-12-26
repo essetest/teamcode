@@ -1,9 +1,11 @@
 """DB·Docker 없이 실행 가능한 단위 시험: pytest tests/test_unit.py"""
+import os
+import subprocess
 import time
 
 import pytest
 
-from teamcode import dataset, index, llm, mask, verifier
+from teamcode import dataset, gitops, index, llm, mask, sandbox, search, verifier
 from teamcode.config import Cfg
 
 DIFF = """diff --git a/src/main/java/A.java b/src/main/java/A.java
@@ -199,3 +201,100 @@ def test_lesson_retries_when_model_only_thinks(monkeypatch):
     monkeypatch.setattr(llm, "choose", lambda *_: {"provider": "local"})
     monkeypatch.setattr(llm, "chat", lambda *_a, max_tokens, **_k: asked.append(max_tokens) or {"content": "" if max_tokens < 1000 else "교훈: 요약"})
     assert sessions.distill(1) and asked == [600, 4000] and "교훈: 요약" in saved[0]
+
+
+# ── 보안 ──────────────────────────────────────────────
+@pytest.fixture
+def ws(tmp_path, monkeypatch):
+    """DB 없이 만든 작은 저장소의 작업 폴더."""
+    src = tmp_path / "src"
+    src.mkdir()
+    (src / "a.txt").write_text("a\n")
+    (src / "ATest.java").write_text("@Test\nassertTrue(x);\n")
+    for cmd in (["init", "-q", "-b", "main"], ["add", "."], ["-c", "user.name=t", "-c", "user.email=t@teamcode.invalid", "commit", "-qm", "init"]):
+        subprocess.run(["git", *cmd], cwd=src, check=True)
+    subprocess.run(["git", "clone", "-q", "--mirror", str(src), str(tmp_path / "m.git")], check=True)
+    monkeypatch.setattr(gitops, "mirror_path", lambda repo: tmp_path / "m.git")
+    monkeypatch.setattr(gitops, "data_path", lambda *a: tmp_path / "work")
+    return gitops.Workspace({"name": "m"}, gitops.rev({"name": "m"}, "main"), "t")
+
+
+@pytest.mark.parametrize("name", [".git", ".GIT"])
+def test_nested_git_config_is_not_executed(ws, tmp_path, name):
+    """샌드박스 안 코드가 만든 하위 저장소의 설정에 적힌 명령이 worker 에서 실행되지 않아야 함."""
+    hit, evil, sub = tmp_path / "hit", tmp_path / "evil.sh", ws.dir / "deep/sub"
+    evil.write_text(f"#!/bin/sh\ntouch {hit}\ncat\n")
+    evil.chmod(0o755)
+    sub.mkdir(parents=True)
+    git = lambda *a: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@teamcode.invalid", *a], cwd=sub, check=True, capture_output=True)   # noqa: E731
+    git("init", "-q")
+    (sub / "f").write_text("1")
+    git("add", ".")
+    git("commit", "-qm", "x")
+    git("config", "core.fsmonitor", str(evil))
+    git("config", "filter.e.clean", str(evil))
+    (sub / ".gitattributes").write_text("* filter=e\n")
+    (sub / "f").write_text("2")
+    os.rename(sub / ".git", sub / name)
+    os.chmod(sub, 0o311)                       # 목록을 읽지 못하게 숨긴 경우 포함
+    diffs = [ws.diff(), ws.diff()]
+    assert not hit.exists() and "deep/sub/f" in diffs[1] and not (sub / name).exists()
+
+
+def test_gitfile_link_is_removed(ws, tmp_path):
+    (ws.dir / "x").mkdir()
+    (ws.dir / "x/.git").write_text(f"gitdir: {tmp_path}/elsewhere\n")
+    (ws.dir / "y").mkdir()
+    os.symlink(tmp_path, ws.dir / "y/.git")
+    (ws.dir / "x/n.txt").write_text("n")
+    assert "x/n.txt" in ws.diff() and tmp_path.exists()
+
+
+def test_huge_output_is_refused(ws, monkeypatch):
+    monkeypatch.setattr(gitops, "MAX_NEW", 1000)
+    (ws.dir / "target").mkdir()
+    (ws.dir / "target/big").write_bytes(b"x" * 5000)
+    ws.diff()
+    (ws.dir / "big").write_bytes(b"x" * 5000)
+    with pytest.raises(ValueError, match="상한"):
+        ws.diff()
+
+
+def test_special_files_do_not_block(ws, monkeypatch):
+    os.mkfifo(ws.dir / "pipe")
+    os.symlink("/etc/passwd", ws.dir / "out")
+    with pytest.raises(ValueError):
+        ws.file("pipe")
+    assert search.run(ws.dir, ws.files(), "root|assertTrue") == "ATest.java:2: assertTrue(x);"
+    (ws.dir / "a.txt").write_text("a" * 60 + "!\n")
+    monkeypatch.setattr(search, "SECONDS", 1)
+    t0 = time.monotonic()
+    with pytest.raises(ValueError, match="초과"):
+        search.run(ws.dir, ws.files(), "(a+)+$")
+    assert time.monotonic() - t0 < 5
+
+
+def test_hidden_test_removal_is_found(ws, monkeypatch):
+    """'diff --git' 줄이 없는 옛 형식으로 테스트를 줄여도 무결성 검사에서 발견."""
+    monkeypatch.setattr(verifier, "baseline", lambda *a: pytest.fail("무결성 검사에서 끝나야 함"))
+    diff = ("diff --git a/b.txt b/b.txt\nnew file mode 100644\n--- /dev/null\n+++ b/b.txt\n@@ -0,0 +1 @@\n+b\n"
+            "--- a/ATest.java\n+++ b/ATest.java\n@@ -1,2 +1 @@\n @Test\n-assertTrue(x);\n")
+    r = verifier.verify({"name": "m", "jdk": 21}, ws.commit, diff)
+    assert not r["passed"] and "검증문 수 감소: ATest.java" in r["checks"][0]["detail"]
+    link = f"diff --git a/s b/s\nnew file mode 160000\nindex 0000000..{'1' * 40}\n--- /dev/null\n+++ b/s\n@@ -0,0 +1 @@\n+Subproject commit {'1' * 40}\n"
+    r = verifier.verify({"name": "m", "jdk": 21}, ws.commit, diff.split("--- a/ATest")[0] + link)
+    assert "submodule" in r["checks"][0]["detail"]
+
+
+def test_names_from_reports_cannot_change_command(monkeypatch, ws):
+    seen = []
+    monkeypatch.setattr(sandbox, "run", lambda d, r, script, *a: seen.append(script) or (0, ""))
+    verifier.run_tests(ws, {"name": "m", "jdk": 21}, ["a.BTest", "x'; touch /work/y; '", "$(id)"])
+    assert "-Dtest=a.BTest " in seen[0] and "touch" not in seen[0] and "$(id)" not in seen[0]
+
+
+def test_warm_is_limited(monkeypatch):
+    got = []
+    monkeypatch.setattr(sandbox, "_docker", lambda opts, *a: got.append(opts) or (0, ""))
+    sandbox.warm("demo", 21, 60)
+    assert {"--cap-drop", "no-new-privileges", "--memory", "--pids-limit"} <= set(got[0])

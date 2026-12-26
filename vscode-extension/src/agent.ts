@@ -71,7 +71,9 @@ export class Agent implements vscode.Disposable {
   touched(): string[] { return [...new Set([...this.turns.values()].filter(t => t.task && t.task === this.duty?.task).flatMap(t => this.edits.of(t.sid)).filter(e => e.state === "accepted").map(e => e.rel))]; }
 
   guard(): Guard {
-    const extra = vscode.workspace.getConfiguration("teamcode").get<string[]>("blockedFiles", []);
+    // 폴더 설정은 추가만 가능: 저장소에 들어 있는 .vscode/settings.json 이 사용자의 차단 목록을 지우지 못하게 합침
+    const set = vscode.workspace.getConfiguration("teamcode").inspect<string[]>("blockedFiles");
+    const extra = [set?.globalValue, set?.workspaceValue, set?.workspaceFolderValue].flatMap(v => (Array.isArray(v) ? v.filter(x => typeof x === "string") : []));
     return new Guard((vscode.workspace.workspaceFolders ?? []).filter(f => f.uri.scheme === "file").map(f => ({ name: f.name, dir: f.uri.fsPath })), [...extra, ...(this.config?.blocked ?? [])]);
   }
 

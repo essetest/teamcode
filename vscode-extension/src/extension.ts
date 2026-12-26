@@ -5,6 +5,7 @@ import { Duty } from "./duty";
 import { SCHEME } from "./edits";
 import { Gateway, Memory, Recorder, Rule } from "./gateway";
 import { ChatPanel, KnowledgeTree, setGuard } from "./panel";
+import { safeUrl } from "./text";
 import { TASK, Team } from "./team";
 
 let working: Duty | undefined;
@@ -55,6 +56,8 @@ export async function activate(ctx: vscode.ExtensionContext) {
     const fixed = vscode.workspace.getConfiguration("teamcode").get<string>("serverUrl", "");
     const url = fixed || await vscode.window.showInputBox({ title: "TeamCode 서버 주소 (VPN 전용 서버는 VPN 연결 후 입력)", value: gw.url || "https://teamcode.internal", ignoreFocusOut: true });
     if (!url) return;
+    if (!fixed && !safeUrl(url) && await vscode.window.showWarningMessage("암호화하지 않은 연결(http)입니다. API 키와 코드가 네트워크에 그대로 전송됩니다.",
+      { modal: true, detail: "https 주소 사용 권장" }, "계속") !== "계속") return;
     const key = await vscode.window.showInputBox({ title: "API 키", password: true, ignoreFocusOut: true });
     if (!key) return;
     await gw.connect(url, key);

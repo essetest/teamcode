@@ -7,6 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from . import agent, db, duty, verifier
 from .config import load
+from .mask import mask
 
 log = logging.getLogger("teamcode.worker")
 _stop = threading.Event()
@@ -46,7 +47,7 @@ def _verify(task: dict, fn) -> None:
         fn(task)
     except Exception as e:                      # 검증 환경의 오류는 개발 노하우가 아니므로 기억에서 제외
         db.run("UPDATE tasks SET status='failed', grade='C', learn=false, error=%s, finished_at=now() WHERE id=%s",
-               f"{type(e).__name__}: {e}"[:4000], task["id"])
+               mask(f"{type(e).__name__}: {e}")[:4000], task["id"])
 
 
 def recover() -> int:

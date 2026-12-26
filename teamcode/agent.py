@@ -1,15 +1,18 @@
 """에이전트 실행기: 모델 호출 ↔ 도구 실행 반복, 이후 독립 검증."""
 import json
+import logging
 import re
 import threading
 import time
 
 import httpx
 
-from . import db, index, llm, members, providers, sandbox, sessions, team, verifier
+from . import db, index, llm, members, providers, sandbox, search, sessions, team, verifier
 from .config import load
 from .gitops import Workspace
 from .mask import mask, mask_obj
+
+log = logging.getLogger("teamcode.agent")
 
 SYSTEM = """당신은 Java 저장소를 수정하는 개발 에이전트입니다.
 규칙:
@@ -104,33 +107,28 @@ class Agent:
         return "\n".join(files[:300]) + (f"\n... 총 {len(files)}개" if len(files) > 300 else "") or "없음"
 
     def t_read_file(self, path: str, start: int = 1) -> str:
-        lines = self.ws.path(path).read_text(encoding="utf-8", errors="replace").splitlines()
+        lines = self.ws.file(path).read_text(encoding="utf-8", errors="replace").splitlines()
         start = max(1, int(start))
         body = "\n".join(f"{i}: {s[:400]}" for i, s in enumerate(lines[start - 1:start + 399], start))
         return body + (f"\n... 총 {len(lines)}줄" if start + 399 < len(lines) else "")
 
     def t_search_code(self, pattern: str) -> str:
-        rx, out = re.compile(pattern), []
-        for f in self.ws.files():
-            p = self.ws.path(f)
-            if p.stat().st_size > 1_000_000:
-                continue
-            for i, s in enumerate(p.read_text(encoding="utf-8", errors="ignore").splitlines(), 1):
-                if len(s) < 2000 and rx.search(s):
-                    out.append(f"{f}:{i}: {s.strip()[:200]}")
-                    if len(out) >= 80:
-                        return "\n".join(out) + "\n... 이하 생략"
-        return "\n".join(out) or "일치 항목 없음"
+        re.compile(pattern)
+        return search.run(self.ws.dir, self.ws.files(), pattern)
 
     def _write(self, path: str, text: str) -> None:
         if self.kind == "testgen" and not verifier.is_test(path):
             raise ValueError("테스트 생성 작업은 src/test 아래 파일만 수정 가능")
         p = self.ws.path(path)
+        if ".git" in (x.lower() for x in p.relative_to(self.ws.dir.resolve()).parts):
+            raise ValueError("Git 설정 폴더는 수정 불가")
+        if p.exists() and not p.is_file():
+            raise ValueError(f"일반 파일이 아님: {path}")
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(text, encoding="utf-8")
 
     def t_edit_file(self, path: str, old: str, new: str) -> str:
-        text = self.ws.path(path).read_text(encoding="utf-8")
+        text = self.ws.file(path).read_text(encoding="utf-8")
         n = text.count(old) if old else 0
         if n != 1:
             raise ValueError(f"old 일치 {n}건. 정확히 1건이 되도록 앞뒤 줄 포함 필요")
@@ -304,8 +302,11 @@ def run_task(task: dict) -> None:
                    int(result["passed"]), s["id"])
     except Exception as e:                      # 작업 하나의 오류가 worker 를 멈추지 않게 함
         if agent:
-            db.run("INSERT INTO patches(task_id, ai_diff) VALUES (%s,%s) ON CONFLICT DO NOTHING", tid,
-                   agent.ws.diff().replace("\0", ""))
+            try:
+                db.run("INSERT INTO patches(task_id, ai_diff) VALUES (%s,%s) ON CONFLICT DO NOTHING", tid,
+                       agent.ws.diff().replace("\0", ""))
+            except (RuntimeError, ValueError, OSError) as x:            # 변경분을 만들 수 없어도 작업 상태는 반드시 마감
+                log.warning("변경분 보관 실패 %s: %s", tid, x)
         # 모델·Git 서버 장애와 권한 문제는 개발 노하우가 아니므로 기억에서 제외
         db.run("UPDATE tasks SET status='failed', grade='C', learn=%s, error=%s, finished_at=now() WHERE id=%s",
                not isinstance(e, (httpx.HTTPError, providers.ProviderError, PermissionError)) and agent is not None, mask(f"{type(e).__name__}: {e}")[:4000], tid)

@@ -6,7 +6,8 @@ import * as vscode from "vscode";
 import { Edit, Edits, readText } from "./edits";
 import { Gateway, Impact, Store } from "./gateway";
 import { Guard, unify } from "./guard";
-import { numbered, replaceOnce, summarizeFiles } from "./text";
+import { program } from "./program";
+import { hidden, numbered, replaceOnce, summarizeFiles } from "./text";
 
 export interface Host {
   sid: string;
@@ -131,11 +132,12 @@ export class Tools {
         }
       }
     } else {
-      const rx = new RegExp(pattern, /[A-Z]/.test(pattern) ? "" : "i");
+      // 이 과정은 VS Code 와 같은 프로세스에서 실행: 끝나지 않는 정규식을 피하기 위해 글자 그대로 비교
+      const same = /[A-Z]/.test(pattern), want = same ? pattern : pattern.toLowerCase();
       for (const f of await this.files(h, filter)) {
         if (out.length > max) break;
         const text = await readText(h.guard.resolve(f).file).catch(() => null);       // 이진 파일 등 읽을 수 없는 파일 제외
-        text?.split("\n").forEach((l, i) => { if (rx.test(l)) out.push(`${f}:${i + 1}:${l.trim().slice(0, 300)}`); });
+        text?.split("\n").forEach((l, i) => { if ((same ? l : l.toLowerCase()).includes(want)) out.push(`${f}:${i + 1}:${l.trim().slice(0, 300)}`); });
       }
     }
     const note = this.edits.pending().length ? "\n(수락 전 수정안은 검색에 미포함)" : "";
@@ -175,6 +177,7 @@ export class Tools {
 
   private async command(cmd: string, reason: string, h: Host): Promise<string> {
     if (!cmd.trim()) throw new Error("명령 필요");
+    if (hidden(cmd)) throw new Error("화면에 보이지 않는 문자가 포함된 명령. 제거 후 다시 요청");      // 승인 화면에 보이는 내용과 실제 실행 내용이 달라지는 경우 차단
     if (!vscode.workspace.isTrusted) throw new Error("신뢰하지 않은 폴더: 명령 실행 차단");
     const ok = await h.approve(cmd, reason);
     if (ok !== true) {
@@ -205,7 +208,7 @@ export function shell(cmd: string, cwd: string, timeout: number, signal: AbortSi
   delete env.ELECTRON_RUN_AS_NODE;
   return new Promise(ok => {
     const p = win
-      ? spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", `[Console]::OutputEncoding=[Text.Encoding]::UTF8; ${cmd}\nif ($null -ne $LASTEXITCODE) { exit $LASTEXITCODE }`], { cwd, env, windowsHide: true })
+      ? spawn(program("powershell"), ["-NoProfile", "-NonInteractive", "-Command", `[Console]::OutputEncoding=[Text.Encoding]::UTF8; ${cmd}\nif ($null -ne $LASTEXITCODE) { exit $LASTEXITCODE }`], { cwd, env, windowsHide: true })
       : spawn("/bin/bash", ["-c", cmd], { cwd, env, detached: true });
     let out = "", why = "";
     const keep = (d: string) => { out = (out + d).slice(-200_000); };
@@ -215,7 +218,7 @@ export function shell(cmd: string, cwd: string, timeout: number, signal: AbortSi
     const kill = (w: string) => {                                         // 하위 프로세스까지 종료
       why = w;
       if (!p.pid) return;
-      if (win) spawn("taskkill", ["/PID", String(p.pid), "/T", "/F"], { windowsHide: true });
+      if (win) spawn(program("taskkill"), ["/PID", String(p.pid), "/T", "/F"], { windowsHide: true });
       else try { process.kill(-p.pid, "SIGKILL"); } catch { /* 이미 종료됨 */ }
     };
     const t = setTimeout(() => kill("시간 초과"), timeout), stop = () => kill("사용자 중단");

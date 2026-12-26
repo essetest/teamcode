@@ -64,6 +64,7 @@ access_values() {
     *) die "접속 방식 오류: $mode (vpn, direct, local 중 선택)" ;;
   esac
   [[ $name =~ ^[A-Za-z0-9.-]+$ ]] || die "--name 형식 오류: $name"
+  [[ $bind =~ ^[0-9a-fA-F:.]+$ ]] || die "--bind 형식 오류: $bind"
   for n in ${nets//,/ }; do [[ $n =~ ^[0-9a-fA-F:.]+(/[0-9]{1,3})?$ ]] || die "대역 형식 오류: $n"; done
   if [[ $tls == on ]]; then pub=https://$name; [[ $port == 443 ]] || pub+=:$port; else pub=http://$name:$port; fi
 }
@@ -191,13 +192,15 @@ except e.HTTPError as x: print(x.read().decode())' 2>/dev/null || true)
 }
 add_repo() {
   local name=${1:?저장소 이름} src=${2:?Git 주소} jdk=${3:-21} branch=${4:-} alias=() remote
+  [[ $name =~ ^[A-Za-z0-9_][A-Za-z0-9._-]{0,99}$ ]] || die "저장소 이름: 영문·숫자·._- 만 사용, 100자 이내"
+  [[ $src != -* ]] || die "Git 주소 형식 오류: $src"
   if [[ -d $src ]]; then       # 이 서버의 폴더: 컨테이너가 읽을 수 있는 곳에 사본 생성. 다시 실행하면 새 커밋 반영
     local dir copy; dir=$(git -C "$src" rev-parse --show-toplevel 2>/dev/null || realpath "$src"); copy=$H/data/local/$name.git
     if [[ -d $copy ]]; then git -C "$copy" fetch -q --prune origin; else mkdir -p "$H/data/local"; git clone -q --mirror "$dir" "$copy"; fi
     alias+=("$dir"); if remote=$(git -C "$dir" remote get-url origin 2>/dev/null); then alias+=("$remote"); fi
     src=/data/local/$name.git
   fi
-  if [[ -z $branch ]]; then branch=$(compose exec -T gateway python -c 'import sys; from teamcode import gitops; print(gitops._git(["ls-remote", "--symref", sys.argv[1], "HEAD"]))' "$src" | sed -n 's#^ref: refs/heads/\(.*\)\tHEAD#\1#p'); fi
+  if [[ -z $branch ]]; then branch=$(compose exec -T gateway python -c 'import sys; from teamcode import gitops; print(gitops._git(["ls-remote", "--symref", "--", sys.argv[1], "HEAD"]))' "$src" | sed -n 's#^ref: refs/heads/\(.*\)\tHEAD#\1#p'); fi
   admin repo-add "$name" "$src" --branch "${branch:-main}" --jdk "$jdk" --users "$(user)"
   # 내부 이름(http://git:3000)으로 등록하면 개발자가 쓰는 공개 주소도 같은 저장소로 연결
   if [[ $src == http://git:3000/* ]]; then alias+=("$(url)/git/${src#http://git:3000/}"); fi

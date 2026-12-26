@@ -33,6 +33,16 @@ export function numbered(text: string, start = 1, max = 400): string {
   return body + (s - 1 + max < lines.length ? `\n... 총 ${lines.length}줄. 이어 읽기: start=${s + max}` : "");
 }
 
+/** 승인 화면에서 보이지 않거나 글자 순서를 바꿔 보이게 하는 문자(제어 문자, 방향 전환, 폭 없는 문자). */
+export const hidden = (s: string): boolean => /[\u0000-\u0008\u000B\u000C\u000D\u000E-\u001F\u007F-\u009F\u200B-\u200F\u2028-\u202E\u2060-\u2069\uFEFF]/.test(s.replace(/\r\n/g, "\n"));
+
+/** 화면에 표시된 경고 없이 키를 보내도 되는 주소인지. https 이거나 이 PC 안의 주소. */
+export function safeUrl(url: string): boolean {
+  let u: URL;
+  try { u = new URL(url.trim()); } catch { return true; }                 // 형식 오류는 연결할 때 안내
+  return u.protocol !== "http:" || /^(localhost|127(\.\d{1,3}){3}|\[::1\])$/.test(u.hostname);
+}
+
 /** AI 근무 중 실행할 수 있는 명령. 목록과 같은 명령이거나, 끝이 * 인 항목은 앞부분이 같고 나머지에 다른 명령을 이어 붙일 수 있는 문자가 없는 경우. */
 export function allowedCommand(command: string, list: string[]): boolean {
   const c = command.trim();

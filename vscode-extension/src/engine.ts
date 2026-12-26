@@ -34,7 +34,7 @@ export async function findBinary(gw: Gateway, dir: string, onStart: (mb: number)
   if (!r) return undefined;
   const m = await r.json() as { version: string; files: Record<string, { file: string; sha256: string; size: number }> };
   const f = m.files[PLATFORM];
-  if (!f || !/^[\w.-]+$/.test(m.version) || !/^[\w.-]+$/.test(f.file)) return undefined;
+  if (!f || !/^\d[\w.-]*$/.test(m.version) || !/^\w[\w.-]*$/.test(f.file)) return undefined;
   const home = path.join(dir, m.version), exe = path.join(home, EXE);
   if (fs.existsSync(exe)) return exe;
   onStart(Math.round(f.size / 1e6));

@@ -104,6 +104,43 @@ def test_chat(env):
         assert http.post("/v1/chat/completions", headers=h, json={**body, "stream": True}).status_code == 200
 
 
+def test_chat_input(env):
+    """잘못된 형식은 400, 모델 서버 전용 항목과 외부 주소 첨부는 전달하지 않음."""
+    from teamcode import gateway
+    h, ask = env["h"]["dev"], [{"role": "user", "content": "안녕"}]
+    url = {"type": "image_url", "image_url": {"url": "http://169.254.169.254/latest"}}
+    for bad in ([], "x", {"messages": []}, {"messages": ["x"]}, {"messages": ask, "tools": "x"}, {"messages": ask, "session_id": 1},
+                {"messages": [{"role": "user", "content": [url]}]}, {"messages": [{"role": "user", "content": [{**url, "image_url": "file:///etc/passwd"}]}]}):
+        assert http.post("/v1/chat/completions", headers=h, json=bad).status_code == 400, bad
+    assert http.post("/v1/chat/completions", headers=h, content=b"{").status_code == 400
+    assert not {"lora", "id_slot", "grammar", "session_id"} & gateway.OPTIONS
+    assert http.post("/v1/chat/completions", headers=h, json={"messages": ask, "id_slot": 1, "lora": [{"id": 0, "scale": 1}]}).status_code == 200
+
+
+def test_web_headers(env, caplog):
+    """화면에 들어 있는 script 만 실행 허용, API 문서 미공개, 인증 실패 기록."""
+    import base64
+    r = http.get("/")
+    csp, body = r.headers["content-security-policy"], r.text
+    code = body.split("<script>")[1].split("</script>")[0]
+    assert "unsafe-inline" not in csp and base64.b64encode(hashlib.sha256(code.encode()).digest()).decode() in csp
+    assert body.count("<script") == 1 and body.count("<style") == 1 and " style=" not in body and " onclick=" not in body
+    assert (r.headers["cache-control"], r.headers["x-content-type-options"]) == ("no-store", "nosniff")
+    assert http.get("/openapi.json").status_code == 404
+    with caplog.at_level("WARNING"):
+        assert http.get("/v1/models", headers={"Authorization": "Bearer wrong-key"}).status_code == 401
+    assert "인증 실패" in caplog.text and "wrong-key" not in caplog.text
+
+
+def test_review_only_once(env):
+    from concurrent.futures import ThreadPoolExecutor
+    tid = submit(env, instruction="동시에 검토하는 상황 확인")
+    db.run("UPDATE tasks SET status='review', learn=false WHERE id=%s", tid)
+    with ThreadPoolExecutor(4) as pool:
+        codes = list(pool.map(lambda i: http.post(f"/api/tasks/{tid}/review", headers=env["h"]["dev"], json={"decision": ("approve", "reject")[i % 2]}).status_code, range(4)))
+    assert sorted(codes) == [200, 409, 409, 409] and db.row("SELECT count(*) AS n FROM reviews WHERE task_id=%s", tid)["n"] == 1
+
+
 def test_sandbox_isolation(env, tmp_path):
     d = data_path("work", f"t-box-{uuid.uuid4().hex[:6]}", "ws")
     r = env["repo"]

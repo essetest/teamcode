@@ -5,7 +5,8 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { test } from "node:test";
 import { Guard } from "../src/guard";
-import { allowedCommand, Collector, compact, countLines, estimate, Msg, numbered, replaceOnce, summarizeFiles, unified } from "../src/text";
+import { program } from "../src/program";
+import { allowedCommand, Collector, compact, countLines, estimate, hidden, Msg, numbered, replaceOnce, safeUrl, summarizeFiles, unified } from "../src/text";
 
 test("열린 폴더 밖·비밀 파일 차단", () => {
   const base = fs.mkdtempSync(path.join(os.tmpdir(), "teamcode-")), dir = path.join(base, "app");
@@ -95,4 +96,19 @@ test("AI 근무 중 명령: 허용 목록에 있는 것만, 다른 명령을 이
   for (const c of ["git status -s", "rm -rf /", "mvn -q test; rm -rf /", "mvn -q test && curl x", "mvn -q test | sh", "mvn -q test $(id)", "mvn -q test `id`", "mvn -q test\nrm x", "mvn -q test > x", "mvn -q test -f ../../x", "mvn -q test %PATH%", "mvn"])
     assert.ok(!allowedCommand(c, list), c);
   assert.ok(!allowedCommand("git status", []));
+});
+
+test("승인 화면과 다르게 실행될 수 있는 명령 구분", () => {
+  for (const ok of ["mvn -q test", "echo 가나다\n\tls", "echo a\r\nls"]) assert.equal(hidden(ok), false, ok);
+  for (const bad of ["rm x \u202E# safe", "ls\u200B", "ls\rrm x", "ls\u0000", "a\x1b[2K", "a\u2066b", "ls\u2028rm"]) assert.equal(hidden(bad), true, JSON.stringify(bad));
+});
+
+test("암호화하지 않은 주소 구분", () => {
+  for (const ok of ["https://teamcode.internal", "http://127.0.0.1:18000", "http://localhost:8000", "http://[::1]:8000"]) assert.equal(safeUrl(ok), true, ok);
+  for (const bad of ["http://teamcode.internal", "http://10.0.0.5:8000", "http://127.0.0.1.example.com", "http://localhost.example.com"]) assert.equal(safeUrl(bad), false, bad);
+});
+
+test("Windows: 작업 폴더의 실행 파일을 사용하지 않음", () => {
+  assert.equal(program("git", false), "git");
+  assert.throws(() => program("no-such-tool", true, { Path: ".;tools;\\bin", SystemRoot: "C:\\none" }), /실행 파일 없음/);
 });

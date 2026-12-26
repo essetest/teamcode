@@ -121,7 +121,8 @@ export class Team implements vscode.TreeDataProvider<Node>, vscode.TextDocumentC
   async apply(id: string, ask = true): Promise<string[]> {
     const t = await this.detail(id), diff = t.patch?.final_diff ?? t.patch?.ai_diff, root = vscode.workspace.workspaceFolders![0].uri.fsPath;
     if (!diff) throw new Error("적용할 변경분 없음");
-    const files = [...diff.matchAll(/^diff --git "?a\/.*? "?b\/(.*?)"?$/gm)].map(m => m[1]);
+    if (/^new (?:file )?mode (?!100644|100755)/m.test(diff)) throw new Error("바로가기(링크) 또는 다른 저장소 연결이 포함된 변경분. Git 서버에서 직접 확인 후 반영");
+    const files = await changedFiles(root, diff);
     for (const f of files) this.agent.guard().resolve(f);                                   // 비밀 파일·폴더 밖 차단
     const open = vscode.workspace.textDocuments.filter(d => d.isDirty && files.some(f => d.uri.fsPath.replace(/\\/g, "/").endsWith(`/${f}`)));
     if (open.length) throw new Error("적용 대상 파일에 저장하지 않은 내용 있음. 저장 후 다시 시도");
@@ -130,6 +131,13 @@ export class Team implements vscode.TreeDataProvider<Node>, vscode.TextDocumentC
     await gitRun(root, ["apply", "--whitespace=nowarn", "-"], diff);
     return files;
   }
+}
+
+/** 실제로 바뀌는 파일 목록. 변경분의 글자가 아니라 Git 이 해석한 결과를 사용해 표시와 적용이 달라지는 경우 방지. */
+async function changedFiles(root: string, diff: string): Promise<string[]> {
+  const out = (await gitRun(root, ["apply", "--numstat", "-z", "-"], diff)).split("\0").filter(Boolean).map(l => l.split("\t").slice(2).join("\t")).filter(Boolean);
+  const moved = [...diff.matchAll(/^(?:rename|copy) (?:from|to) (.+)$/gm)].map(m => m[1].replace(/^"(.*)"$/, "$1"));      // 이름을 바꾸기 전 파일도 포함
+  return [...new Set([...out, ...moved])];
 }
 
 function report(t: TaskDetail): string {

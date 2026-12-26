@@ -4,6 +4,22 @@
 
 ## English
 
+### 0.1.2 (2026-12-26)
+
+Security release. Upgrade from 0.1.1 is recommended.
+
+- Fixed: code running in the sandbox could make the worker run a command, by leaving a nested Git folder in the working copy
+- Fixed: a crafted diff could hide the removal of tests from the integrity check
+- Fixed: a search pattern, a special file or very large output from an AI task could stop the worker
+- Chat requests are validated. Attachments given as an address and options meant only for the model server are refused or ignored
+- Tool definitions sent to external AI services are also masked and checked for blocked phrases
+- The web page runs only its own script. API responses are not cached, and the API schema is no longer public
+- Failed sign-ins are logged. Login attempts to VS Code in the browser are limited
+- Dependency collection runs with the same limits as the sandbox, and more containers run with fewer privileges
+- VS Code extension: warns before using an unencrypted connection, refuses commands with invisible characters, never runs `git.exe` or `powershell.exe` from the opened folder, and a folder can no longer clear your list of blocked files
+- VS Code in the browser now asks whether you trust a folder
+- Python packages are checked against fixed hashes, and GitHub Actions are pinned
+
 ### 0.1.1 (2026-12-26)
 
 - Added direct access over HTTPS without a VPN: `setup --access direct`. VPN only remains the default
@@ -19,6 +35,22 @@
 
 ## 日本語
 
+### 0.1.2（2026-12-26）
+
+セキュリティ修正版です。0.1.1 からの更新を推奨します。
+
+- 修正: サンドボックス内のコードが作業フォルダーに Git フォルダーを残すことで、worker にコマンドを実行させられる問題
+- 修正: 細工した差分により、テストの削除を整合性チェックから隠せる問題
+- 修正: AI タスクの検索パターン、特殊ファイル、巨大な出力によって worker が停止する問題
+- チャット要求の形式を検証します。アドレスで指定した添付は拒否し、モデルサーバー専用の項目は無視します
+- 外部 AI サービスに送るツール定義も、マスキングと禁止語句の確認の対象にしました
+- Web 画面は自身のスクリプトだけを実行します。API の応答はキャッシュされず、API 仕様は公開されません
+- 認証の失敗を記録します。ブラウザー版 VS Code のログイン試行回数を制限します
+- 依存関係の収集にもサンドボックスと同じ制限を適用し、より多くのコンテナーの権限を減らしました
+- VS Code 拡張機能: 暗号化されていない接続の前に警告し、見えない文字を含むコマンドを拒否し、開いたフォルダー内の `git.exe` と `powershell.exe` を実行しません。フォルダーの設定でブロック対象ファイルの一覧を消すこともできません
+- ブラウザー版 VS Code で、フォルダーを信頼するかどうかを確認するようになりました
+- Python パッケージを固定ハッシュで検証し、GitHub Actions のバージョンを固定しました
+
 ### 0.1.1（2026-12-26）
 
 - VPN なしの HTTPS による直接接続を追加しました: `setup --access direct`。既定は引き続き VPN 専用です
@@ -33,6 +65,22 @@
 - AI メンバー: サーバー、VS Code、MCP 経由
 
 ## 한국어
+
+### 0.1.2 (2026-12-26)
+
+보안 수정판. 0.1.1 사용 시 업그레이드 권장
+
+- 수정: 격리 실행 중인 코드가 작업 폴더에 Git 폴더를 남겨 worker에서 명령을 실행할 수 있던 문제
+- 수정: 조작한 변경분으로 테스트 삭제를 무결성 검사에서 숨길 수 있던 문제
+- 수정: AI 작업의 검색어, 특수 파일, 지나치게 큰 출력으로 worker가 멈출 수 있던 문제
+- 대화 요청의 형식 확인. 주소로 지정한 첨부는 거부, 모델 서버 전용 항목은 무시
+- 외부 AI로 보내는 도구 정의도 가림과 금지 문구 확인 대상에 포함
+- 웹 화면은 자체 스크립트만 실행. API 응답은 캐시하지 않고 API 명세는 미공개
+- 인증 실패 기록, 브라우저 VS Code의 로그인 시도 횟수 제한
+- 의존성 수집에도 격리 실행과 같은 제한 적용, 더 많은 컨테이너의 권한 축소
+- VS Code 확장: 암호화하지 않은 연결 전 경고, 보이지 않는 문자가 있는 명령 거부, 열린 폴더 안의 `git.exe`·`powershell.exe` 실행 차단, 폴더 설정으로 차단 파일 목록을 지우는 경우 방지
+- 브라우저 VS Code에서 폴더 신뢰 여부 확인
+- Python 패키지를 고정 해시로 확인, GitHub Actions 버전 고정
 
 ### 0.1.1 (2026-12-26)
 

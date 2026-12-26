@@ -84,7 +84,7 @@ TEAMCODE_LLM_URL=http://<アドレス>:<ポート> TEAMCODE_LLM_KEY=<キー> scr
 
 ### 2.5 VS Code を接続する
 
-1. 拡張機能ビュー → `...` → VSIX からのインストール → `vscode-extension/team-code-0.1.1.vsix`
+1. 拡張機能ビュー → `...` → VSIX からのインストール → `vscode-extension/team-code-0.1.2.vsix`
 2. F1 → `Team Code: 서버 연결`（サーバー接続） → `http://127.0.0.1:18000` → API キーを入力
 3. API キーは `~/teamcode/teamcode.sh key` で確認できます
 
