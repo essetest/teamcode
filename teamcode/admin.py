@@ -329,6 +329,20 @@ def stats(_a):
         print(f"  {r['name']}: {r['n']}건")
 
 
+def external_show(_a):
+    """실제 적용값. site.yaml 에 직접 쓴 값이 teamcode.sh external 보다 우선."""
+    from . import providers
+    want, now = os.environ.get("TEAMCODE_EXTERNAL") == "on", providers.enabled()
+    print(f"외부 AI 전송: {'허용' if now else '꺼짐'}" + ("" if want == now else ". config/site.yaml 의 external.enabled 가 우선 적용됨. 그 줄을 지우면 teamcode.sh external 로 변경 가능"))
+
+
+def local_needed(_a):
+    """기본 모델 서버가 필요한지 확인. 켜기 도구가 사용: 모두 다른 AI 를 쓰면 모델 서버를 켜지 않음."""
+    r = db.row("""SELECT 1 FROM model_versions v WHERE provider='local' AND (status IN ('active','canary') OR offered AND status<>'retired'
+        OR EXISTS (SELECT 1 FROM users u WHERE u.kind='ai' AND u.active AND u.runner<>'mcp' AND u.model=v.name))""")
+    print("yes" if r else "no")
+
+
 def config_show(_a):
     """파일 원문만 표시. 환경변수로 넣는 비밀값은 표시하지 않음."""
     print(Path(os.environ.get("TEAMCODE_DEFAULTS", "config/teamcode.yaml")).read_text(encoding="utf-8"))
@@ -348,13 +362,15 @@ def main():
         return c
 
     def model_args(c):
-        c.add_argument("--provider", default="local", help="설정 파일 providers 의 이름. 기본 local")
+        c.add_argument("--provider", default="local", help="AI 연결 이름. 기본 local")
         c.add_argument("--effort", choices=["low", "medium", "high", "xhigh", "max"], help="추론 강도 (외부 모델)")
         c.add_argument("--context", type=int, help="최대 입력 토큰")
         c.add_argument("--price-in", type=float, help="입력 100만 토큰당 달러. 사용 금액 계산용")
         c.add_argument("--price-out", type=float, help="출력 100만 토큰당 달러")
 
     cmd("config-show", config_show, "설정 항목·기본값·이 설치에서 바꾼 값 표시")
+    cmd("external-show", external_show, "외부 AI 전송 허용 여부")
+    cmd("local-needed", local_needed, "기본 모델 서버 사용 여부 (켜기 도구용)")
     c = cmd("init-db", init_db, "DB 스키마 적용")
     c.add_argument("--dir", default=os.environ.get("TEAMCODE_DB_DIR", "db"))
     c = cmd("user-add", user_add, "사용자 등록, API 키 발급")

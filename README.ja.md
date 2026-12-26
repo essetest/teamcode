@@ -21,13 +21,13 @@
 | AI メンバー | サーバー、VS Code、外部の AI プログラム（Claude Code、Codex、OpenCode）がメンバーとして作業します。検証と人の承認が必須です |
 | セキュアコーディングの助言 | 人と AI がコードを書いている間に、脆弱な実装と対策を自動で知らせます。インターネットもモデルも不要です。AI が作った「高」レベルの弱点は提出時に止めます |
 | 隔離された検証 | ネットワークのないコンテナーでビルド、テスト、ミューテーションテスト、静的解析を行います（Java、Maven） |
-| モデル | llama.cpp などのローカルモデル、OpenRouter、OpenAI、Anthropic、Gemini。外部への送信は既定で無効です |
+| AI の接続 | ローカル AI（llama.cpp、Ollama、LM Studio、vLLM）、クラウド AI（Claude、OpenAI、Gemini）、OpenRouter、OpenAI 互換 API から選べます。メイン AI と AI メンバーごとに別の AI を指定できます。外部への送信は既定で無効です |
 | 接続方式 | VPN 専用（既定）または直接接続（HTTPS）を選べます |
 | メッセンジャー | Telegram、Slack、Mattermost から作業を依頼し、通知を受け取れます。コードは送信しません |
 
 ## クイックスタート
 
-必要なもの: Docker、インターネット接続（初回のイメージ作成時）、20 GB の空きディスク、OpenAI 互換のモデルサーバー
+必要なもの: Docker、インターネット接続（初回のイメージ作成時）、20 GB の空きディスク、接続する AI 1 つ以上（ローカル AI または外部サービスの API キー）
 
 ```bash
 git clone https://github.com/essetest/teamcode.git
@@ -36,9 +36,10 @@ scripts/pc-setup.sh
 ```
 
 - Windows では WSL のターミナル、Mac ではターミナルで実行します。インストール先は `~/teamcode` です
+- 最後に使用する AI を選びます。後から変更する場合は `~/teamcode/teamcode.sh ai` を実行します
 - ブラウザーで `http://127.0.0.1:18000` を開きます。API キーは `~/teamcode/teamcode.sh key` で確認できます
 - VS Code に `vscode-extension/team-code-<バージョン>.vsix` をインストールし、F1 → `Team Code: 서버 연결`（サーバー接続）を実行します
-- モデルサーバーの準備と詳しい手順は[インストールマニュアル](docs/ja/install.md)を参照してください
+- AI ごとの接続方法は[インストールマニュアル 6 章](docs/ja/install.md#6-ai-の接続必須)、すべての手順は[インストールマニュアル](docs/ja/install.md)を参照してください
 
 モデルなしでテストだけを試す場合: `scripts/build-images.sh sandbox` → `scripts/dev.sh setup` → `scripts/dev.sh test`
 
@@ -54,6 +55,7 @@ sudo deploy/teamcode.sh setup --vpn 10.8.0.0/24 --bind 10.8.0.1 --name teamcode.
 sudo deploy/teamcode.sh setup --access direct --name teamcode.example.com --allow 203.0.113.0/24
 
 /srv/teamcode/teamcode.sh up
+/srv/teamcode/teamcode.sh ai      # 使用する AI を選択
 ```
 
 - 2 つの setup コマンドはどちらか一方だけを実行します。後から変更するには `teamcode.sh access` を使います
@@ -75,7 +77,8 @@ sudo deploy/teamcode.sh setup --access direct --name teamcode.example.com --allo
 
 - 画面、コマンドの出力、AI への指示文は韓国語のみです
 - サーバーの自動検証は Maven を使う Java のみに対応しています。VS Code のチャット作業には言語の制限がありません
-- OpenRouter、OpenAI、Anthropic、Gemini、Telegram、Slack、Mattermost、Claude Code、Codex は、モックサーバーまたは接続仕様でのみテストしています。実際のサービスでは未確認です
+- Ollama との接続は、CPU 上の小さなモデルでテストしました
+- LM Studio、vLLM、OpenRouter、OpenAI、Anthropic、Gemini、Telegram、Slack、Mattermost、Claude Code、Codex は、モックサーバーまたは接続仕様でのみテストしています。実際のサービスでは未確認です
 - ノウハウの効果は小さなサンプルリポジトリでのみ確認しています。実際の業務での効果は[測定機能](docs/ja/admin.md#6-効果の測定)で確認してください
 - セキュアコーディングの助言は、ルールで見つけられる弱点だけを確認します。公式のセキュリティ診断や人のレビューの代わりにはなりません
 - 秘密情報のマスキングは既知の形式だけを検出します。リポジトリ内のパスワードは事前に削除してください

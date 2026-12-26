@@ -13,8 +13,8 @@ export class ChatPanel implements vscode.WebviewViewProvider {
   private history: unknown[] = [];
   constructor(private readonly ext: vscode.Uri, private readonly agent: Agent) {
     agent.onUi(e => {
-      if (e.type === "reset") this.history = this.history.filter(x => (x as UiEvent).type === "duty");
-      if (e.type === "duty") this.history = this.history.filter(x => (x as UiEvent).type !== "duty");
+      if (e.type === "reset") this.history = this.history.filter(x => ["duty", "ai", "store", "model"].includes((x as UiEvent).type));
+      if (["duty", "ai", "store", "model"].includes(e.type)) this.history = this.history.filter(x => (x as UiEvent).type !== e.type);
       if (e.type !== "thinking") this.history.push(e);
       this.post(e);
     });
@@ -29,7 +29,7 @@ export class ChatPanel implements vscode.WebviewViewProvider {
     v.webview.html = `<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${v.webview.cspSource}; script-src 'nonce-${nonce}'">
 <meta name="viewport" content="width=device-width"><link rel="stylesheet" href="${at("chat.css")}"></head><body>
-<header><span id="duty" role="status" hidden></span><span id="status" role="status"></span><button id="model" title="모델 선택" hidden></button></header><main id="log" aria-live="polite"></main>
+<header><span id="duty" role="status" hidden></span><span id="status" role="status"></span><button id="model" title="모델 선택" hidden></button><span id="ai" role="status" hidden></span></header><main id="log" aria-live="polite"></main>
 <footer><div id="context"></div><textarea id="input" rows="3" aria-label="지시 입력" placeholder="질문 또는 수정할 내용 입력"></textarea>
 <div class="row"><span class="hint">Enter 보내기 · Shift+Enter 줄바꿈</span><button id="send">보내기</button></div></footer>
 <script nonce="${nonce}" src="${at("chat.js")}"></script></body></html>`;
@@ -61,6 +61,7 @@ export class ChatPanel implements vscode.WebviewViewProvider {
       case "ask": await this.agent.ask(String(m.text), here().prompt); return;
       case "stop": this.agent.stop(); return;
       case "connect": await vscode.commands.executeCommand("teamcode.connect"); return;
+      case "ai": await vscode.commands.executeCommand("teamcode.ai"); return;
       case "model": await vscode.commands.executeCommand("teamcode.model"); return;
       case "impact": await this.agent.impact(sid); return;
       case "diff": await this.agent.edits.open(id); return;

@@ -21,13 +21,13 @@ An AI development environment that keeps your team's know-how, even when you cha
 | AI teammates | The server, a VS Code window or an external AI program (Claude Code, Codex, OpenCode) can work as a team member. Verification and human approval are required |
 | Secure Coding advice | Points out security weaknesses and how to fix them while people and AI write code. Works without the internet or a model. High-level weaknesses from AI are stopped at submission |
 | Isolated verification | Build, tests, mutation testing and static analysis in containers without network access (Java with Maven) |
-| Models | Local models through llama.cpp and similar servers, OpenRouter, OpenAI, Anthropic and Gemini. Sending data outside is off by default |
+| AI connections | Choose local AI (llama.cpp, Ollama, LM Studio, vLLM), cloud AI (Claude, OpenAI, Gemini), OpenRouter or any OpenAI-compatible API. The main AI and each AI teammate can use different ones. Sending data outside is off by default |
 | Connection modes | VPN only (default) or direct access over HTTPS |
 | Messengers | Assign work and get notifications in Telegram, Slack or Mattermost. Code is never sent |
 
 ## Quick start
 
-You need Docker, internet access for the first image build, 20 GB of free disk space and an OpenAI-compatible model server.
+You need Docker, internet access for the first image build, 20 GB of free disk space and at least one AI to connect (a local AI, or an API key for an external service).
 
 ```bash
 git clone https://github.com/essetest/teamcode.git
@@ -36,9 +36,10 @@ scripts/pc-setup.sh
 ```
 
 - Run it in a WSL terminal on Windows, or in Terminal on a Mac. It installs to `~/teamcode`
+- The last step asks which AI to use. To change it later: `~/teamcode/teamcode.sh ai`
 - Open `http://127.0.0.1:18000`. Show your API key with `~/teamcode/teamcode.sh key`
 - Install `vscode-extension/team-code-<version>.vsix` in VS Code, press F1 and run `Team Code: 서버 연결` (Connect to server)
-- For the model server and the full steps, see the [installation manual](docs/en/install.md)
+- To connect each kind of AI, see [section 6 of the installation manual](docs/en/install.md#6-connect-an-ai-required). For all steps, see the [installation manual](docs/en/install.md)
 
 To try the test suite without a model: `scripts/build-images.sh sandbox`, then `scripts/dev.sh setup`, then `scripts/dev.sh test`.
 
@@ -54,6 +55,7 @@ sudo deploy/teamcode.sh setup --vpn 10.8.0.0/24 --bind 10.8.0.1 --name teamcode.
 sudo deploy/teamcode.sh setup --access direct --name teamcode.example.com --allow 203.0.113.0/24
 
 /srv/teamcode/teamcode.sh up
+/srv/teamcode/teamcode.sh ai      # choose an AI
 ```
 
 - Run only one of the two setup commands. Change the mode later with `teamcode.sh access`
@@ -75,7 +77,8 @@ TeamCode is an early version (0.1.x). Test it yourself before relying on it in p
 
 - The interface, command output and AI prompts are in Korean only
 - Automatic verification on the server supports Java with Maven only. Chat work in VS Code has no language restriction
-- OpenRouter, OpenAI, Anthropic, Gemini, Telegram, Slack, Mattermost, Claude Code and Codex have been tested against mock servers or the protocol only, not the real services
+- The connection to Ollama was tested with a small model on a CPU
+- LM Studio, vLLM, OpenRouter, OpenAI, Anthropic, Gemini, Telegram, Slack, Mattermost, Claude Code and Codex have been tested against mock servers or the protocol only, not the real services
 - The effect of know-how has been confirmed only on a small sample repository. Use the [measurement tools](docs/en/admin.md#6-measuring-the-effect) to check it on your own work
 - Secure Coding advice only finds weaknesses that rules can detect. It does not replace an official assessment or human review
 - Secret masking detects known formats only. Remove passwords from your repositories first

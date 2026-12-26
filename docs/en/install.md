@@ -39,7 +39,9 @@ scripts/pc-setup.sh --embed
 - On Windows, run it in a WSL Ubuntu terminal. On a Mac, run it in Terminal
 - `--embed` downloads the semantic search model (635 MB) and turns it on. You can add it later with the same command
 - The script builds the images, creates the settings, starts TeamCode and checks the connection. Running it again keeps your settings and know-how
-- `모델 서버: 연결 안 됨` (model server: not connected) is normal until you start the model server
+- At the end it asks `어떤 AI 에 연결할까요?` (Which AI do you want to connect?). Choose one as described in [section 6](#6-connect-an-ai-required)
+- If you use the model server in 2.2 or 2.3, press Enter to skip the menu and then start the model server. Until then, `메인 AI: 연결 안 됨` (main AI: not connected) is normal
+- If you only use Ollama, LM Studio, cloud AI or OpenRouter, skip 2.2 to 2.4
 - To apply source changes: `scripts/pc-setup.sh --rebuild`
 - If port 18000 is in use: `TEAMCODE_PORT=<other port> scripts/pc-setup.sh`
 
@@ -57,7 +59,8 @@ $Model   = "D:\models\Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf"
 3. Double-click `start-teamcode.cmd`. It starts the model server and the containers, copies the API key to the clipboard and opens the web interface
 4. To stop, use `stop-teamcode.cmd`
 
-`settings.ps1` lists everything you can set.
+- `settings.ps1` lists everything you can set
+- If the main AI and every AI teammate use another AI, only TeamCode starts and the model server stays off
 
 ### 2.3 Start with the model server: Mac
 
@@ -71,9 +74,9 @@ $Model   = "D:\models\Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf"
 - Run the commands in Terminal. To double-click them in Finder, you have to allow them in the macOS security settings
 - LoRA is not supported on a Mac
 
-### 2.4 Use a model server you already run
+### 2.4 Use a model server you already run as the default
 
-Any server with an OpenAI-compatible API and a `/health` address works. Set it when you first install.
+This works only for servers with a `/health` address, such as llama-server. For Ollama, LM Studio or vLLM, use number 2 in [6.1](#61-choose-a-service). Set it when you first install.
 
 ```bash
 TEAMCODE_LLM_URL=http://<address>:<port> TEAMCODE_LLM_KEY=<key> scripts/pc-setup.sh
@@ -84,9 +87,10 @@ TEAMCODE_LLM_URL=http://<address>:<port> TEAMCODE_LLM_KEY=<key> scripts/pc-setup
 
 ### 2.5 Connect VS Code
 
-1. Extensions view → `...` → Install from VSIX → `vscode-extension/team-code-0.1.5.vsix`
+1. Extensions view → `...` → Install from VSIX → `vscode-extension/team-code-0.1.6.vsix`
 2. F1 → `Team Code: 서버 연결` (Connect to server) → `http://127.0.0.1:18000` → enter the API key
-3. Show the API key with `~/teamcode/teamcode.sh key`
+3. Show the API key with `~/teamcode/teamcode.sh key`. This is the key for TeamCode, not for an AI service
+4. If a message says that the main AI is not connected, choose `AI 연결 설정` (AI connection settings)
 
 - If you open folders in WSL, repeat step 1 in the WSL window
 - On your first question, the extension downloads the OpenCode program from this server
@@ -122,7 +126,8 @@ Start and check
 
 ```bash
 /srv/teamcode/teamcode.sh up
-/srv/teamcode/teamcode.sh status
+/srv/teamcode/teamcode.sh ai          # choose an AI (required). See section 6
+/srv/teamcode/teamcode.sh status      # check for 메인 AI: 연결됨
 /srv/teamcode/teamcode.sh key
 ```
 
@@ -154,7 +159,7 @@ To change the first two, set `TEAMCODE_PORT` and `TEAMCODE_IDE_PORT` in the setu
 
 | Path | Contents | Back up |
 | --- | --- | --- |
-| `.env`, `secrets.env` | Connection mode, database password, external AI keys, messenger tokens | Required |
+| `.env`, `secrets.env` | Connection mode, database password, the encryption key for AI service keys, messenger tokens | Required |
 | `config/site.yaml` | Settings that differ from the defaults | Required |
 | `key` | API key of the first administrator | Required |
 | `tls/` | Certificate and private key | Required |
@@ -222,9 +227,130 @@ docker restart teamcode-proxy-1
 - With your organization's own CA, add the CA to the trust list on each developer's PC and restart VS Code
 - TeamCode does not renew public certificates. Run the two lines above as the post-renewal command of your renewal tool
 
-## 6. Connect a model
+## 6. Connect an AI (required)
 
-### 6.1 Local models
+- Without an AI connection, questions, edits and AI teammate tasks all fail
+- You register a connection once, on the server. The web interface, VS Code, the command line and AI teammates all use it
+- To check, run `teamcode.sh status` and look for `메인 AI: 연결됨` (main AI: connected)
+
+### 6.1 Choose a service
+
+Run this on the machine where the server is installed. The PC installer shows the same menu as its last step.
+
+```bash
+teamcode.sh ai
+```
+
+| No. | Service | What you need | Data sent outside |
+| --- | --- | --- | --- |
+| 1 | Local AI installed on this server (the default model server) | The model server in [6.6](#66-the-default-model-server) running | No |
+| 2 | Another local AI: Ollama, LM Studio, vLLM, llama.cpp or an in-house AI server | Its address. See [6.2](#62-prepare-a-local-ai) | No |
+| 3 | Cloud AI: Claude, OpenAI or Gemini | An API key. See [6.3](#63-cloud-ai-openrouter-and-openai-compatible-apis) | Yes |
+| 4 | OpenRouter | An API key | Yes |
+| 5 | Any other OpenAI-compatible API | An `https` address and an API key | Yes |
+
+After you choose a number:
+
+1. Choose the service, then enter its address and API key. The key is not shown while you type
+2. Choose a model from the list the service returns. Enter a number, or a word to search for
+3. TeamCode tests the model by asking for a reply and a tool call. A model that cannot call tools can answer questions, but edits may fail
+4. Choose who uses it: the main AI or an AI teammate
+5. For an external service, choose the repositories it may receive
+
+- If you press Enter without choosing a model, only the connection is saved. You can choose the model later in the web interface, in VS Code or with `teamcode.sh ai`
+- If the main AI is not connected, the web interface opens the `AI 연결` (AI connections) screen right after you sign in
+
+### 6.2 Prepare a local AI
+
+| Program | Address | How to run it |
+| --- | --- | --- |
+| Ollama | `http://localhost:11434/v1` | Set a context length of at least 64000: `OLLAMA_CONTEXT_LENGTH=64000 ollama serve`. The default depends on GPU memory and can be as low as 4096, which is too small for coding |
+| LM Studio | `http://localhost:1234/v1` | Start the server on the Developer screen. Set the context length when you load the model |
+| vLLM | `http://localhost:8000/v1` | `--enable-auto-tool-choice --tool-call-parser <value for your model>` |
+| llama.cpp | `http://localhost:8080/v1` | `llama-server --jinja -c <context length>` |
+| In-house AI server | `http://<address>:<port>/v1` | Must support the OpenAI-compatible API and tool calls |
+
+- `localhost` means the machine where the TeamCode server is installed, not a developer's PC
+- On a Linux server, TeamCode connects from a container, so the model program must listen on more than `127.0.0.1`. For example, use `OLLAMA_HOST=0.0.0.0` or `--host 0.0.0.0`, and block outside access with a firewall
+- Docker Desktop on Windows and Mac can also reach programs that listen on `127.0.0.1`
+- For a model server on another machine, enter its address on the internal network
+- TeamCode refuses a public IP address for a local AI. If your organization uses a public range internally, add it to `config/site.yaml` and run `teamcode.sh up`
+
+```yaml
+external:
+  internal_networks: [203.0.113.0/24]
+```
+
+### 6.3 Cloud AI, OpenRouter and OpenAI-compatible APIs
+
+Nothing is sent outside by default. If you choose 3, 4 or 5 in `teamcode.sh ai`, it first asks whether to allow external services.
+
+```bash
+teamcode.sh external          # current state
+teamcode.sh external on       # allow. Only the server administrator can do this
+teamcode.sh external off      # block again. Connections are kept but cannot be used
+```
+
+| Service | Where to get an API key |
+| --- | --- |
+| Claude | platform.claude.com |
+| OpenAI | platform.openai.com |
+| Gemini | aistudio.google.com |
+| OpenRouter | openrouter.ai |
+
+You choose what each connection may receive. The AI cannot be used in a repository you have not allowed.
+
+| Target | Web: `AI 연결` → the connection → `외부 전송 허용 범위` (allowed transfers) | Command |
+| --- | --- | --- |
+| Repositories in a project | Choose the project | `teamcode.sh ai allow <connection> --projects <project>` |
+| Other repositories and personal folders | `프로젝트에 속하지 않은 저장소와 개인 폴더` | `teamcode.sh ai allow <connection> --others on` |
+
+- Instructions, code, know-how and rules from the allowed repositories are sent to the service
+- Controls: passwords and keys are masked, requests with the phrases you specify are blocked, each user has a daily limit, and every transfer is logged (`외부 전송` in the web interface)
+- The server needs internet access. On a closed network, use only 1 and 2
+
+### 6.4 The main AI and the AI for each teammate
+
+| Who | Used for | If you do not set it |
+| --- | --- | --- |
+| Main AI | Questions, VS Code chat and tasks with no assignee | The default model server |
+| AI teammate (runs on the server or works in VS Code) | Tasks assigned to that teammate | Same as the main AI |
+| AI teammate (external AI program) | Claude Code, Codex and similar programs do the work themselves | Choose it in that program |
+
+| Where | How |
+| --- | --- |
+| Web | `AI 연결` → `변경` (Change) next to the main AI or a teammate |
+| VS Code | F1 → `Team Code: AI 연결 설정` (AI connection settings) |
+| Command line | The commands below |
+
+```bash
+teamcode.sh ai status                                     # who uses which AI
+teamcode.sh ai add ollama --no-key                        # register a connection. Names: teamcode.sh ai services
+teamcode.sh ai add openrouter                             # asks for the key
+teamcode.sh ai models openrouter <word to search for>
+teamcode.sh ai test openrouter <model>
+teamcode.sh ai use main ollama <model> --context 64000
+teamcode.sh ai use <AI teammate> openrouter <model>
+teamcode.sh ai use <AI teammate> main                     # same as the main AI again
+teamcode.sh ai use main local                             # back to the default model server
+teamcode.sh ai remove openrouter
+```
+
+- Only administrators can change connections. Other users can only see the status
+- `--context` is the maximum number of input tokens. If it is larger than the real context length of the model server, long tasks fail. It is filled in automatically when the service reports it
+- To add a model that developers can choose in VS Code: `teamcode.sh ai use offer <connection> <model>`
+- From the command line on a developer's PC: `teamcode login <server address>`, then `teamcode ai`
+
+### 6.5 How keys are stored
+
+- API keys are encrypted in the server database. They are never stored on developers' PCs or in VS Code
+- The encryption key is `TEAMCODE_SECRET_KEY` in `secrets.env`. `teamcode.sh up` creates it. If you change or delete it, you have to enter every API key again
+- To change a key, choose the connection under `AI 연결` in the web interface, or run `teamcode.sh ai edit <connection> --key`
+- Writing keys such as `OPENROUTER_API_KEY` directly in `secrets.env` still works
+
+### 6.6 The default model server
+
+This is the model server that menu item 1 uses. You set its address during installation and can change it in `.env`.
 
 | Method | Settings |
 | --- | --- |
@@ -247,28 +373,18 @@ Tested models
 
 The server default is Qwen3.8-27B-UD-Q4_K_M.gguf from unsloth/Qwen3.8-27B-GGUF. It has not been tested on a real GPU yet.
 
-### 6.2 External AI services (optional)
+### 6.7 Connection problems
 
-Nothing is sent outside by default. You have to do all three steps to connect a service.
-
-1. Enter the keys you need in `secrets.env`: `OPENROUTER_API_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` or `GEMINI_API_KEY`
-2. Add this to `config/site.yaml` and run `teamcode.sh up`
-
-```yaml
-external:
-  enabled: true
-  default_allow: [openrouter]     # only to allow it for repositories without a project and for personal folders too
-```
-
-3. Register the model and allow it for a project
-
-```bash
-teamcode.sh admin version-add <display name> --base <model name at the service> --provider openrouter --context 200000 --offer
-teamcode.sh admin project-set <project> --repos <repository1> <repository2> --allow-external openrouter
-```
-
-- The code, know-how and rules for each request are sent to the service
-- Controls: passwords and keys are masked, requests with the phrases you specify are blocked, each user has a daily limit, and every transfer is logged
+| Message | What to do |
+| --- | --- |
+| `메인 AI: 연결 안 됨` (main AI not connected) | Choose a service with `teamcode.sh ai`. If you use the default model server, check `teamcode.sh logs llm`. On Windows, see `state\llama.err.log`. On a Mac, see `~/teamcode/mac/state/omlx.log`. If memory is short, reduce `SLOTS` or `CTX` |
+| `접속 실패` (cannot connect) | Check that the model program is running and that the port and `/v1` are right. On Linux, check that it listens on `0.0.0.0` |
+| `도구 호출 안 됨` (no tool calls) | Check how you run the program (6.2), or choose a model that supports tool calls |
+| Response 401 or 403 | Check the API key, the billing status and your access to the model |
+| `외부 AI 연결이 꺼져 있음` (external AI is off) | `teamcode.sh external on` |
+| `사용할 수 없는 저장소` (repositories that cannot use it) | Add the project to the allowed transfers of that connection |
+| Context length errors in long tasks | Raise the context length of the model server, or set `--context` to the real value |
+| `키 다시 입력 필요` (enter the key again) | `TEAMCODE_SECRET_KEY` has changed. Enter the key of each connection again |
 
 ## 7. Offline bundle
 
@@ -325,6 +441,9 @@ teamcode.sh rollback --restore-db         # also restore the database from just 
 - If the new version fails to start, the previous version and database are restored automatically
 - `.env` and `config/site.yaml` are kept. A server upgraded from 0.1.0 stays in VPN-only mode
 - Install the new VSIX in VS Code
+- On Windows, copy `scripts/windows` to the Windows side again. `settings.local.ps1` stays as it is
+- Right after upgrading from 0.1.5 or earlier, run `teamcode.sh up` once. It creates the encryption key for AI service keys
+- Before going back to 0.1.5 or earlier, run `teamcode.sh ai use main local`. Older versions cannot use connections registered in the menus
 - Rolling back to a version older than 0.1.0 turns off the AI teammates' access keys automatically
 
 ## 9. Back up and restore
@@ -347,7 +466,7 @@ teamcode.sh restore /backup/teamcode/<date>    # replaces the database and built
 | 403 (direct access) | Check the `--allow` networks. `teamcode.sh logs proxy` shows the caller's address |
 | 502 | `teamcode.sh logs gateway` |
 | Certificate error in VS Code | See [section 5](#5-certificates) |
-| Model server not connected | `teamcode.sh logs llm`. On Windows, see `state\llama.err.log`. On a Mac, see `~/teamcode/mac/state/omlx.log`. If memory is short, reduce `SLOTS` or `CTX` |
+| Main AI not connected, or no reply from the model | [6.7](#67-connection-problems) |
 | Windows: port 18080 is in use | Set another number as `$LlmPort` in `settings.local.ps1`. Use the same number in `TEAMCODE_LLM_URL` in `~/teamcode/.env`, then run `teamcode.sh up` |
 | Windows: the API key was not copied | Unlock the screen and try again, or run `~/teamcode/teamcode.sh key` in WSL |
 | Mac: model returns 404 | Compare `model.name` in `site.yaml` with the model folder name |

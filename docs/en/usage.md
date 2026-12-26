@@ -18,7 +18,8 @@ The interface is in Korean. This manual shows each Korean label with its meaning
 | Create unit tests | Right-click in the file → Team Code → `단위 테스트 만들기` (Create unit tests) |
 | Undo an accepted edit | `반영한 수정 되돌리기` (Revert applied edits) under the proposal |
 | See what a change affects | `변경 영향` (Change impact) under the proposal |
-| Change the model | Click the model name above the chat. Choosing another service starts a new chat |
+| Connect AI services and change the AI of the main AI or a teammate (administrators) | The gear above the chat, `AI 연결 설정` (AI connection settings), or F1 → `Team Code: AI 연결 설정` |
+| Change the model of this chat | Click the model name above the chat. Choosing another service starts a new chat |
 | Propose a team rule | Know-how list → `규칙 등록·제안` (Add or propose a rule) |
 | Share personal know-how | Right-click the entry → `팀 저장소로 공유` (Share to the team repository) |
 | Write down something you know | F1 → `Team Code: 노하우 직접 쓰기` (Write know-how) |
@@ -39,10 +40,14 @@ The interface is in Korean. This manual shows each Korean label with its meaning
 | `질문` (Ask) | Questions answered from the registered repositories |
 | `노하우` (Know-how) | Search cases, correct lessons, handle entries that need review, add and approve rules |
 | `팀원` (Members) | People and AI teammates. Register or stop an AI teammate, reissue its key |
+| `AI 연결` (AI connections) | Register local AI, cloud AI, OpenRouter or an OpenAI-compatible API, choose the AI for the main AI and each teammate, and set allowed transfers |
 | `프로젝트` (Projects) | Modules and owners, know-how flow, effect of know-how, Secure Coding results |
 | `스킬` (Skills) | Approve automatically drafted procedures |
 | `외부 전송` (External transfers) | Log of requests sent to external AI services |
 | `메신저` (Messenger) | Issue a link code, remove a link |
+
+- When you first open it, enter your TeamCode API key. Ask the administrator for it
+- How to connect an AI: [installation manual, section 6](install.md#6-connect-an-ai-required)
 
 ## 3. Assign work
 

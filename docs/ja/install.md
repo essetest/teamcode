@@ -39,7 +39,9 @@ scripts/pc-setup.sh --embed
 - Windows では WSL の Ubuntu ターミナル、Mac ではターミナルで実行します
 - `--embed` を付けると、意味検索用のモデル（635 MB）をダウンロードして有効にします。後から同じコマンドで追加することもできます
 - イメージの作成、設定、起動、接続確認まで自動で行います。繰り返し実行しても、設定とノウハウは保持されます
-- モデルサーバーを起動するまでは、`모델 서버: 연결 안 됨`（モデルサーバー: 未接続）と表示されますが正常です
+- 最後に `어떤 AI 에 연결할까요?`（どの AI に接続しますか?）と表示されます。使用する AI を選んでください。詳細は[6 章](#6-ai-の接続必須)を参照してください
+- 2.2 または 2.3 のモデルサーバーを使う場合は、Enter でメニューを終えてからモデルサーバーを起動します。それまでは `메인 AI: 연결 안 됨`（メイン AI: 未接続）と表示されますが正常です
+- Ollama、LM Studio、クラウド AI、OpenRouter だけを使う場合、2.2 から 2.4 は不要です
 - ソースの変更を反映する場合: `scripts/pc-setup.sh --rebuild`
 - ポート 18000 が使用中の場合: `TEAMCODE_PORT=<別のポート> scripts/pc-setup.sh`
 
@@ -57,7 +59,8 @@ $Model   = "D:\models\Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf"
 3. `start-teamcode.cmd` をダブルクリックします。モデルサーバーとコンテナーが起動し、API キーがクリップボードにコピーされ、Web 画面が開きます
 4. 終了するときは `stop-teamcode.cmd` を使います
 
-設定できる項目は `settings.ps1` で確認できます。
+- 設定できる項目は `settings.ps1` で確認できます
+- メイン AI とすべての AI メンバーが別の AI を使う場合は、モデルサーバーを起動せず TeamCode だけを起動します
 
 ### 2.3 モデルサーバーと一緒に起動する: Mac
 
@@ -71,9 +74,9 @@ $Model   = "D:\models\Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf"
 - ターミナルで実行してください。Finder からダブルクリックで起動するには、macOS のセキュリティ設定で許可が必要です
 - Mac では LoRA を使えません
 
-### 2.4 すでに動いているモデルサーバーを使う
+### 2.4 すでに動いているモデルサーバーを既定として使う
 
-OpenAI 互換の API と `/health` を提供するサーバーであれば使えます。最初のインストール時に指定します。
+llama-server のように `/health` を提供するサーバーだけが対象です。Ollama、LM Studio、vLLM は [6.1](#61-接続するサービスを選ぶ) の 2 番を使ってください。最初のインストール時に指定します。
 
 ```bash
 TEAMCODE_LLM_URL=http://<アドレス>:<ポート> TEAMCODE_LLM_KEY=<キー> scripts/pc-setup.sh
@@ -84,9 +87,10 @@ TEAMCODE_LLM_URL=http://<アドレス>:<ポート> TEAMCODE_LLM_KEY=<キー> scr
 
 ### 2.5 VS Code を接続する
 
-1. 拡張機能ビュー → `...` → VSIX からのインストール → `vscode-extension/team-code-0.1.5.vsix`
+1. 拡張機能ビュー → `...` → VSIX からのインストール → `vscode-extension/team-code-0.1.6.vsix`
 2. F1 → `Team Code: 서버 연결`（サーバー接続） → `http://127.0.0.1:18000` → API キーを入力
-3. API キーは `~/teamcode/teamcode.sh key` で確認できます
+3. API キーは `~/teamcode/teamcode.sh key` で確認できます。AI サービスのキーではなく、TeamCode に接続するためのキーです
+4. メイン AI が接続されていないと表示されたら、`AI 연결 설정`（AI 接続の設定）を選びます
 
 - WSL のフォルダーを開く場合は、WSL のウィンドウでも手順 1 を行ってください
 - 最初の質問のときに、OpenCode の実行ファイルをこのサーバーから自動でダウンロードします
@@ -122,7 +126,8 @@ sudo deploy/teamcode.sh setup --access direct --name teamcode.example.com --allo
 
 ```bash
 /srv/teamcode/teamcode.sh up
-/srv/teamcode/teamcode.sh status
+/srv/teamcode/teamcode.sh ai          # 使用する AI を選択（必須）。6 章を参照
+/srv/teamcode/teamcode.sh status      # 메인 AI: 연결됨 を確認
 /srv/teamcode/teamcode.sh key
 ```
 
@@ -154,7 +159,7 @@ sudo deploy/teamcode.sh setup --access direct --name teamcode.example.com --allo
 
 | パス | 内容 | バックアップ |
 | --- | --- | --- |
-| `.env`、`secrets.env` | 接続方式、DB のパスワード、外部 AI のキー、メッセンジャーのトークン | 必須 |
+| `.env`、`secrets.env` | 接続方式、DB のパスワード、AI サービスのキーを暗号化するキー、メッセンジャーのトークン | 必須 |
 | `config/site.yaml` | 既定値から変更する設定 | 必須 |
 | `key` | 最初の管理者の API キー | 必須 |
 | `tls/` | 証明書と秘密鍵 | 必須 |
@@ -222,9 +227,130 @@ docker restart teamcode-proxy-1
 - 組織独自の CA を使う場合は、開発者の PC の信頼リストに CA を登録し、VS Code を再起動します
 - 公的な証明書の自動更新機能はありません。更新ツールの更新後コマンドに、上の 2 行を登録してください
 
-## 6. モデルの接続
+## 6. AI の接続（必須）
 
-### 6.1 ローカルモデル
+- AI が接続されていないと、質問、コードの修正、AI メンバーの作業はすべて失敗します
+- 接続はサーバーに一度だけ登録します。Web 画面、VS Code、コマンドライン、AI メンバーのすべてで使われます
+- 確認するには `teamcode.sh status` を実行し、`메인 AI: 연결됨`（メイン AI: 接続済み）と表示されることを確かめます
+
+### 6.1 接続するサービスを選ぶ
+
+サーバーをインストールしたマシンで実行します。PC へのインストールでは、最後に同じメニューが自動で表示されます。
+
+```bash
+teamcode.sh ai
+```
+
+| 番号 | サービス | 必要なもの | 外部への送信 |
+| --- | --- | --- | --- |
+| 1 | このサーバーのローカル AI（既定のモデルサーバー） | [6.6](#66-既定のモデルサーバー) のモデルサーバーの起動 | なし |
+| 2 | 別のローカル AI: Ollama、LM Studio、vLLM、llama.cpp、社内の AI サーバー | サーバーのアドレス。[6.2](#62-ローカル-ai-の準備) を参照 | なし |
+| 3 | クラウド AI: Claude、OpenAI、Gemini | API キー。[6.3](#63-クラウド-aiopenrouteropenai-互換-api) を参照 | あり |
+| 4 | OpenRouter | API キー | あり |
+| 5 | その他の OpenAI 互換 API | `https` のアドレスと API キー | あり |
+
+番号を選んだ後の流れは次のとおりです。
+
+1. サービスを選び、アドレスと API キーを入力します。キーは入力中も画面に表示されません
+2. サービスが返す一覧からモデルを選びます。番号または検索する語を入力します
+3. 応答とツール呼び出しを自動でテストします。ツールを呼び出せないモデルでは、質問はできますがコードの修正は失敗することがあります
+4. 使う対象を選びます: メイン AI または AI メンバー
+5. 外部のサービスの場合は、送信を許可するリポジトリを選びます
+
+- モデルを選ばずに Enter を押すと、接続だけが保存されます。モデルは後から Web 画面、VS Code、`teamcode.sh ai` で指定できます
+- メイン AI が接続されていない場合、Web 画面はログイン直後に `AI 연결`（AI 接続）画面を表示します
+
+### 6.2 ローカル AI の準備
+
+| プログラム | アドレス | 起動方法 |
+| --- | --- | --- |
+| Ollama | `http://localhost:11434/v1` | コンテキスト長を 64000 以上にします: `OLLAMA_CONTEXT_LENGTH=64000 ollama serve`。既定値は GPU メモリによって 4096 まで小さくなり、コーディングには足りません |
+| LM Studio | `http://localhost:1234/v1` | Developer 画面でサーバーを起動します。モデルを読み込むときにコンテキスト長を指定します |
+| vLLM | `http://localhost:8000/v1` | `--enable-auto-tool-choice --tool-call-parser <モデルに合う値>` |
+| llama.cpp | `http://localhost:8080/v1` | `llama-server --jinja -c <コンテキスト長>` |
+| 社内の AI サーバー | `http://<アドレス>:<ポート>/v1` | OpenAI 互換 API とツール呼び出しに対応していること |
+
+- `localhost` は TeamCode サーバーをインストールしたマシンを指します。開発者の PC ではありません
+- Linux サーバーではコンテナーから接続するため、モデルのプログラムを `127.0.0.1` 以外でも受け付けるように起動します。例: `OLLAMA_HOST=0.0.0.0`、`--host 0.0.0.0`。外部からの接続はファイアウォールで遮断してください
+- Windows と Mac の Docker Desktop では、`127.0.0.1` で起動したプログラムにも接続できます
+- 別のマシンのモデルサーバーを使う場合は、内部ネットワークのアドレスを入力します
+- ローカル AI として公開 IP アドレスを登録することはできません。組織の内部で使っている公開アドレス帯は `config/site.yaml` に追加し、`teamcode.sh up` を実行します
+
+```yaml
+external:
+  internal_networks: [203.0.113.0/24]
+```
+
+### 6.3 クラウド AI、OpenRouter、OpenAI 互換 API
+
+既定では外部に何も送信しません。`teamcode.sh ai` で 3 から 5 を選ぶと、最初に外部サービスを許可するか確認します。
+
+```bash
+teamcode.sh external          # 現在の状態
+teamcode.sh external on       # 許可。サーバー管理者だけが実行できます
+teamcode.sh external off      # 再び遮断。登録した接続は残りますが、使えなくなります
+```
+
+| サービス | API キーの発行 |
+| --- | --- |
+| Claude | platform.claude.com |
+| OpenAI | platform.openai.com |
+| Gemini | aistudio.google.com |
+| OpenRouter | openrouter.ai |
+
+送信できる範囲は接続ごとに指定します。許可していないリポジトリでは、その AI を使えません。
+
+| 対象 | Web の `AI 연결` → 接続を選択 → `외부 전송 허용 범위`（外部送信の許可範囲） | コマンド |
+| --- | --- | --- |
+| プロジェクトに属するリポジトリ | プロジェクトを選択 | `teamcode.sh ai allow <接続> --projects <プロジェクト>` |
+| その他のリポジトリ、個人フォルダー | `프로젝트에 속하지 않은 저장소와 개인 폴더` | `teamcode.sh ai allow <接続> --others on` |
+
+- 許可したリポジトリの指示、コード、ノウハウ、ルールがサービスに送信されます
+- 制御: パスワードとキーのマスキング、指定した語句を含むリクエストの遮断、ユーザーごとの 1 日の上限、送信記録（Web の `외부 전송`）
+- サーバーからインターネットに接続できる必要があります。閉域網では 1 と 2 だけを使ってください
+
+### 6.4 メイン AI と AI メンバーの AI
+
+| 対象 | 使われる作業 | 指定しない場合 |
+| --- | --- | --- |
+| メイン AI | 質問、VS Code のチャット、担当を決めていない作業 | 既定のモデルサーバー |
+| AI メンバー（サーバー実行、VS Code 勤務） | そのメンバーが担当する作業 | メイン AI と同じ |
+| AI メンバー（外部の AI プログラム） | Claude Code、Codex などが自分で作業 | そのプログラムで選択 |
+
+| 画面 | 場所 |
+| --- | --- |
+| Web | `AI 연결` → メイン AI またはメンバーの横の `변경`（変更） |
+| VS Code | F1 → `Team Code: AI 연결 설정`（AI 接続の設定） |
+| コマンドライン | 次のコマンド |
+
+```bash
+teamcode.sh ai status                                     # 誰がどの AI を使うか
+teamcode.sh ai add ollama --no-key                        # 接続の登録。名前は teamcode.sh ai services で確認
+teamcode.sh ai add openrouter                             # キーは実行後に入力
+teamcode.sh ai models openrouter <検索する語>
+teamcode.sh ai test openrouter <モデル>
+teamcode.sh ai use main ollama <モデル> --context 64000
+teamcode.sh ai use <AI メンバー> openrouter <モデル>
+teamcode.sh ai use <AI メンバー> main                     # メイン AI と同じに戻す
+teamcode.sh ai use main local                             # 既定のモデルサーバーに戻す
+teamcode.sh ai remove openrouter
+```
+
+- 変更できるのは管理者だけです。ほかのユーザーは状態だけを確認できます
+- `--context` は最大入力トークン数です。モデルサーバーの実際のコンテキスト長より大きいと、長い作業でエラーになります。サービスが長さを返す場合は自動で入力されます
+- 開発者が VS Code で選べるモデルを追加する場合: `teamcode.sh ai use offer <接続> <モデル>`
+- 開発者の PC のコマンドラインでは、`teamcode login <サーバーのアドレス>` の後に `teamcode ai` を実行します
+
+### 6.5 キーの保管
+
+- API キーは暗号化してサーバーの DB に保存します。開発者の PC や VS Code には保存しません
+- 暗号化キーは `secrets.env` の `TEAMCODE_SECRET_KEY` で、`teamcode.sh up` が自動で作成します。変更または削除した場合は、登録した API キーをすべて入力し直す必要があります
+- キーを変更するには、Web の `AI 연결` で接続を選ぶか、`teamcode.sh ai edit <接続> --key` を実行します
+- `secrets.env` に `OPENROUTER_API_KEY` などを直接書く従来の方法も引き続き使えます
+
+### 6.6 既定のモデルサーバー
+
+メニューの 1 番が使うモデルサーバーです。アドレスはインストール時に決まり、`.env` で変更できます。
 
 | 方法 | 設定 |
 | --- | --- |
@@ -247,28 +373,18 @@ docker restart teamcode-proxy-1
 
 サーバーの既定のモデルは、unsloth/Qwen3.8-27B-GGUF の Qwen3.8-27B-UD-Q4_K_M.gguf です。実際の GPU ではまだテストしていません。
 
-### 6.2 外部の AI サービス（任意）
+### 6.7 接続の問題
 
-既定では外部に何も送信しません。接続するには、次の 3 つの手順がすべて必要です。
-
-1. `secrets.env` に使用するキーを入力します: `OPENROUTER_API_KEY`、`OPENAI_API_KEY`、`ANTHROPIC_API_KEY`、`GEMINI_API_KEY`
-2. `config/site.yaml` に次の内容を追加し、`teamcode.sh up` を実行します
-
-```yaml
-external:
-  enabled: true
-  default_allow: [openrouter]     # プロジェクト未指定のリポジトリと個人フォルダーにも許可する場合のみ
-```
-
-3. モデルを登録し、プロジェクトごとに許可します
-
-```bash
-teamcode.sh admin version-add <表示名> --base <サービスのモデル名> --provider openrouter --context 200000 --offer
-teamcode.sh admin project-set <プロジェクト> --repos <リポジトリ1> <リポジトリ2> --allow-external openrouter
-```
-
-- リクエストに関係するコード、ノウハウ、ルールがサービスに送信されます
-- 制御: パスワードとキーのマスキング、指定した語句を含むリクエストの遮断、ユーザーごとの 1 日の上限、送信記録
+| 表示 | 対処 |
+| --- | --- |
+| `메인 AI: 연결 안 됨`（メイン AI 未接続） | `teamcode.sh ai` でサービスを選びます。既定のモデルサーバーを使う場合は `teamcode.sh logs llm`、Windows は `state\llama.err.log`、Mac は `~/teamcode/mac/state/omlx.log` を確認します。メモリ不足の場合は `SLOTS` または `CTX` を減らします |
+| `접속 실패`（接続できない） | モデルのプログラムが動いているか、ポートと `/v1` が正しいか、Linux では `0.0.0.0` で起動しているかを確認します |
+| `도구 호출 안 됨`（ツール呼び出し不可） | 6.2 の起動方法を確認するか、ツール呼び出しに対応したモデルに変更します |
+| 応答 401、403 | API キー、サービスの支払い状況、モデルの利用権限を確認します |
+| `외부 AI 연결이 꺼져 있음`（外部 AI が無効） | `teamcode.sh external on` |
+| `사용할 수 없는 저장소`（使えないリポジトリ） | その接続の外部送信の許可範囲にプロジェクトを追加します |
+| 長い作業でコンテキスト長のエラー | モデルサーバーのコンテキスト長を増やすか、`--context` に実際の値を指定します |
+| `키 다시 입력 필요`（キーの再入力が必要） | `TEAMCODE_SECRET_KEY` が変わっています。各接続のキーを入力し直してください |
 
 ## 7. オフラインバンドル
 
@@ -325,6 +441,9 @@ teamcode.sh rollback --restore-db                   # DB もアップグレー�
 - 新しいバージョンの起動に失敗すると、以前のバージョンと DB に自動で戻ります
 - `.env` と `config/site.yaml` は保持されます。0.1.0 からアップグレードしたサーバーは VPN 専用のままです
 - VS Code には新しい VSIX をインストールしてください
+- Windows では `scripts/windows` を Windows 側へもう一度コピーします。`settings.local.ps1` はそのまま使えます
+- 0.1.5 以前からアップグレードした直後に、`teamcode.sh up` を 1 回実行します。AI サービスのキーを暗号化するキーが作成されます
+- 0.1.5 以前に戻す前に、`teamcode.sh ai use main local` を実行します。画面で登録した AI の接続は以前のバージョンでは使えません
 - 0.1.0 より古いバージョンに戻すと、AI メンバーのアクセスキーは自動で無効になります
 
 ## 9. バックアップと復元
@@ -347,7 +466,7 @@ teamcode.sh restore /backup/teamcode/<日付>    # DB と内蔵 Git を置き換
 | 403（直接接続） | `--allow` のネットワークを確認します。接続元のアドレスは `teamcode.sh logs proxy` で確認できます |
 | 502 | `teamcode.sh logs gateway` |
 | VS Code の証明書エラー | [5 章](#5-証明書) |
-| モデルサーバーに接続できない | `teamcode.sh logs llm`。Windows は `state\llama.err.log`、Mac は `~/teamcode/mac/state/omlx.log`。メモリ不足の場合は `SLOTS` または `CTX` を減らします |
+| メイン AI が未接続、モデルの応答がない | [6.7](#67-接続の問題) |
 | Windows: ポート 18080 が使用中 | `settings.local.ps1` の `$LlmPort` を別の番号にします。`~/teamcode/.env` の `TEAMCODE_LLM_URL` も同じ番号に変え、`teamcode.sh up` を実行します |
 | Windows: API キーがコピーされない | 画面ロックを解除してやり直すか、WSL で `~/teamcode/teamcode.sh key` を実行します |
 | Mac: モデルが 404 | `site.yaml` の `model.name` とモデルのフォルダー名を比べます |

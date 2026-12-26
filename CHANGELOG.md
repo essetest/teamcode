@@ -4,6 +4,18 @@
 
 ## English
 
+### 0.1.6 (2026-12-26)
+
+- Added a menu to choose the AI on the server: `teamcode.sh ai`. It offers the default model server, other local AI (Ollama, LM Studio, vLLM, llama.cpp), cloud AI (Claude, OpenAI, Gemini), OpenRouter and any OpenAI-compatible API. The PC installer shows it at the end
+- Added AI connection screens to the web interface and VS Code, and `teamcode ai` and `teamcode login` to the command line. You can register a service, choose a model from its list, test it, and assign it to the main AI or an AI teammate
+- API keys entered in these screens are encrypted on the server. Nothing is sent outside until the server administrator runs `teamcode.sh external on` and you allow a project
+- The web interface, VS Code and `teamcode.sh status` now say when the main AI is not connected and how to connect it
+- The Windows and Mac start tools no longer start the default model server when nobody uses it
+- Fixed: changing the main model retired the previous model even if an AI teammate still used it
+- Fixed: VS Code did not show the "connect to a server" notice when the chat was opened for the first time
+- New section on connecting an AI in the installation manual
+- After upgrading, run `teamcode.sh up` once
+
 ### 0.1.5 (2026-12-26)
 
 - Fixed: when two tasks on the same repository started at the same time, one of them failed
@@ -53,6 +65,18 @@ Security release. Upgrade from 0.1.1 is recommended.
 
 ## 日本語
 
+### 0.1.6（2026-12-26）
+
+- サーバーで使う AI を選ぶメニュー `teamcode.sh ai` を追加しました。既定のモデルサーバー、別のローカル AI（Ollama、LM Studio、vLLM、llama.cpp）、クラウド AI（Claude、OpenAI、Gemini）、OpenRouter、OpenAI 互換 API から選べます。PC へのインストールでは最後に表示されます
+- Web 画面と VS Code に AI 接続の画面を、コマンドラインに `teamcode ai` と `teamcode login` を追加しました。サービスの登録、一覧からのモデルの選択、テスト、メイン AI または AI メンバーへの指定ができます
+- 画面で入力した API キーは、サーバーで暗号化して保存します。サーバー管理者が `teamcode.sh external on` を実行し、プロジェクトを許可するまで、外部には何も送信しません
+- メイン AI が接続されていない場合、Web 画面、VS Code、`teamcode.sh status` に状態と接続方法を表示します
+- Windows と Mac の起動ツールは、既定のモデルサーバーを誰も使わない場合は起動しません
+- 修正: メインのモデルを変更すると、AI メンバーが使っている以前のモデルまで廃止される問題
+- 修正: VS Code でチャットを初めて開いたときに、サーバー接続の案内が表示されない問題
+- インストールマニュアルに AI の接続の章を追加しました
+- アップグレード後に `teamcode.sh up` を 1 回実行してください
+
 ### 0.1.5（2026-12-26）
 
 - 修正: 同じリポジトリの作業が 2 件同時に始まると、1 件が失敗する問題
@@ -101,6 +125,18 @@ Security release. Upgrade from 0.1.1 is recommended.
 - AI メンバー: サーバー、VS Code、MCP 経由
 
 ## 한국어
+
+### 0.1.6 (2026-12-26)
+
+- 서버에서 사용할 AI를 고르는 메뉴 `teamcode.sh ai` 추가. 기본 모델 서버, 다른 로컬 AI(Ollama, LM Studio, vLLM, llama.cpp), 클라우드 AI(Claude, OpenAI, Gemini), OpenRouter, OpenAI 호환 API 중 선택. PC 설치 마지막 단계에서 자동 표시
+- 웹 화면과 VS Code에 AI 연결 화면, 명령줄에 `teamcode ai`와 `teamcode login` 추가. 서비스 등록, 목록에서 모델 선택, 시험, 메인 AI·AI 팀원 지정
+- 화면에서 입력한 API 키는 서버에 암호화해 저장. 서버 관리자가 `teamcode.sh external on`을 실행하고 프로젝트를 허용하기 전까지 외부 전송 없음
+- 메인 AI가 연결되지 않은 경우 웹 화면, VS Code, `teamcode.sh status`에 상태와 연결 방법 표시
+- Windows·Mac 켜기 도구: 기본 모델 서버를 쓰는 곳이 없으면 켜지 않음
+- 수정: 메인 모델을 바꾸면 AI 팀원이 쓰던 이전 모델까지 폐기되던 문제
+- 수정: VS Code 대화창을 처음 열 때 서버 연결 안내가 표시되지 않던 문제
+- 설치 매뉴얼에 AI 연결 장 추가
+- 업그레이드 후 `teamcode.sh up` 1회 실행
 
 ### 0.1.5 (2026-12-26)
 

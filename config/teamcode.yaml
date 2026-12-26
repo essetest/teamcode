@@ -23,12 +23,13 @@ client:                              # VS Code 확장
   blocked: []                        # 추가 차단 파일 이름 양식. 예: ["*.jks", "secret-*"]
 
 external:                            # 외부 AI 서비스. 폐쇄망 설치: 아래 값 그대로 유지
-  enabled: false                     # true: 외부 연결 허용. 이 파일을 고칠 수 있는 서버 관리자만 변경 가능
+  enabled: ${TEAMCODE_EXTERNAL}      # 외부 연결 허용. 서버 관리자만 변경 가능: teamcode.sh external on|off (기본값 off)
+  internal_networks: []              # 사내 AI 서버로 인정할 추가 대역. 사설 대역은 항상 포함. 예: ["203.0.113.0/24"]
   default_allow: []                  # 프로젝트 미지정 저장소·개인 폴더의 허용 제공자. 예: ["openrouter"]
   daily_tokens_per_user: 5000000     # 사용자 1명의 하루 한도(입력+출력). 0: 제한 없음
   deny_patterns: ["대외비", "(?i)\\bconfidential\\b"]   # 이 문구가 들어간 요청은 외부 전송 차단
 
-providers:                           # 이름은 version-add --provider, project-set --allow-external 에서 사용
+providers:                           # 주소가 정해진 서비스. 키는 AI 연결 화면(웹, VS Code, teamcode.sh ai)에서 등록. 이름은 --provider, --allow-external 에서 사용
   openrouter:
     kind: openai_compatible
     base_url: https://openrouter.ai/api/v1

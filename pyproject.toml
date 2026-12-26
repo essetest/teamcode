@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "teamcode"
-version = "0.1.5"          # 매뉴얼과 같은 번호 사용
+version = "0.1.6"          # 매뉴얼과 같은 번호 사용
 requires-python = ">=3.12"
 description = "Keeps a development team's know-how, even when the AI model changes"
 license = "Apache-2.0"
@@ -12,6 +12,7 @@ license-files = ["LICENSE", "NOTICE", "THIRD-PARTY-NOTICES.md"]
 dependencies = [
   "fastapi>=0.115", "uvicorn>=0.32", "httpx>=0.27", "pydantic>=2.9",
   "psycopg[binary]>=3.2", "psycopg-pool>=3.2", "PyYAML>=6",
+  "cryptography>=44",                    # AI 서비스 키 암호화 보관
   "tree-sitter>=0.23", "tree-sitter-java>=0.23",
 ]
 

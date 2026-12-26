@@ -26,6 +26,7 @@ x-app: &app
     TEAMCODE_LLM_KEY: ${TEAMCODE_LLM_KEY}
     TEAMCODE_EMBED_URL: ${TEAMCODE_EMBED_URL}
     TEAMCODE_RERANK_URL: http://rerank:8080
+    TEAMCODE_EXTERNAL: ${TEAMCODE_EXTERNAL:-off}          # 외부 AI 전송 허용. 변경은 teamcode.sh external
     TEAMCODE_RUNNER: /run/runner/runner.sock
     TEAMCODE_HOST: 0.0.0.0
     TZ: ${TEAMCODE_TZ:-Asia/Seoul}

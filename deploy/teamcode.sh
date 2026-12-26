@@ -6,6 +6,8 @@
 #   access [vpn|direct|local] [옵션은 setup 과 동일]                               접속 방식 확인·변경
 #   up | down | status | logs [서비스] | key                                      시작·중지·상태·기록·관리자 키
 #   url                                                                          접속 주소
+#   ai [명령...]                                                                 AI 연결: 로컬·클라우드·OpenRouter·OpenAI 호환 API 중 선택하는 메뉴. 명령 목록: ai --help
+#   external [on|off]                                                            외부 AI 서비스로의 전송 허용 여부 (기본값 off)
 #   admin <명령...>                                                              관리 명령 (user-add, repo-add 등). 목록: admin --help
 #   add-repo <이름> <Git 주소 또는 이 서버의 폴더> [JDK] [브랜치]                  저장소 등록·갱신 + 색인 + 의존성 수집
 #   git-user <이름>                                                              내부 Git 계정 생성 (프로필 git)
@@ -147,6 +149,8 @@ COMPOSE_PROFILES=$prof
 TEAMCODE_LLM_URL=${TEAMCODE_LLM_URL:-http://llm:8080}
 TEAMCODE_LLM_KEY=${TEAMCODE_LLM_KEY:-$(openssl rand -hex 24)}
 TEAMCODE_EMBED_URL=${TEAMCODE_EMBED_URL:-http://embed:8080}
+# 외부 AI 서비스로의 전송 허용: on | off. 변경은 teamcode.sh external 사용
+TEAMCODE_EXTERNAL=off
 CODE_MODEL=Qwen3.8-27B-UD-Q4_K_M.gguf
 EMBED_MODEL=bge-m3-Q8_0.gguf
 RERANK_MODEL=bge-reranker-v2-m3-Q8_0.gguf
@@ -155,7 +159,7 @@ SLOTS=5
 CTX=327680
 LORA_ARGS=
 EOF
-    printf '# 외부 AI 키. config/site.yaml 의 external.enabled: true 일 때만 사용\nOPENROUTER_API_KEY=\nOPENAI_API_KEY=\nANTHROPIC_API_KEY=\nGEMINI_API_KEY=\n# 메신저 토큰. site.yaml 의 messenger 설정과 함께 사용\nTELEGRAM_BOT_TOKEN=\nSLACK_BOT_TOKEN=\nSLACK_APP_TOKEN=\nMATTERMOST_URL=\nMATTERMOST_TOKEN=\n' > "$H/secrets.env"
+    printf '# 외부 AI 키. 비워 두고 teamcode.sh ai 로 등록하는 방식 권장. teamcode.sh external on 일 때만 사용\nOPENROUTER_API_KEY=\nOPENAI_API_KEY=\nANTHROPIC_API_KEY=\nGEMINI_API_KEY=\n# 메신저 토큰. site.yaml 의 messenger 설정과 함께 사용\nTELEGRAM_BOT_TOKEN=\nSLACK_BOT_TOKEN=\nSLACK_APP_TOKEN=\nMATTERMOST_URL=\nMATTERMOST_TOKEN=\n' > "$H/secrets.env"
     [[ -f $H/config/git-credentials ]] || : > "$H/config/git-credentials")
     if [[ ! -f $H/config/site.yaml ]]; then
       printf '# 이 설치의 설정. 기본값과 다르게 할 항목만 기록 → 업그레이드 후에도 유지\n# 전체 항목과 설명: teamcode.sh admin config-show\nembed:\n  enabled: %s\n' "$([[ ,$prof, == *,embed,* ]] && echo true || echo false)" > "$H/config/site.yaml"
@@ -169,7 +173,11 @@ EOF
   place; have_image "$(cat "$(rel)/VERSION")"
   echo "설정 완료: $H (버전 $(cat "$(rel)/VERSION")). 다음: $H/teamcode.sh up"
 }
+secret_key() {    # 화면에서 등록한 AI 서비스 키를 암호화하는 값. 바꾸면 등록한 키를 모두 다시 입력해야 함
+  grep -q '^TEAMCODE_SECRET_KEY=.' "$H/secrets.env" 2>/dev/null || printf '# AI 서비스 키 보관용 암호화 키. 변경·삭제 금지\nTEAMCODE_SECRET_KEY=%s\n' "$(openssl rand -hex 32)" >> "$H/secrets.env"
+}
 up() {
+  secret_key
   compose up -d --wait --remove-orphans || { status; return 1; }
   if [[ ! -s $H/key ]]; then (umask 077; admin user-add "$(user)" --role admin | sed 's/.*: //' > "$H/key"); fi
   if [[ -n $(compose ps -q git 2>/dev/null) && ! -s $H/config/git-credentials ]]; then git_account teamcode --admin >/dev/null; fi
@@ -187,8 +195,46 @@ status() {
 try: print(u.urlopen("http://127.0.0.1:8000/healthz").read().decode())
 except e.HTTPError as x: print(x.read().decode())' 2>/dev/null || true)
   [[ $h == *'"db":true'* ]] && echo "DB: 정상" || echo "DB: 연결 안 됨"
-  [[ $h == *'"model":true'* ]] && echo "모델 서버: 정상" || echo "모델 서버: 연결 안 됨 ($(env_of TEAMCODE_LLM_URL))"
+  [[ $h == *'"model":true'* ]] && echo "메인 AI: 연결됨" || echo "메인 AI: 연결 안 됨. 사용할 AI 선택: $H/teamcode.sh ai"
   echo "주소: $(url)   관리자 키: $H/key 파일"
+}
+ai() {   # 서버에 설치된 명령줄 도구를 최초 관리자 키로 실행
+  local tty=(); [[ -t 0 && -t 1 ]] || tty=(-T)
+  [[ -s $H/key ]] || die "관리자 키 없음: $H/key. teamcode.sh up 먼저 실행"
+  if (($# == 0)) && [[ -t 0 && -t 1 ]]; then ai_menu; return; fi
+  TEAMCODE_KEY=$(cat "$H/key") compose exec ${tty[@]+"${tty[@]}"} -e TEAMCODE_URL=http://127.0.0.1:8000 -e TEAMCODE_KEY gateway teamcode ai "$@"
+}
+ai_menu() {
+  local n
+  ai status
+  cat <<'EOF'
+
+어떤 AI 에 연결할까요?
+  1) 이 서버에 설치된 로컬 AI (기본 모델 서버)
+  2) 다른 로컬 AI (Ollama, LM Studio, vLLM, llama.cpp, 사내 AI 서버)
+  3) 클라우드 AI (Claude, OpenAI, Gemini)
+  4) OpenRouter
+  5) 그 밖의 OpenAI 호환 API (Open API)
+  Enter) 그만두기 (나중에 teamcode.sh ai 또는 웹 화면의 AI 연결에서 선택)
+EOF
+  read -rp "번호: " n
+  case $n in
+    1) ai setup local ;;
+    2) ai setup onprem ;;
+    3|4|5) if [[ $(env_of TEAMCODE_EXTERNAL) != on ]]; then external on; fi
+      case $n in 3) ai setup cloud ;; 4) ai setup openrouter ;; 5) ai setup compatible ;; esac ;;
+    "") ;;
+    *) die "목록의 번호 입력" ;;
+  esac
+}
+external() {
+  case ${1:-} in
+    "") ;;
+    on) confirm "외부 AI 서비스 사용 허용. 허용한 저장소의 지시, 코드, 노하우가 외부로 전송될 수 있음 (비밀번호·키는 가림 처리, 전송 내용은 기록)"; set_env TEAMCODE_EXTERNAL on; up ;;
+    off) set_env TEAMCODE_EXTERNAL off; up ;;
+    *) die "사용: teamcode.sh external [on|off]" ;;
+  esac
+  admin external-show
 }
 add_repo() {
   local name=${1:?저장소 이름} src=${2:?Git 주소} jdk=${3:-21} branch=${4:-} alias=() remote
@@ -338,7 +384,7 @@ rollback() {
 }
 c=${1:-}; [[ $# -gt 0 ]] && shift
 case $c in
-  setup|access|up|status|backup|restore|upgrade|rollback|admin|url) "$c" "$@" ;;
+  setup|access|up|status|backup|restore|upgrade|rollback|admin|url|ai|external) "$c" "$@" ;;
   down) compose stop ;;                                 # 컨테이너만 중지. 데이터 유지
   logs) compose logs -f --tail 100 "$@" ;;
   key) cat "$H/key" ;;
@@ -347,5 +393,5 @@ case $c in
   ide-add) ide_add "$@" ;;
   ide-off) ide_off "$@" ;;
   git-user) git_account "${1:?사용자 이름}" ;;
-  *) sed -n '3,16p' "$0" | cut -c3-; exit 1 ;;
+  *) sed -n '3,18p' "$0" | cut -c3-; exit 1 ;;
 esac

@@ -38,7 +38,9 @@ scripts/pc-setup.sh --embed
 - Windows: WSL Ubuntu 터미널에서 실행. Mac: 터미널에서 실행
 - `--embed`: 의미 검색 모델(635MB)을 내려받아 사용 설정. 나중에 같은 명령으로 추가 가능
 - 자동 처리: 이미지 생성 → 설정 → 시작 → 접속 확인. 여러 번 실행해도 기존 설정과 노하우 유지
-- `모델 서버: 연결 안 됨` 표시: 모델 서버를 켜기 전까지 정상
+- 마지막에 `어떤 AI 에 연결할까요?` 표시: 사용할 AI 선택. 상세는 [6장 AI 연결](#6-ai-연결-필수)
+- 2.2, 2.3의 모델 서버를 쓰는 경우: Enter로 넘긴 뒤 모델 서버 켜기. 그 전까지 `메인 AI: 연결 안 됨` 표시는 정상
+- 로컬 모델 없이 Ollama, LM Studio, 클라우드 AI, OpenRouter만 쓰는 경우: 2.2~2.4 생략
 - 소스 변경 후 다시 적용: `scripts/pc-setup.sh --rebuild`
 - 18000 포트 사용 중: `TEAMCODE_PORT=<다른 번호> scripts/pc-setup.sh`
 
@@ -57,6 +59,7 @@ $Model   = "D:\models\Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf"
 4. 끄기: `stop-teamcode.cmd`
 
 - 지정 가능한 항목 전체: `settings.ps1`
+- 메인 AI와 AI 팀원이 모두 다른 AI를 쓰면 모델 서버를 켜지 않고 TeamCode만 시작
 
 ### 2.3 모델 서버와 함께 켜기: Mac
 
@@ -70,9 +73,9 @@ $Model   = "D:\models\Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf"
 - 터미널에서 실행. Finder 더블클릭은 macOS 보안 설정에서 허용 필요
 - LoRA 미지원
 
-### 2.4 이미 실행 중인 모델 서버 사용
+### 2.4 이미 실행 중인 모델 서버를 기본 모델 서버로 사용
 
-OpenAI 호환 API와 `/health` 주소를 제공하는 서버면 가능. 최초 설치 때 지정
+llama-server처럼 `/health` 주소를 제공하는 서버만 가능. Ollama, LM Studio, vLLM은 [6.1](#61-연결할-서비스-선택)의 2번 사용. 최초 설치 때 지정
 
 ```bash
 TEAMCODE_LLM_URL=http://<주소>:<포트> TEAMCODE_LLM_KEY=<키> scripts/pc-setup.sh
@@ -83,9 +86,10 @@ TEAMCODE_LLM_URL=http://<주소>:<포트> TEAMCODE_LLM_KEY=<키> scripts/pc-setu
 
 ### 2.5 VS Code 연결
 
-1. 확장 화면 → `...` → VSIX에서 설치 → `vscode-extension/team-code-0.1.5.vsix`
+1. 확장 화면 → `...` → VSIX에서 설치 → `vscode-extension/team-code-0.1.6.vsix`
 2. F1 → `Team Code: 서버 연결` → `http://127.0.0.1:18000` → API 키 입력
-3. API 키 확인: `~/teamcode/teamcode.sh key`
+3. API 키 확인: `~/teamcode/teamcode.sh key`. AI 서비스의 키가 아닌 TeamCode 접속 키
+4. 메인 AI가 연결되지 않았다는 안내가 나오면 `AI 연결 설정` 선택
 
 - WSL 폴더를 여는 경우: WSL 창에서 1번을 한 번 더 실행
 - 첫 질문 때 OpenCode 실행 파일을 이 서버에서 자동으로 내려받음
@@ -121,7 +125,8 @@ sudo deploy/teamcode.sh setup --access direct --name teamcode.example.com --allo
 
 ```bash
 /srv/teamcode/teamcode.sh up
-/srv/teamcode/teamcode.sh status
+/srv/teamcode/teamcode.sh ai          # 사용할 AI 선택 (필수). 6장
+/srv/teamcode/teamcode.sh status      # 메인 AI: 연결됨 확인
 /srv/teamcode/teamcode.sh key
 ```
 
@@ -153,7 +158,7 @@ sudo deploy/teamcode.sh setup --access direct --name teamcode.example.com --allo
 
 | 경로 | 내용 | 백업 |
 | --- | --- | --- |
-| `.env`, `secrets.env` | 접속 방식, DB 암호, 외부 AI 키, 메신저 토큰 | 필수 |
+| `.env`, `secrets.env` | 접속 방식, DB 암호, AI 서비스 키의 암호화 키, 메신저 토큰 | 필수 |
 | `config/site.yaml` | 기본값과 다르게 할 설정 | 필수 |
 | `key` | 최초 관리자 API 키 | 필수 |
 | `tls/` | 인증서와 개인키 | 필수 |
@@ -221,9 +226,130 @@ docker restart teamcode-proxy-1
 - 조직 자체 CA 사용 시: 개발자 PC의 신뢰 목록에 CA 등록 → VS Code 재시작
 - 공인 인증서 자동 갱신 기능 없음. 갱신 도구의 완료 후 명령에 위 두 줄 등록
 
-## 6. 모델 연결
+## 6. AI 연결 (필수)
 
-### 6.1 로컬 모델
+- AI가 연결되지 않으면 질문, 코드 수정, AI 팀원 작업 모두 실패
+- 연결은 서버에 한 번만 등록. 웹, VS Code, 명령줄, AI 팀원에 모두 적용
+- 확인: `teamcode.sh status`의 `메인 AI: 연결됨`
+
+### 6.1 연결할 서비스 선택
+
+서버를 설치한 장비에서 실행. PC 설치는 마지막 단계에서 같은 메뉴가 자동으로 표시됨
+
+```bash
+teamcode.sh ai
+```
+
+| 번호 | 서비스 | 준비할 것 | 외부 전송 |
+| --- | --- | --- | --- |
+| 1 | 이 서버에 설치된 로컬 AI (기본 모델 서버) | [6.6](#66-기본-모델-서버)의 모델 서버 실행 | 없음 |
+| 2 | 다른 로컬 AI: Ollama, LM Studio, vLLM, llama.cpp, 사내 AI 서버 | 서버 주소. [6.2](#62-로컬-ai-준비) | 없음 |
+| 3 | 클라우드 AI: Claude, OpenAI, Gemini | API 키. [6.3](#63-클라우드-ai-openrouter-openai-호환-api) | 있음 |
+| 4 | OpenRouter | API 키 | 있음 |
+| 5 | 그 밖의 OpenAI 호환 API (Open API) | `https` 주소, API 키 | 있음 |
+
+번호를 고른 뒤의 순서
+
+1. 서비스 선택 → 주소와 API 키 입력. 키는 입력해도 화면에 표시되지 않음
+2. 모델 선택. 서비스가 제공하는 목록에서 번호 또는 찾을 단어 입력
+3. 자동 시험: 답변과 도구 호출 확인. 도구 호출이 안 되는 모델은 질문만 가능하고 코드 수정은 실패할 수 있음
+4. 사용할 곳 선택: 메인 AI 또는 AI 팀원
+5. 외부 서비스는 전송을 허용할 저장소 선택
+
+- 모델을 정하지 않고 Enter: 연결만 저장. 나중에 웹 화면, VS Code, `teamcode.sh ai`에서 지정
+- 웹 화면은 메인 AI가 연결되지 않은 경우 접속 직후 `AI 연결` 화면 표시
+
+### 6.2 로컬 AI 준비
+
+| 프로그램 | 주소 | 실행 조건 |
+| --- | --- | --- |
+| Ollama | `http://localhost:11434/v1` | 문맥 길이 64000 이상: `OLLAMA_CONTEXT_LENGTH=64000 ollama serve`. 기본값은 GPU 메모리에 따라 4096까지 작아져 코드 작업에 부족 |
+| LM Studio | `http://localhost:1234/v1` | Developer 화면에서 서버 시작. 모델을 올릴 때 문맥 길이 지정 |
+| vLLM | `http://localhost:8000/v1` | `--enable-auto-tool-choice --tool-call-parser <모델에 맞는 값>` |
+| llama.cpp | `http://localhost:8080/v1` | `llama-server --jinja -c <문맥 길이>` |
+| 사내 AI 서버 | `http://<주소>:<포트>/v1` | OpenAI 호환 API와 도구 호출 지원 |
+
+- `localhost`는 TeamCode 서버를 설치한 장비. 개발자 PC가 아님
+- Linux 서버: 컨테이너에서 접속하므로 모델 프로그램이 `127.0.0.1`이 아닌 주소에서도 받아야 함. 예: `OLLAMA_HOST=0.0.0.0`, `--host 0.0.0.0`. 방화벽으로 외부 접속 차단
+- Windows, Mac의 Docker Desktop: `127.0.0.1`로 실행한 프로그램에도 접속 가능
+- 다른 장비의 모델 서버: 그 장비의 내부망 주소 입력
+- 사내로 등록한 주소가 공인 IP이면 등록 거부. 조직이 내부에서 쓰는 공인 대역은 `config/site.yaml`에 추가 → `teamcode.sh up`
+
+```yaml
+external:
+  internal_networks: [203.0.113.0/24]
+```
+
+### 6.3 클라우드 AI, OpenRouter, OpenAI 호환 API
+
+기본값은 외부 전송 전체 차단. `teamcode.sh ai`에서 3~5번을 고르면 허용 여부를 먼저 확인
+
+```bash
+teamcode.sh external          # 현재 상태
+teamcode.sh external on       # 허용. 서버 관리자만 가능
+teamcode.sh external off      # 다시 차단. 등록한 연결은 유지, 사용만 중지
+```
+
+| 서비스 | API 키 발급 |
+| --- | --- |
+| Claude | platform.claude.com |
+| OpenAI | platform.openai.com |
+| Gemini | aistudio.google.com |
+| OpenRouter | openrouter.ai |
+
+전송 범위: 연결마다 따로 지정. 허용하지 않은 저장소에서는 그 AI 사용 불가
+
+| 대상 | 웹 `AI 연결` → 연결 선택 → 외부 전송 허용 범위 | 명령 |
+| --- | --- | --- |
+| 프로젝트에 속한 저장소 | 프로젝트 선택 | `teamcode.sh ai allow <연결> --projects <프로젝트>` |
+| 그 밖의 저장소, 개인 폴더 | `프로젝트에 속하지 않은 저장소와 개인 폴더` | `teamcode.sh ai allow <연결> --others on` |
+
+- 허용한 저장소의 지시, 코드, 노하우, 규칙이 그 서비스로 전송됨
+- 통제: 비밀번호·키 가림, 지정 문구 포함 시 차단, 사용자별 하루 한도, 전송 기록(웹 `외부 전송`)
+- 서버에서 인터넷 접속 필요. 폐쇄망에서는 1, 2번만 사용
+
+### 6.4 메인 AI와 AI 팀원의 AI
+
+| 구분 | 사용하는 일 | 지정하지 않은 경우 |
+| --- | --- | --- |
+| 메인 AI | 질문, VS Code 대화, 담당을 정하지 않은 작업 | 기본 모델 서버 |
+| AI 팀원 (서버 실행, VS Code 근무) | 그 팀원이 맡은 작업 | 메인 AI와 동일 |
+| AI 팀원 (외부 AI 프로그램) | Claude Code, Codex 등이 직접 수행 | 그 프로그램에서 선택 |
+
+| 화면 | 위치 |
+| --- | --- |
+| 웹 | `AI 연결` → 메인 AI 또는 팀원 옆의 `변경` |
+| VS Code | F1 → `Team Code: AI 연결 설정` |
+| 명령줄 | 아래 명령 |
+
+```bash
+teamcode.sh ai status                                     # 누가 어떤 AI를 쓰는지
+teamcode.sh ai add ollama --no-key                        # 연결 등록. 이름은 teamcode.sh ai services
+teamcode.sh ai add openrouter                             # 키는 실행 후 입력
+teamcode.sh ai models openrouter <찾을 단어>
+teamcode.sh ai test openrouter <모델>
+teamcode.sh ai use main ollama <모델> --context 64000
+teamcode.sh ai use <AI 팀원> openrouter <모델>
+teamcode.sh ai use <AI 팀원> main                         # 메인 AI와 동일하게 복귀
+teamcode.sh ai use main local                             # 기본 모델 서버로 복귀
+teamcode.sh ai remove openrouter
+```
+
+- 변경은 관리자만 가능. 다른 사용자는 상태만 확인
+- `--context`: 최대 입력 토큰. 모델 서버의 실제 문맥 길이보다 크면 긴 작업에서 오류. 목록에 길이를 알려 주는 서비스는 자동 입력
+- 개발자가 VS Code에서 직접 고를 모델 추가: `teamcode.sh ai use offer <연결> <모델>`
+- 개발자 PC의 명령줄: `teamcode login <서버 주소>` → `teamcode ai`
+
+### 6.5 키 보관
+
+- API 키는 서버 DB에 암호화해 저장. 개발자 PC와 VS Code에는 저장하지 않음
+- 암호화 키: `secrets.env`의 `TEAMCODE_SECRET_KEY`. `teamcode.sh up`이 자동 생성. 변경·삭제 시 등록한 API 키를 모두 다시 입력
+- 키 변경: 웹 `AI 연결` → 연결 선택, 또는 `teamcode.sh ai edit <연결> --key`
+- `secrets.env`의 `OPENROUTER_API_KEY` 등에 직접 적는 이전 방식도 계속 사용 가능
+
+### 6.6 기본 모델 서버
+
+메뉴 1번이 사용하는 모델 서버. 주소는 설치할 때 정하며 `.env`에서 변경
 
 | 방식 | 설정 |
 | --- | --- |
@@ -231,7 +357,7 @@ docker restart teamcode-proxy-1
 | 다른 서버의 llama-server | `.env`의 `TEAMCODE_LLM_URL`, `TEAMCODE_LLM_KEY`. `gpu` 제외 |
 | PC의 모델 서버 | [2.2](#22-모델-서버와-함께-켜기-windows)~2.4 |
 
-- `config/site.yaml`의 `model.max_context` = `CTX` ÷ `SLOTS`
+- 문맥 길이: `config/site.yaml`의 `model.max_context` = `CTX` ÷ `SLOTS`
 - 모델별 값: `site.yaml`의 `model` (temperature, top_p, top_k, reasoning_effort, label)
 - 다른 서버의 모델과는 암호화되지 않은 HTTP로 통신. 전용 내부망 사용 또는 TLS 추가 필요
 - 의미 검색 추가: `.env`의 `COMPOSE_PROFILES`에 `embed`, `site.yaml`의 `embed.enabled: true` → `teamcode.sh up` → `teamcode.sh admin index --full`
@@ -246,28 +372,18 @@ docker restart teamcode-proxy-1
 
 - 서버 기본값은 unsloth/Qwen3.8-27B-GGUF의 Qwen3.8-27B-UD-Q4_K_M.gguf. 실제 GPU 시험 전
 
-### 6.2 외부 AI 서비스 (선택)
+### 6.7 연결 문제 해결
 
-기본값은 외부 전송 전체 차단. 아래 3단계를 모두 해야 연결
-
-1. `secrets.env`에 키 입력: `OPENROUTER_API_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY` 중 사용할 것
-2. `config/site.yaml`에 추가 → `teamcode.sh up`
-
-```yaml
-external:
-  enabled: true
-  default_allow: [openrouter]     # 프로젝트 미지정 저장소와 개인 폴더에도 허용할 때만
-```
-
-3. 모델 등록, 프로젝트별 허용
-
-```bash
-teamcode.sh admin version-add <표시 이름> --base <서비스의 모델 이름> --provider openrouter --context 200000 --offer
-teamcode.sh admin project-set <프로젝트> --repos <저장소1> <저장소2> --allow-external openrouter
-```
-
-- 해당 요청의 코드, 노하우, 규칙이 함께 전송됨
-- 통제: 비밀번호·키 가림, 지정 문구 포함 시 차단, 사용자별 하루 한도, 전송 기록
+| 표시 | 조치 |
+| --- | --- |
+| 메인 AI: 연결 안 됨 | `teamcode.sh ai`에서 서비스 선택. 기본 모델 서버를 쓰는 경우 `teamcode.sh logs llm`, Windows는 `state\llama.err.log`, Mac은 `~/teamcode/mac/state/omlx.log`. 메모리 부족 시 `SLOTS`, `CTX` 축소 |
+| 접속 실패 | 모델 프로그램 실행 여부, 주소의 포트와 `/v1`, Linux는 `0.0.0.0`으로 실행했는지 확인 |
+| 도구 호출 안 됨 | 6.2의 실행 조건 확인, 또는 도구 호출을 지원하는 모델로 변경 |
+| 응답 401, 403 | API 키, 서비스의 결제 상태와 모델 사용 권한 확인 |
+| 외부 AI 연결이 꺼져 있음 | `teamcode.sh external on` |
+| 사용할 수 없는 저장소 | 그 연결의 외부 전송 허용 범위에 프로젝트 추가 |
+| 긴 작업에서 문맥 길이 오류 | 모델 서버의 문맥 길이를 늘리거나 `--context`를 실제 값으로 지정 |
+| 키 다시 입력 필요 | `TEAMCODE_SECRET_KEY`가 바뀐 상태. 각 연결의 키 다시 입력 |
 
 ## 7. 폐쇄망용 반입 묶음
 
@@ -324,6 +440,9 @@ teamcode.sh rollback --restore-db       # DB도 업그레이드 직전으로 교
 - 새 버전 시작 실패 시 이전 버전과 DB로 자동 복구
 - `.env`, `config/site.yaml` 유지. 0.1.0에서 올린 서버는 VPN 전용 접속 그대로 유지
 - VS Code 확장은 새 VSIX로 다시 설치
+- Windows: `scripts/windows`를 Windows 쪽 폴더에 다시 복사. `settings.local.ps1`은 그대로 유지
+- 0.1.5 이하에서 올린 직후: `teamcode.sh up` 1회 실행. AI 서비스 키 보관용 암호화 키 생성
+- 0.1.5 이하로 되돌리기 전: `teamcode.sh ai use main local`. 화면에서 등록한 AI 연결은 이전 버전에서 사용 불가
 - 0.1.0보다 낮은 버전으로 되돌리면 AI 팀원의 접속 키 자동 중지
 
 ## 9. 백업과 복구
@@ -346,7 +465,7 @@ teamcode.sh restore /backup/teamcode/<날짜>   # DB와 내부 Git 교체. 실�
 | 403 (일반 접속) | `--allow` 대역 확인. 실제 접속 주소는 `teamcode.sh logs proxy` |
 | 502 | `teamcode.sh logs gateway` |
 | VS Code에서 인증서 오류 | [5장](#5-인증서) |
-| 모델 서버: 연결 안 됨 | `teamcode.sh logs llm`. Windows는 `state\llama.err.log`, Mac은 `~/teamcode/mac/state/omlx.log`. 메모리 부족 시 `SLOTS`, `CTX` 축소 |
+| 메인 AI: 연결 안 됨, 모델 응답 없음 | [6.7](#67-연결-문제-해결) |
 | Windows: 18080 포트 사용 중 | `settings.local.ps1`의 `$LlmPort`를 다른 번호로 변경. `~/teamcode/.env`의 `TEAMCODE_LLM_URL`도 같은 번호로 변경 → `teamcode.sh up` |
 | Windows: API 키 복사 안 됨 | 화면 잠금 해제 후 다시 실행, 또는 WSL에서 `~/teamcode/teamcode.sh key` |
 | Mac: 모델 404 | `site.yaml`의 `model.name`과 모델 폴더 이름 비교 |

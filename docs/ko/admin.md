@@ -87,7 +87,20 @@ teamcode.sh admin ai-set <이름> off       # 중지. on 다시 사용, key 접�
 - `--provider`: 코드가 전달되는 서비스. 사내 모델은 `local`. 실제와 다르면 가림과 전송 기록이 적용되지 않으므로 정확히 입력
 - 접속 키: VS Code 근무와 외부 AI 프로그램만 발급. 1회만 표시
 
-### 4.2 VS Code 근무
+### 4.2 AI 팀원이 사용할 AI
+
+- 지정하지 않으면 메인 AI와 동일. 팀원마다 다른 AI 지정 가능
+- 웹 `AI 연결` → 팀원 옆의 `변경`, VS Code `AI 연결 설정`, 또는 아래 명령
+
+```bash
+teamcode.sh ai use <AI 팀원> <연결> <모델>
+teamcode.sh ai use <AI 팀원> main          # 메인 AI와 동일
+```
+
+- 외부 AI 프로그램 팀원은 그 프로그램에서 선택
+- 연결 등록과 외부 전송 허용: [설치 매뉴얼 6장](install.md#6-ai-연결-필수)
+
+### 4.3 VS Code 근무
 
 1. 저장소를 AI 전용 폴더에 새로 복제
 2. AI 전용 창 열기: `code --user-data-dir <AI 전용 자료 폴더> <복제한 폴더>`
@@ -99,7 +112,7 @@ teamcode.sh admin ai-set <이름> off       # 중지. on 다시 사용, key 접�
 - 실행 가능한 명령: 설정 `teamcode.member.commands`에 적은 것만. 기본은 모두 거부
 - VS Code를 켤 때 자동 시작: 설정 `teamcode.member.autoStart`
 
-### 4.3 외부 AI 프로그램 (MCP)
+### 4.4 외부 AI 프로그램 (MCP)
 
 ```bash
 # Claude Code
@@ -166,6 +179,9 @@ teamcode.sh admin search-eval --file /data/search-team.yaml     # 팀의 실제 
 ## 7. 모델 교체
 
 노하우는 모델 밖의 DB에 글로 저장. 새 모델을 연결하면 바로 사용
+
+- 다른 AI 서비스나 모델로 바로 변경: `teamcode.sh ai` 또는 웹 `AI 연결`. 이전 모델은 삭제하지 않고 보관
+- 기본 모델 서버의 모델을 평가 후 교체하는 경우: 아래 순서
 
 ```bash
 teamcode.sh backup

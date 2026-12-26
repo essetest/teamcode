@@ -87,7 +87,20 @@ teamcode.sh admin ai-set <name> off       # stop. on: use again, key: reissue th
 - `--provider` is the service that receives the code. Use `local` for a model you host. Enter it correctly, because masking and transfer logging depend on it
 - VS Code and external teammates get an access key, which is shown once
 
-### 4.2 Working in VS Code
+### 4.2 The AI a teammate uses
+
+- By default it is the same as the main AI. Each teammate can use a different AI
+- Change it with `변경` (Change) next to the teammate under `AI 연결` in the web interface, with `AI 연결 설정` in VS Code, or with these commands
+
+```bash
+teamcode.sh ai use <AI teammate> <connection> <model>
+teamcode.sh ai use <AI teammate> main          # same as the main AI
+```
+
+- For an external AI program, choose the AI in that program
+- To register connections and allow external transfers, see the [installation manual, section 6](install.md#6-connect-an-ai-required)
+
+### 4.3 Working in VS Code
 
 1. Clone the repository into a new folder reserved for the AI
 2. Open a window for the AI: `code --user-data-dir <data folder for the AI> <cloned folder>`
@@ -99,7 +112,7 @@ teamcode.sh admin ai-set <name> off       # stop. on: use again, key: reissue th
 - It can run only the commands listed in the `teamcode.member.commands` setting. By default, none are allowed
 - To start automatically with VS Code, turn on `teamcode.member.autoStart`
 
-### 4.3 External AI programs (MCP)
+### 4.4 External AI programs (MCP)
 
 ```bash
 # Claude Code
@@ -166,6 +179,9 @@ We recommend semantic search. Adjust the relevance threshold with `search.min_si
 ## 7. Change the model
 
 Know-how is stored as text in a database outside the model, so a new model can use it as soon as you connect it.
+
+- To switch to another AI service or model right away, use `teamcode.sh ai` or `AI 연결` in the web interface. The previous model is kept
+- To evaluate a new model for the default model server before you switch, follow these steps
 
 ```bash
 teamcode.sh backup

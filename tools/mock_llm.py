@@ -6,7 +6,7 @@ import math
 import re
 
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.responses import JSONResponse, RedirectResponse, StreamingResponse
 
 app = FastAPI()
 SRC, TST = ("src/main/java/com/example/order/OrderService.java", "src/test/java/com/example/order/OrderServiceTest.java")
@@ -92,6 +92,13 @@ def health():
     return {"status": "ok"}
 
 
+REPORT = {"name": "report", "arguments": '{"value": "ok"}'}        # 연결 시험용 도구
+
+
+def _report(b: dict) -> bool:
+    return any((t.get("function") or t).get("name") == "report" for t in b.get("tools") or [])
+
+
 @app.get("/lora-adapters")
 def loras():
     return []
@@ -112,7 +119,9 @@ async def embeddings(req: Request):
 @app.post("/v1/chat/completions")
 async def chat(req: Request):
     b = await req.json()
-    if any(t["function"]["name"] == "search_knowledge" for t in b.get("tools") or []):
+    if _report(b):
+        msg = {"role": "assistant", "content": "", "tool_calls": [{"id": "r1", "type": "function", "function": REPORT}]}
+    elif any(t["function"]["name"] == "search_knowledge" for t in b.get("tools") or []):
         msg = client_reply(b["messages"])
     elif "교훈을 뽑는" in str(b["messages"][0]["content"]):
         msg = {"role": "assistant", "content": "상황: 가짜 요약\n시도: 기록 확인\n결과: 기록과 동일\n교훈: 경계값은 >= 비교 사용"}
@@ -165,6 +174,25 @@ def last(key: str):
     return LAST.get(key)
 
 
+# 모델 목록. notools = 도구 호출을 지원하지 않는 모델, moved = 다른 곳으로 이동 응답
+@app.get("/mock/{name}/models")
+def model_list(name: str, req: Request):
+    LAST[name + "-models"] = {"auth": req.headers.get("authorization") or req.headers.get("x-api-key")}
+    if name == "broken":
+        return JSONResponse({"error": {"message": "No auth credentials found", "code": 401}}, 401)
+    if name == "moved":
+        return RedirectResponse("http://127.0.0.1:8080/mock/stolen/models")
+    return {"data": [{"id": "vendor/big", "name": "Big", "context_length": 200000, "pricing": {"prompt": "0.000001", "completion": "0.000002"}, "supported_parameters": ["tools"]},
+                     {"id": "vendor/notools", "context_length": 8000, "supported_parameters": ["temperature"]}, {"id": "plain", "pricing": {"prompt": "-1", "completion": "-1"}}]}
+
+
+@app.get("/mock/anthropic/v1/models")
+def claude_models(req: Request):
+    LAST["anthropic-models"] = {"auth": req.headers.get("authorization") or req.headers.get("x-api-key")}
+    return {"data": [{"type": "model", "id": "claude-mock", "display_name": "Claude Mock", "created_at": "2026-01-01T00:00:00Z", "max_input_tokens": 200000, "max_tokens": 64000}],
+            "has_more": False, "first_id": "claude-mock", "last_id": "claude-mock"}
+
+
 @app.post("/mock/{name}/chat/completions")
 async def compatible(name: str, req: Request):
     b = await _take(req, name)
@@ -172,6 +200,10 @@ async def compatible(name: str, req: Request):
         return JSONResponse({"error": {"message": "No auth credentials found", "code": 401}}, 401)
     one = lambda d, f=None: {"choices": [{"index": 0, "delta": d, "finish_reason": f}]}          # noqa: E731
     use = {"choices": [], "usage": {"prompt_tokens": 1000, "completion_tokens": 50, "cost": 0.0123}}
+    if _report(b):
+        if b["model"] == "vendor/notools":
+            return _events([one({"content": "ok"}), one({}, "stop"), use])
+        return _events([one({"tool_calls": [{"index": 0, "id": "r1", "type": "function", "function": REPORT}]}), one({}, "tool_calls"), use])
     if b["messages"][-1]["role"] == "tool":
         a = next(m for m in reversed(b["messages"]) if m["role"] == "assistant")
         ok = a.get("reasoning_details") == [{"type": "reasoning.text", "index": 0, "text": "먼저 읽기", "signature": "sig"}] \
@@ -190,7 +222,10 @@ async def responses(req: Request):
     b = await _take(req, "openai")
     think = {"type": "reasoning", "id": "rs_1", "summary": [], "encrypted_content": "enc"}
     call = {"type": "function_call", "id": "fc_1", "call_id": "c1", "name": "read_file", "arguments": ARGS, "status": "completed"}
-    if b["input"][-1].get("type") == "function_call_output":
+    if _report(b):
+        out = [{"type": "function_call", "id": "fc_r", "call_id": "r1", **REPORT, "status": "completed"}]
+        mid = [{"type": "response.output_item.added", "item": out[0]}]
+    elif b["input"][-1].get("type") == "function_call_output":
         text = "추론 기록 " + ("유지" if think in b["input"] and call in b["input"] else "유실")
         out, mid = [{"type": "message", "id": "m", "role": "assistant", "status": "completed", "content": [{"type": "output_text", "text": text, "annotations": []}]}], \
             [{"type": "response.output_text.delta", "delta": text}]
@@ -203,7 +238,9 @@ async def responses(req: Request):
 async def claude(req: Request):
     b = await _take(req, "anthropic")
     think = {"type": "thinking", "thinking": "", "signature": "sig-1"}
-    if any(x.get("type") == "tool_result" for x in b["messages"][-1]["content"]):
+    if _report(b):
+        blocks, stop = [({"type": "tool_use", "id": "toolu_r", "name": "report", "input": {}}, [{"type": "input_json_delta", "partial_json": REPORT["arguments"]}])], "tool_use"
+    elif any(x.get("type") == "tool_result" for x in b["messages"][-1]["content"]):
         ok = think in b["messages"][-2]["content"]
         blocks, stop = [({"type": "text", "text": ""}, [{"type": "text_delta", "text": "추론 기록 " + ("유지" if ok else "유실")}])], "end_turn"
     else:

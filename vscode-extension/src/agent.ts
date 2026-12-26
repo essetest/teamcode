@@ -26,6 +26,7 @@ export type UiEvent =
   | { type: "done"; sid: string; error?: string }
   | { type: "result"; sid: string; closed?: Closed; task?: string }
   | { type: "duty"; text: string }
+  | { type: "ai"; text: string }
   | { type: "reset" };
 
 interface Turn { sid: string; seq: number; running: boolean; sent: Set<string>; checked: Set<string>; told: Set<string>; task?: string }

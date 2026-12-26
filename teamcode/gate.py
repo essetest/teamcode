@@ -156,17 +156,19 @@ def effect(off: str, on: str) -> dict:
             "판단": "표본 부족 (30과제 이상 필요)" if n < 30 else "효과 확인" if lo > 0 else "역효과. 노하우 점검 필요" if hi < 0 else "차이 불분명"}
 
 
-def set_stage(version: str, stage: str, actor: str) -> None:
-    """시범(canary)·전체(active) 전환. 다음 요청부터 즉시 적용, 서버 재시작 불필요."""
+def set_stage(version: str, stage: str, actor: str, keep: bool = False) -> None:
+    """시범(canary)·전체(active) 전환. 다음 요청부터 즉시 적용, 서버 재시작 불필요.
+    keep: 직전 모델을 폐기하지 않고 보관. 사용자가 고를 수 있거나 AI 팀원이 쓰는 모델은 항상 보관."""
     v = db.row("SELECT * FROM model_versions WHERE name=%s", version)
     if not v:
         raise ValueError(f"버전 없음: {version}")
-    if providers.is_external(v["provider"]) and not (load().get("external") or {}).get("enabled"):
-        raise ValueError("외부 AI 연결이 꺼져 있음. 설정 파일의 external.enabled 확인")
+    if providers.is_external(v["provider"]) and not providers.enabled():
+        raise ValueError("외부 AI 연결이 꺼져 있음. 서버에서 teamcode.sh external on 실행 필요")
     if v["lora_path"] and Path(v["lora_path"]).name not in llm.loaded_loras(fresh=True):
         raise ValueError(f"모델 서버에 LoRA 미적재: {v['lora_path']}")
     with db.pool().connection() as c:           # 한 트랜잭션: 중간 상태 노출 방지
-        c.execute("UPDATE model_versions SET status='retired' WHERE status=%s OR (status='canary' AND %s='active')", (stage, stage))
+        c.execute("""UPDATE model_versions v SET status=CASE WHEN %s OR offered OR EXISTS (SELECT 1 FROM users WHERE model=v.name AND kind='ai' AND runner<>'mcp')
+                     THEN 'registered' ELSE 'retired' END WHERE status=%s OR (status='canary' AND %s='active')""", (keep, stage, stage))
         c.execute("UPDATE model_versions SET status=%s, approved_by=%s, activated_at=now() WHERE id=%s",
                   (stage, actor, v["id"]))
     db.audit(actor, f"deploy.{stage}", version)
@@ -177,7 +179,7 @@ def register(name: str, base_model: str, lora: str | None, dataset_hash: str | N
     if not re.fullmatch(r"[\w.-]+", name):
         raise ValueError("버전 이름: 영문·숫자·.-_ 만 사용")
     if provider != "local":
-        providers.cfg(provider)                 # 설정 파일에 있는 제공자인지 확인
+        providers.cfg(provider)                 # 등록된 연결인지 확인
         if lora:
             raise ValueError("LoRA 는 로컬 모델 전용")
     db.run("INSERT INTO model_versions(name,base_model,lora_path,dataset_hash,provider,params,offered) VALUES (%s,%s,%s,%s,%s,%s,%s)",

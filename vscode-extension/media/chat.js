@@ -132,6 +132,7 @@ function handle(e) {
   switch (e.type) {
     case "restore": log.replaceChildren(); turns.clear(); empty(); setBusy(false); for (const x of e.events) handle(x); return;
     case "duty": $("duty").hidden = !e.text; $("duty").textContent = e.text; input.disabled = !!e.text; return;
+    case "ai": $("ai").hidden = !e.text; $("ai").replaceChildren(el("span", "bad", e.text), " ", btn("AI 연결 설정", () => send({ type: "ai" }))); return;
     case "context": $("context").textContent = e.text ? `함께 전달: ${e.text}` : "함께 전달하는 파일 없음"; return;
     case "reset": log.replaceChildren(); turns.clear(); empty(); setBusy(false); return;
     case "store": {

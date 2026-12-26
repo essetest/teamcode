@@ -80,4 +80,9 @@ fi
 [[ $(code) == 200 ]] || { echo "웹 화면 접속 실패. 확인: $H/teamcode.sh logs proxy"; exit 1; }
 if ((embed_new)); then echo "기존 노하우·코드의 의미 검색 자료 생성"; "$H/teamcode.sh" admin reembed; "$H/teamcode.sh" admin index --full || echo "  위 저장소를 제외하고 계속"; fi
 if ((mac)); then echo "모델 서버와 함께 켜기: $H/mac/start-teamcode.command (터미널에서 실행)"; fi
+# AI 가 연결되지 않으면 질문과 작업이 모두 실패하므로 설치 직후 선택 안내
+if ! "$H/teamcode.sh" status | grep -q '^메인 AI: 연결됨'; then
+  echo; echo "사용할 AI 연결 필요"
+  if [[ -t 0 && -t 1 ]]; then "$H/teamcode.sh" ai || true; else echo "  $H/teamcode.sh ai 실행 → 로컬 AI, 클라우드 AI, OpenRouter, OpenAI 호환 API 중 선택"; fi
+fi
 echo "설치 완료. 확장 설치 파일: $root/vscode-extension/team-code-$v.vsix"

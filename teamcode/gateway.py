@@ -20,7 +20,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
-from . import client, curate, db, duty, gitops, index, llm, mcp, members, providers, secure, sessions, team
+from . import client, connect, curate, db, duty, gitops, index, llm, mcp, members, providers, secure, sessions, team
 from . import __version__
 from .config import data_path, load, vpn_first
 from .mask import mask, mask_obj
@@ -795,7 +795,7 @@ def _guard(fn, *args, **kw):
     except ValueError as e:
         raise HTTPException(409, str(e)) from e
     except RuntimeError as e:
-        raise HTTPException(502, str(e)[:500]) from e
+        raise HTTPException(e.status if isinstance(e, providers.ProviderError) and e.status == 400 else 502, mask(str(e))[:500]) from e
 
 
 @app.get("/api/me")
@@ -934,6 +934,71 @@ def external_calls(limit: int = 100, u: dict = Depends(user_of)):
                    u["role"] in ("admin", "auditor"), u["id"], u["id"], max(1, min(limit, 500)))
 
 
+# ── AI 연결 ────────────────────────────────────────────
+class ConnectIn(BaseModel):
+    service: str = Field(max_length=40)
+    name: str | None = Field(None, max_length=31)
+    base_url: str | None = Field(None, max_length=500)
+    api_key: str | None = Field(None, max_length=500)
+
+
+class ConnectEdit(BaseModel):
+    base_url: str | None = Field(None, max_length=500)
+    api_key: str | None = Field(None, max_length=500)
+    projects: list[str] | None = Field(None, max_length=1000)
+    allow_default: bool | None = None
+
+
+class TestIn(BaseModel):
+    model: str = Field("", max_length=200)
+
+
+class AssignIn(BaseModel):
+    target: str = Field(min_length=1, max_length=40)
+    connection: str | None = Field(None, max_length=40)
+    model: str = Field("", max_length=200)
+    context: int | None = Field(None, ge=4096, le=100_000_000)
+    effort: Literal["low", "medium", "high", "xhigh", "max"] | None = None
+    offer: bool | None = None
+    price_in: float | None = Field(None, ge=0, le=100_000)
+    price_out: float | None = Field(None, ge=0, le=100_000)
+
+
+@app.get("/api/ai")
+def ai_status(u: dict = Depends(user_of)):
+    return connect.status(u)
+
+
+@app.post("/api/ai/connections", status_code=201)
+def ai_connect(b: ConnectIn, u: dict = Depends(need("admin"))):
+    return _guard(connect.add, u["name"], b.service, b.name, b.base_url, b.api_key)
+
+
+@app.post("/api/ai/connections/{name}")
+def ai_edit(name: str, b: ConnectEdit, u: dict = Depends(need("admin"))):
+    return _guard(connect.edit, u["name"], name, b.base_url, b.api_key, b.projects, b.allow_default)
+
+
+@app.delete("/api/ai/connections/{name}")
+def ai_disconnect(name: str, u: dict = Depends(need("admin"))):
+    return _guard(connect.remove, u["name"], name)
+
+
+@app.get("/api/ai/connections/{name}/models")
+def ai_models(name: str, u: dict = Depends(need("admin"))):
+    return _guard(connect.models, name)
+
+
+@app.post("/api/ai/connections/{name}/test")
+def ai_test(name: str, b: TestIn, u: dict = Depends(need("admin"))):
+    return _guard(connect.test, u, name, b.model.strip())
+
+
+@app.post("/api/ai/assign")
+def ai_assign(b: AssignIn, u: dict = Depends(need("admin"))):
+    return _guard(connect.assign, u["name"], b.target, b.connection, b.model, b.context, b.effort, b.offer, b.price_in, b.price_out)
+
+
 # ── 관리 ───────────────────────────────────────────────
 class DeployIn(BaseModel):
     version: str
@@ -979,7 +1044,7 @@ def health():
         v = db.row("SELECT provider FROM model_versions WHERE status='active'")
         # 외부 모델이 기본값이면 유료 호출 없이 설정 여부만 확인
         out["model"] = httpx.get(f"{load().model.base_url}/health", timeout=3).status_code == 200 if v["provider"] == "local" \
-            else bool(load().external.enabled and providers.cfg(v["provider"]).get("api_key"))
+            else providers.ready(v["provider"])
     except Exception:                           # 상태 점검 전용: 실패 항목은 false 로 표시
         pass
     return JSONResponse(out, 200 if all(out.values()) else 503)

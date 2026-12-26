@@ -105,7 +105,7 @@ def test_register(env):
     assert "책임자" in post(adm, "/api/members", {**body, "sponsor": "없는사람"}, 409)["detail"]
     assert "권한이 없음" in post(adm, "/api/members", {**body, "repos": [env["side"]["name"]]}, 409)["detail"]      # 책임자가 볼 수 없는 저장소
     assert "등록되지 않은 모델" in post(adm, "/api/members", {**body, "model": "없는모델"}, 409)["detail"]
-    assert "없는 제공자" in post(adm, "/api/members", {**body, "runner": "mcp", "provider": "nowhere"}, 409)["detail"]
+    assert "등록되지 않은 AI 연결" in post(adm, "/api/members", {**body, "runner": "mcp", "provider": "nowhere"}, 409)["detail"]
     assert "서비스 지정 필요" in post(adm, "/api/members", {**body, "runner": "mcp"}, 409)["detail"]       # 전달처를 모르는 상태로는 등록 불가
     post(adm, "/api/members", {**body, "name": "띄어 쓴 이름"}, 409)
     assert not db.row("SELECT 1 FROM users WHERE name=%s", body["name"])                     # 거절된 등록은 흔적이 남지 않음

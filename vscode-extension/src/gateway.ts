@@ -86,7 +86,7 @@ export class Gateway {
     if (!r.ok) {
       const text = await r.text();
       let detail = text;
-      try { const d = JSON.parse(text).detail; detail = typeof d === "string" ? d : JSON.stringify(d); } catch { /* JSON 이 아닌 오류 본문 */ }
+      try { const d = JSON.parse(text).detail; detail = Array.isArray(d) ? d.map((x: { loc?: unknown[]; msg: string }) => `${(x.loc ?? []).slice(1).join(".")}: ${x.msg}`).join(", ") : String(d); } catch { /* JSON 이 아닌 오류 본문 */ }
       throw new HttpError(r.status, `서버 응답 ${r.status}: ${(detail || r.statusText).slice(0, 600)}`);
     }
     return r;

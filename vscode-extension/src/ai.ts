@@ -1,0 +1,188 @@
+// AI 연결: 메인 AI 와 AI 팀원이 쓸 AI 서비스 등록·시험·지정. 연결 정보와 키는 서버에만 저장
+import * as vscode from "vscode";
+import { Agent } from "./agent";
+import { Gateway, HttpError } from "./gateway";
+
+interface Used { version: string | null; connection: string; model: string; external: boolean; ready: boolean }
+interface Connection {
+  name: string; title: string; external: boolean; ready: boolean; source: "server" | "screen" | "config"; base_url?: string; key_hint?: string | null; key_error?: boolean;
+  used_by?: string[]; allow_default?: boolean; projects?: string[];
+}
+interface Service { id: string; title: string; group: string; preset?: string; url?: string; external?: boolean; note: string }
+export interface AiStatus {
+  external_enabled: boolean; can_edit: boolean; main: Used & { blocked?: string[] }; connections: Connection[]; services: Service[]; projects: { name: string; repos: string[] }[];
+  members: { id: number; name: string; runner: string; runner_name: string; active: boolean; inherits: boolean; ai: Used | null; blocked?: string[] }[];
+}
+interface AiModel { id: string; title?: string; context?: number; tools?: boolean; price_in?: number; price_out?: number }
+type Item<T> = vscode.QuickPickItem & { v?: T };
+
+const at = (name: string) => `/api/ai/connections/${encodeURIComponent(name)}`;
+const who = (x: Used | null) => x ? `${x.model} · ${x.connection}${x.external ? " · 외부 전송" : ""}${x.ready ? "" : " · 연결 안 됨"}` : "지정한 모델이 폐기됨";
+const OFF = "외부 AI 전송이 꺼져 있음. 서버 관리자가 서버에서 teamcode.sh external on 실행 필요";
+const pick = async <T>(title: string, items: Item<T>[], placeHolder = ""): Promise<T | undefined> =>
+  (await vscode.window.showQuickPick(items, { title, placeHolder, ignoreFocusOut: true, matchOnDescription: true, matchOnDetail: true }))?.v;
+const line = (label: string) => ({ label, kind: vscode.QuickPickItemKind.Separator });
+const input = (title: string, o: vscode.InputBoxOptions = {}) => vscode.window.showInputBox({ title, ignoreFocusOut: true, ...o });
+
+export class Ai {
+  constructor(private readonly gw: Gateway, private readonly agent: Agent) {}
+
+  status(): Promise<AiStatus> { return this.gw.call<AiStatus>("GET", "/api/ai"); }
+
+  /** 메인 AI 가 연결되지 않았으면 대화창 위에 안내. */
+  async check(): Promise<void> {
+    let text = "";
+    if (this.agent.me?.kind === "human") {
+      const s = await this.status().catch(() => undefined);               // 0.1.5 이하 서버에는 없는 기능
+      if (s && !s.main.ready) text = `메인 AI 연결 안 됨: ${s.main.model}${s.can_edit ? "" : ". 관리자에게 AI 연결 요청"}`;
+      else if (s && this.agent.store && !this.agent.store.models.length) text = `이 저장소에서 사용할 수 있는 AI 없음. ${s.main.connection} 로의 전송 허용 필요`;
+    }
+    this.agent.notify({ type: "ai", text });
+  }
+
+  async open(): Promise<void> {
+    let s: AiStatus;
+    try { s = await this.status(); } catch (e) {
+      if (!(e instanceof HttpError && e.status === 404)) throw e;
+      throw new Error("이 서버는 AI 연결 화면을 지원하지 않음. 서버를 0.1.6 이상으로 업그레이드");
+    }
+    if (!s.can_edit) void vscode.window.showInformationMessage("Team Code: AI 연결 변경은 관리자만 가능. 현재 상태만 표시");
+    const items: Item<() => Promise<void>>[] = [line("누가 어떤 AI 를 쓰는지 (선택하면 변경)"),
+      { label: "$(server-process) 메인 AI", description: who(s.main), detail: s.main.blocked?.length ? `외부 전송이 허용되지 않은 저장소: ${s.main.blocked.slice(0, 5).join(", ")}` : undefined, v: () => this.assign(s, "main", "메인 AI") },
+      ...s.members.map(m => ({ label: `$(hubot) ${m.name}`, description: `${m.runner_name}${m.active ? "" : " · 중지"} · ${m.inherits ? "메인 AI 와 동일 · " : ""}${who(m.ai)}`,
+        detail: m.blocked?.length ? `외부 전송이 허용되지 않은 저장소: ${m.blocked.slice(0, 5).join(", ")}` : undefined,
+        v: m.runner === "mcp" ? () => Promise.reject(new Error("외부 AI 프로그램 팀원은 그 프로그램(Claude Code, Codex 등)에서 AI 를 선택")) : () => this.assign(s, m.name, m.name) })),
+      line("연결된 AI 서비스 (선택하면 시험·변경·삭제)"),
+      ...s.connections.map(c => ({ label: `$(${c.external ? "cloud" : "server"}) ${c.title}`, description: `${c.name} · ${c.external ? "외부" : "사내"} · ${c.ready ? "연결 정보 있음" : c.key_error ? "키 다시 입력 필요" : c.external && !s.external_enabled ? "외부 전송 꺼짐" : "연결 안 됨"}`,
+        detail: c.base_url, v: () => this.manage(s, c) })),
+      ...(s.can_edit ? [{ label: "$(add) 새 AI 서비스 연결", description: "로컬 AI, Claude, OpenAI, Gemini, OpenRouter, OpenAI 호환 API", v: () => this.connect(s) }] : [])];
+    const run = await pick("AI 연결", items, s.external_enabled ? "외부 AI 전송: 허용" : "외부 AI 전송: 꺼짐 (사내 AI 만 사용 가능)");
+    if (!run || !s.can_edit) return;
+    await run();
+  }
+
+  /** 서비스 선택 → 주소·키 → 모델 → 시험 → 메인 AI 또는 AI 팀원에 지정. */
+  async connect(s: AiStatus): Promise<void> {
+    const groups = [...new Set(s.services.map(x => x.group))];
+    const x = await pick("연결할 AI 서비스", groups.flatMap(g => [line(g), ...s.services.filter(y => y.group === g).map(y => ({ label: y.title, detail: y.note, v: y }))]) as Item<Service>[]);
+    if (!x) return;
+    const external = !!x.preset || !!x.external, used = new Set(s.connections.map(c => c.name));
+    if (external && !s.external_enabled) throw new Error(OFF);
+    let free = x.id;
+    for (let n = 2; used.has(free); n++) free = `${x.id}-${n}`;
+    const name = await input("연결 이름", { value: free, prompt: "영문 소문자, 숫자, - 사용" });
+    if (!name) return;
+    let base_url: string | undefined;
+    if (!x.preset) {
+      base_url = await input("AI 서버 주소", { value: x.url || (external ? "https://" : "http://"), prompt: "이 PC 가 아니라 TeamCode 서버에서 접속할 수 있는 주소. localhost 는 TeamCode 서버를 설치한 장비" });
+      if (!base_url) return;
+    }
+    const api_key = await this.key(external);
+    if (api_key === undefined) return;
+    const r = await this.gw.call<{ name: string }>("POST", "/api/ai/connections", { service: x.id, name, base_url, api_key });
+    const m = await this.model(r.name);
+    if (!m) { void vscode.window.showInformationMessage("Team Code: 연결 저장 완료. 사용할 모델은 'AI 연결 설정'에서 지정"); return; }
+    if (!await this.test(r.name, m.id, true)) return;
+    const target = await pick("이 AI 를 누가 사용할까요?", [{ label: "메인 AI", description: "질문, 코드 수정, 담당을 정하지 않은 작업", v: "main" },
+      ...s.members.filter(t => t.runner !== "mcp").map(t => ({ label: t.name, description: `AI 팀원 · ${t.runner_name}`, v: t.name }))]);
+    if (!target) return;
+    await this.use(target, r.name, m);
+    if (external) await this.allow(r.name);
+  }
+
+  private key(required: boolean): Thenable<string | undefined> {
+    return input(required ? "API 키" : "API 키 (없으면 빈 값으로 Enter)", { password: true, prompt: "서버에 암호화해 저장. 이 PC 에는 저장하지 않음", validateInput: v => required && !v.trim() ? "API 키 필요" : undefined });
+  }
+
+  private async model(name: string): Promise<AiModel | undefined> {
+    let found: AiModel[] = [], why = "";
+    try {
+      found = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: "Team Code: 모델 목록 확인 중" }, () => this.gw.call<AiModel[]>("GET", `${at(name)}/models`));
+    } catch (e) { why = (e as Error).message; }
+    const direct = { id: "\0" }, note = (m: AiModel) => [m.context ? `입력 ${m.context.toLocaleString()} 토큰` : "", m.tools === false ? "도구 호출 안 됨" : ""].filter(Boolean).join(" · ");
+    const m = await pick<AiModel>("모델 선택", [...found.map(x => ({ label: x.title ?? x.id, description: note(x), v: x })), ...(name === "local" ? [] : [{ label: "$(edit) 모델 이름 직접 입력", v: direct }])], why || `${found.length}개`);
+    if (m !== direct) return m;
+    const id = await input("모델 이름", { prompt: "서비스에 등록된 이름 그대로 입력" });
+    return id?.trim() ? { id: id.trim() } : undefined;
+  }
+
+  /** 답변과 도구 호출 확인. ask: 실패해도 사용할지 확인. 반환: 계속 진행 여부. */
+  private async test(name: string, model: string, ask = false): Promise<boolean> {
+    let text = "", good = false;
+    try {
+      const r = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `Team Code: ${model || name} 시험 중` },
+        () => this.gw.call<{ seconds: number; tools: boolean }>("POST", `${at(name)}/test`, { model }, 200_000));
+      good = r.tools;
+      text = good ? `연결 정상: ${r.seconds}초, 도구 호출 가능` : `답변은 정상(${r.seconds}초), 도구 호출 안 됨. 코드 수정과 작업 처리가 실패할 수 있음`;
+    } catch (e) { text = `시험 실패: ${(e as Error).message}`; }
+    if (good || !ask) { void vscode.window[good ? "showInformationMessage" : "showWarningMessage"](`Team Code: ${text}`); return good; }
+    return await vscode.window.showWarningMessage(text, { modal: true }, "그래도 사용") === "그래도 사용";
+  }
+
+  private async use(target: string, connection: string, m: AiModel): Promise<void> {
+    await this.gw.call("POST", "/api/ai/assign", { target, connection, model: m.id, context: m.context, price_in: m.price_in, price_out: m.price_out });
+    void vscode.window.showInformationMessage(`Team Code: ${target === "main" ? "메인 AI" : target} → ${m.title ?? m.id} (${connection})`);
+    await this.agent.refresh().catch(() => undefined);
+  }
+
+  private async assign(s: AiStatus, target: string, title: string): Promise<void> {
+    const same = "\0same", add = "\0add";
+    const c = await pick(`${title} 가 사용할 AI`, [...(target === "main" ? [] : [{ label: "$(server-process) 메인 AI 와 동일", description: who(s.main), v: same }]),
+      ...s.connections.map(c => ({ label: `$(${c.external ? "cloud" : "server"}) ${c.title}`, description: `${c.name}${c.external && !s.external_enabled ? " · 외부 전송 꺼짐" : ""}`, detail: c.base_url, v: c.name })),
+      { label: "$(add) 새 AI 서비스 연결", v: add }]);
+    if (!c) return;
+    if (c === add) return this.connect(s);
+    if (c === same) {
+      await this.gw.call("POST", "/api/ai/assign", { target });
+      void vscode.window.showInformationMessage(`Team Code: ${title} → 메인 AI 와 동일`);
+      return;
+    }
+    const external = s.connections.find(x => x.name === c)!.external;
+    if (external && !s.external_enabled) throw new Error(OFF);
+    const m = await this.model(c);
+    if (!m || !await this.test(c, m.id, true)) return;
+    await this.use(target, c, m);
+    const now = await this.status(), left = target === "main" ? now.main.blocked : now.members.find(x => x.name === target)?.blocked;
+    const got = now.connections.find(x => x.name === c)!;
+    if (external && (left?.length || !got.allow_default && !got.projects?.length)) await this.allow(c);
+  }
+
+  private async manage(s: AiStatus, c: Connection): Promise<void> {
+    if (c.name === "local") {
+      const run = await pick(c.title, [{ label: "$(beaker) 연결 시험", v: true }, { label: "$(info) 주소 변경 방법", detail: "서버의 .env 에서 TEAMCODE_LLM_URL 변경 → teamcode.sh up", v: false }]);
+      if (run) await this.test("local", "");
+      return;
+    }
+    const run = await pick(`${c.title} (${c.name})`, [
+      { label: "$(beaker) 연결 시험", v: async () => { const m = await this.model(c.name); if (m) await this.test(c.name, m.id); } },
+      { label: "$(key) API 키 변경", description: c.key_hint ? `현재 …${c.key_hint}` : "", v: async () => { const api_key = await this.key(c.external); if (api_key !== undefined) await this.save(c.name, { api_key }); } },
+      ...(c.source === "screen" && !s.services.some(x => x.preset === c.name) && c.base_url ? [{ label: "$(link) 주소 변경", description: c.base_url, v: async () => {
+        const base_url = await input("AI 서버 주소", { value: c.base_url });
+        if (!base_url || base_url === c.base_url) return;
+        const api_key = await this.key(!!c.key_hint);
+        if (api_key !== undefined) await this.save(c.name, { base_url, api_key: api_key || undefined });
+      } }] : []),
+      ...(c.external ? [{ label: "$(shield) 외부 전송 허용 범위", description: [...(c.projects ?? []), c.allow_default ? "그 밖의 저장소" : ""].filter(Boolean).join(", ") || "허용한 곳 없음", v: () => this.allow(c.name) }] : []),
+      ...(c.source === "screen" ? [{ label: "$(trash) 연결 삭제", description: c.used_by?.length ? `사용 중: ${c.used_by.join(", ")}` : "", v: async () => {
+        if (await vscode.window.showWarningMessage(`AI 연결 삭제: ${c.name}`, { modal: true, detail: "저장된 키와 전송 허용도 함께 삭제" }, "삭제") !== "삭제") return;
+        await this.gw.call("DELETE", at(c.name));
+        await this.agent.refresh().catch(() => undefined);
+      } }] : [])] as Item<() => Promise<void>>[]);
+    await run?.();
+  }
+
+  private async save(name: string, body: object): Promise<void> {
+    await this.gw.call("POST", at(name), body);
+    void vscode.window.showInformationMessage(`Team Code: ${name} 변경 완료`);
+    await this.agent.refresh().catch(() => undefined);
+  }
+
+  /** 프로젝트별 외부 전송 허용. 취소하면 변경 없음. */
+  private async allow(name: string): Promise<void> {
+    const s = await this.status(), c = s.connections.find(x => x.name === name)!;
+    const got = await vscode.window.showQuickPick([{ label: "프로젝트에 속하지 않은 저장소와 개인 폴더", picked: !!c.allow_default, project: "" },
+      ...s.projects.map(p => ({ label: `프로젝트 ${p.name}`, description: p.repos.join(", "), picked: !!c.projects?.includes(p.name), project: p.name }))],
+      { title: `${c.title} 로 보내도 되는 범위`, placeHolder: "선택한 저장소의 지시, 코드, 노하우가 외부 서비스로 전송됨", canPickMany: true, ignoreFocusOut: true });
+    if (got) await this.save(name, { projects: got.map(g => g.project).filter(Boolean), allow_default: got.some(g => !g.project) });
+  }
+}

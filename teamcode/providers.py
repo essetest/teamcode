@@ -5,8 +5,10 @@ openai_compatible = Chat Completions 호환(OpenRouter, Gemini, 사내 vLLM 등)
 추론 기록처럼 서비스마다 다른 내용은 provider_state 에 원문 그대로 담아 다음 요청에 되돌려 보냄. 노하우·학습 기록에는 미포함.
 """
 import asyncio
+import ipaddress
 import json
 import re
+import socket
 import time
 from collections.abc import AsyncIterator
 
@@ -15,6 +17,7 @@ import httpx
 from . import db
 from .config import load
 from .mask import mask, mask_obj
+from .vault import unseal
 
 
 class ProviderError(RuntimeError):
@@ -23,28 +26,82 @@ class ProviderError(RuntimeError):
         self.status = status
 
 
+def _file(name: str | None) -> dict | None:
+    return (load().get("providers") or {}).get(name) if name else None
+
+
+def row(name: str) -> dict | None:
+    """화면·명령으로 등록한 연결."""
+    return db.row("SELECT * FROM ai_connections WHERE name=%s", name)
+
+
 def cfg(name: str) -> dict:
-    p = (load().get("providers") or {}).get(name)
-    if not p:
-        raise ProviderError(500, f"설정 파일에 없는 제공자: {name}")
-    return p
+    """연결 정보. 설정 파일의 제공자는 주소를 바꿀 수 없고 화면에서 키만 등록 가능."""
+    r = row(name)
+    p = _file(r["preset"] if r and r["preset"] else name)
+    if not p and not (r and r["base_url"]):
+        raise ProviderError(500, f"등록되지 않은 AI 연결: {name}")
+    if not r:
+        return p
+    out = dict(p) if p else {"kind": "openai_compatible", "base_url": r["base_url"], "external": r["external"], "api_key": "", "check_internal": not r["external"]}
+    if r["secret"]:
+        key = unseal(r["secret"], name)
+        out.update(api_key=key or "", key_error=key is None)
+    return out
 
 
 def is_external(name: str) -> bool:
-    """external: false 로 지정한 사내 서버 외에는 모두 외부로 취급."""
-    return name != "local" and ((load().get("providers") or {}).get(name) or {}).get("external", True)
+    """사내로 지정한 서버 외에는 모두 외부로 취급. 등록되지 않은 이름도 외부."""
+    if name == "local":
+        return False
+    if p := _file(name):
+        return p.get("external", True)
+    r = row(name)
+    return (_file(r["preset"]) or {}).get("external", True) if r and r["preset"] else r["external"] if r else True
+
+
+def enabled() -> bool:
+    """서버 전체의 외부 전송 허용 여부. 서버 관리자만 변경 가능: teamcode.sh external on|off"""
+    return bool((load().get("external") or {}).get("enabled"))
+
+
+def ready(name: str) -> bool:
+    """접속 정보가 갖춰졌는지 확인. 실제 호출은 하지 않음."""
+    try:
+        p = cfg(name)
+    except ProviderError:
+        return False
+    return not p.get("key_error") and (not is_external(name) or enabled() and bool(p.get("api_key")))
 
 
 def allowed(repo_ids: list[int]) -> set[str]:
     """모든 저장소가 공통으로 허용한 외부 제공자. 서버 설정에서 꺼져 있으면 항상 빈 값."""
-    e = load().get("external") or {}
-    if not e.get("enabled") or not repo_ids:
+    if not enabled() or not repo_ids:
         return set()
-    base, out = set(e.get("default_allow") or []), None
+    base = set(load()["external"].get("default_allow") or []) | {r["name"] for r in db.rows("SELECT name FROM ai_connections WHERE allow_default")}
+    out = None
     for r in db.rows("""SELECT r.project_id, p.allow_external FROM repos r LEFT JOIN projects p ON p.id=r.project_id WHERE r.id = ANY(%s)""", repo_ids):
         ok = set(r["allow_external"]) if r["project_id"] else base
         out = ok if out is None else out & ok
     return out or set()
+
+
+# ── 사내 주소 확인 ─────────────────────────────────────
+_INTERNAL = ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10", "127.0.0.0/8", "::1/128", "fc00::/7")
+
+
+def check_internal(url: str) -> None:
+    """사내로 등록한 주소가 실제로 내부망인지 확인. 외부 서비스를 사내로 등록해 전송 통제를 피하는 상황 차단."""
+    u = httpx.URL(url)
+    nets = [ipaddress.ip_network(n) for n in (*_INTERNAL, *((load().get("external") or {}).get("internal_networks") or []))]
+    try:
+        found = {ipaddress.ip_address(a[4][0].split("%")[0]) for a in socket.getaddrinfo(u.host, u.port or (443 if u.scheme == "https" else 80), type=socket.SOCK_STREAM)}
+    except OSError as e:
+        raise ProviderError(502, f"주소를 찾을 수 없음: {u.host}") from e
+    for ip in found:
+        ip = getattr(ip, "ipv4_mapped", None) or ip
+        if not any(ip in n for n in nets):
+            raise ProviderError(400, f"사내 주소가 아님: {u.host} ({ip}). 외부 서비스로 등록하거나, 사내에서 쓰는 공인 대역이면 서버의 site.yaml 에 external.internal_networks 로 추가")
 
 
 def shareable(repo_ids: list[int], provider: str) -> list[int]:
@@ -156,7 +213,7 @@ async def _sse(p: dict, path: str, body: dict) -> AsyncIterator[dict]:
         for n in range(3):
             try:
                 async with client.stream("POST", p["base_url"].rstrip("/") + path, json=body,
-                                         headers={"Authorization": f"Bearer {p.get('api_key', '')}", **(p.get("headers") or {})}) as r:
+                                         headers=_auth(p)) as r:
                     if r.status_code == 200:
                         async for line in r.aiter_lines():
                             if line.startswith("data:") and (raw := line[5:].strip()) != "[DONE]" and raw:
@@ -173,6 +230,10 @@ async def _sse(p: dict, path: str, body: dict) -> AsyncIterator[dict]:
             except httpx.HTTPError as e:
                 raise ProviderError(502, f"{p['name']} 연결 끊김: {type(e).__name__}") from e
             await asyncio.sleep(wait or 2 ** n)
+
+
+def _auth(p: dict) -> dict:
+    return {**({"Authorization": f"Bearer {p['api_key']}"} if p.get("api_key") else {}), **(p.get("headers") or {})}
 
 
 def _detail(text: str) -> str:
@@ -313,6 +374,7 @@ async def stream(version: dict, body: dict, ctx: dict) -> AsyncIterator[dict]:
     if p.get("kind") not in KINDS:
         raise ProviderError(500, f"제공자 종류 오류: {name}")
     ext = is_external(name)
+    await asyncio.to_thread(_usable, p, ext)
     # 비밀번호·키는 외부로 보내기 전에 가림. provider_state 는 서비스가 만든 서명 값이므로 원문 유지
     body = {**body, "messages": [{**mask_obj(m), **({"provider_state": s} if s else {})}
                                  for m, s in zip(clean(body["messages"]), (x.get("provider_state") for x in body["messages"]))],
@@ -337,6 +399,66 @@ async def stream(version: dict, body: dict, ctx: dict) -> AsyncIterator[dict]:
     finally:
         if ext:
             await asyncio.shield(asyncio.to_thread(_record, version, body, ctx, "".join(text), end, status, time.monotonic() - t0))
+
+
+def _usable(p: dict, ext: bool) -> None:
+    if ext and not enabled():
+        raise ProviderError(403, "외부 AI 연결이 꺼져 있음. 서버에서 teamcode.sh external on 실행 필요")
+    if p.get("key_error"):
+        raise ProviderError(500, f"{p['name']} 의 저장된 키를 읽을 수 없음. AI 연결 화면에서 키 다시 입력")
+    if p.get("check_internal"):
+        check_internal(p["base_url"])
+
+
+_NOT_CHAT = re.compile(r"(?i)embed|whisper|\btts\b|-tts|dall-e|moderation|rerank|transcribe|bge-")
+
+
+async def models(name: str) -> list[dict]:
+    """서비스가 제공하는 모델 목록. id 외의 값은 서비스가 알려 준 경우만 포함: context(최대 입력 토큰), tools, price_in·price_out(100만 토큰당 달러)."""
+    p = {"name": name, **cfg(name)}
+    await asyncio.to_thread(_usable, p, is_external(name))
+    if p["kind"] == "anthropic":
+        import anthropic
+        try:
+            async with anthropic.AsyncAnthropic(api_key=p.get("api_key") or None, base_url=p.get("base_url") or None, timeout=30) as client:
+                found = [m.model_dump() async for m in client.models.list(limit=1000)]
+        except anthropic.APIStatusError as e:
+            raise ProviderError(e.status_code, f"{name} 응답 {e.status_code}: {e.message}") from e
+        except anthropic.APIConnectionError as e:
+            raise ProviderError(502, f"{name} 접속 실패") from e
+    else:
+        try:
+            async with httpx.AsyncClient(timeout=30) as client:
+                r = await client.get(p["base_url"].rstrip("/") + "/models", headers=_auth(p))
+        except httpx.HTTPError as e:
+            raise ProviderError(502, f"{name} 접속 실패: {type(e).__name__}. 주소와 서버 실행 여부 확인") from e
+        if r.status_code != 200:
+            raise ProviderError(r.status_code, f"{name} 응답 {r.status_code}: {_detail(r.text)}")
+        try:
+            data = r.json()
+            found = data["data"] if isinstance(data, dict) else data
+            assert isinstance(found, list)
+        except (ValueError, KeyError, AssertionError) as e:
+            raise ProviderError(502, f"{name} 의 모델 목록 형식을 알 수 없음. 주소 끝의 /v1 확인") from e
+    out = []
+    for m in found:
+        mid = str(m.get("id") or "").removeprefix("models/") if isinstance(m, dict) else ""
+        if not mid or _NOT_CHAT.search(mid):
+            continue
+        x = {"id": mid}
+        ctx = next((m[k] for k in ("max_input_tokens", "context_length", "max_model_len", "max_context_length") if m.get(k)), None) or (m.get("meta") or {}).get("n_ctx")
+        if isinstance(ctx, int):
+            x["context"] = ctx
+        if isinstance(m.get("supported_parameters"), list):
+            x["tools"] = "tools" in m["supported_parameters"]
+        try:
+            price = [round(float(m["pricing"][k]) * 1e6, 6) for k in ("prompt", "completion")]
+            if min(price) >= 0:                 # OpenRouter 는 단가가 정해지지 않은 모델을 -1 로 표시
+                x.update(price_in=price[0], price_out=price[1])
+        except (KeyError, TypeError, ValueError):
+            pass
+        out.append(x)
+    return sorted(out, key=lambda x: x["id"])
 
 
 def _guard(ctx: dict, body: dict) -> None:

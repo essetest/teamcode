@@ -1,6 +1,7 @@
 // 시작점: 명령·화면 등록
 import * as vscode from "vscode";
 import { Agent } from "./agent";
+import { Ai } from "./ai";
 import { Duty } from "./duty";
 import { SCHEME } from "./edits";
 import { Finding, Gateway, Memory, Recorder, Rule } from "./gateway";
@@ -17,7 +18,7 @@ export async function activate(ctx: vscode.ExtensionContext) {
   const log = vscode.window.createOutputChannel("Team Code", { log: true });
   const gw = new Gateway(ctx.secrets), rec = new Recorder(gw, ctx.workspaceState, log), agent = new Agent(gw, rec, log, { plugin: vscode.Uri.joinPath(ctx.extensionUri, "opencode-plugin").fsPath, data: ctx.globalStorageUri.fsPath });
   setGuard(() => agent.guard());
-  const panel = new ChatPanel(ctx.extensionUri, agent), tree = new KnowledgeTree(agent, gw), team = new Team(agent, gw), duty = working = new Duty(agent, gw, rec, log), secure = new Secure(agent, log);
+  const panel = new ChatPanel(ctx.extensionUri, agent), tree = new KnowledgeTree(agent, gw), team = new Team(agent, gw), duty = working = new Duty(agent, gw, rec, log), secure = new Secure(agent, log), ai = new Ai(gw, agent);
   const on = (id: string, fn: (...a: never[]) => unknown) => ctx.subscriptions.push(vscode.commands.registerCommand(id, async (...a: unknown[]) => {
     try { return await fn(...a as never[]); } catch (e) { log.error(e as Error); void vscode.window.showErrorMessage(`Team Code: ${(e as Error).message}`); }
   }));
@@ -48,6 +49,7 @@ export async function activate(ctx: vscode.ExtensionContext) {
       bar.tooltip = e.store ? `${e.store.label}: 성공 ${e.store.memories - e.store.failures}건, 실패 ${e.store.failures}건` : e.error;
       tree.refresh();
       team.refresh();
+      void ai.check();
     }));
   const timer = setInterval(() => void rec.flush(), 30_000);                      // 서버 복구 후 밀린 기록 전송
   ctx.subscriptions.push({ dispose: () => clearInterval(timer) });
@@ -65,8 +67,11 @@ export async function activate(ctx: vscode.ExtensionContext) {
     if (duty.on) await duty.stop();
     await agent.refresh();
     await panel.show();
-    void vscode.window.showInformationMessage("Team Code: 서버 연결 완료");
+    const s = await ai.status().catch(() => undefined);
+    if (s?.can_edit && !s.main.ready) void vscode.window.showWarningMessage("Team Code: 서버 연결 완료. 메인 AI 가 연결되지 않아 질문할 수 없음", "AI 연결 설정").then(x => x && vscode.commands.executeCommand("teamcode.ai"));
+    else void vscode.window.showInformationMessage("Team Code: 서버 연결 완료");
   });
+  on("teamcode.ai", () => ai.open());
   on("teamcode.newChat", () => agent.newChat());
   on("teamcode.model", async () => {
     if (agent.busy) throw new Error("진행 중인 작업이 끝난 뒤 변경");
@@ -177,6 +182,6 @@ export async function activate(ctx: vscode.ExtensionContext) {
   if (await gw.load()) void agent.refresh().then(() => {
     if (agent.me?.kind === "ai" && vscode.workspace.getConfiguration("teamcode").get("member.autoStart")) return duty.start();
   }).catch(e => log.warn((e as Error).message));
-  else panel.post({ type: "store", error: "서버 연결 필요" });
-  return { agent, gw, rec, log, team, duty, secure };                                                 // 자동 시험용
+  else agent.notify({ type: "store", error: "TeamCode 서버에 연결되지 않음" });
+  return { agent, gw, rec, log, team, duty, secure, ai };                                                 // 자동 시험용
 }

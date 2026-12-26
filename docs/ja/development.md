@@ -36,7 +36,7 @@
 ```bash
 scripts/build-images.sh sandbox     # 検証用のイメージ
 scripts/dev.sh setup                # 仮想環境、テスト用 DB、サンプルリポジトリ
-scripts/dev.sh test                 # サーバーのテスト 236 件、約 3 分。モデルは不要
+scripts/dev.sh test                 # サーバーのテスト 266 件、約 4 分。モデルは不要
 scripts/dev.sh test tests/test_team.py
 scripts/dev.sh gateway              # テスト用サーバー http://127.0.0.1:8000
 scripts/dev.sh stop
@@ -76,7 +76,8 @@ TEAMCODE_TEST_ENGINE=builtin node test/run.mjs <VS Code の実行ファイル> m
 | 依頼された作業の指示文とツール | `agent.py` | `test_flow.py` |
 | 成功と失敗の判定 | `sessions.py` の `judge` | `test_sessions.py` |
 | ルールの承認権限 | `team.py` の `can_approve` | `test_team.py` |
-| モデルの提供元 | OpenAI 互換なら `site.yaml` の `providers`、それ以外は `providers.py` | `test_team.py` |
+| AI の接続: 選べるサービス | `connect.py` の `SERVICES`。サーバーのメニューは `deploy/teamcode.sh` の `ai_menu` | `test_connect.py` |
+| AI サービスごとの通信形式 | `providers.py` | `test_team.py` |
 | メッセンジャー | `messenger.py` の `KINDS` | `test_messenger.py` |
 | 検証項目 | `verifier.py` の `verify` | `test_flow.py` |
 | セキュアコーディングのルール | `config/secure.yaml`。Java のデータの流れは `secure.py` | `test_secure.py` |

@@ -87,7 +87,20 @@ teamcode.sh admin ai-set <名前> off       # 停止。on は再開、key はア
 - `--provider` には、コードが送られるサービスを指定します。自社で動かすモデルは `local` です。マスキングと送信記録はこの値に従うため、正確に入力してください
 - アクセスキーは、VS Code 勤務と外部の AI プログラムにだけ発行され、1 回だけ表示されます
 
-### 4.2 VS Code 勤務
+### 4.2 AI メンバーが使う AI
+
+- 指定しない場合はメイン AI と同じです。メンバーごとに別の AI を指定できます
+- Web の `AI 연결` でメンバーの横の `변경`（変更）、VS Code の `AI 연결 설정`、または次のコマンドで変更します
+
+```bash
+teamcode.sh ai use <AI メンバー> <接続> <モデル>
+teamcode.sh ai use <AI メンバー> main          # メイン AI と同じ
+```
+
+- 外部の AI プログラムのメンバーは、そのプログラムで AI を選びます
+- 接続の登録と外部送信の許可: [インストールマニュアル 6 章](install.md#6-ai-の接続必須)
+
+### 4.3 VS Code 勤務
 
 1. リポジトリを AI 専用の新しいフォルダーにクローンします
 2. AI 専用のウィンドウを開きます: `code --user-data-dir <AI 専用のデータフォルダー> <クローンしたフォルダー>`
@@ -99,7 +112,7 @@ teamcode.sh admin ai-set <名前> off       # 停止。on は再開、key はア
 - 実行できるのは、`teamcode.member.commands` に登録したコマンドだけです。既定ではすべて拒否します
 - VS Code の起動時に自動で始めるには、`teamcode.member.autoStart` を有効にします
 
-### 4.3 外部の AI プログラム（MCP）
+### 4.4 外部の AI プログラム（MCP）
 
 ```bash
 # Claude Code
@@ -166,6 +179,9 @@ teamcode.sh admin search-eval --file /data/search-team.yaml     # チームの�
 ## 7. モデルの交換
 
 ノウハウはモデルの外のデータベースに文章で保存されているため、新しいモデルを接続するとすぐに使えます。
+
+- 別の AI サービスやモデルにすぐ切り替える場合は、`teamcode.sh ai` または Web の `AI 연결` を使います。以前のモデルは削除されません
+- 既定のモデルサーバーのモデルを評価してから交換する場合は、次の手順で行います
 
 ```bash
 teamcode.sh backup

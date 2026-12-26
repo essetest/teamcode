@@ -64,9 +64,10 @@ Python packages (`requirements.lock`, `requirements-cloud.lock`)
 | LGPL-3.0-only | psycopg, psycopg-binary, psycopg-pool |
 | MPL-2.0 | certifi |
 | Apache-2.0 | anthropic, opentelemetry-api |
+| Apache-2.0 or BSD-3-Clause | cryptography (its wheels include OpenSSL, Apache-2.0) |
 | PSF-2.0 | typing_extensions |
-| BSD-3-Clause | click, httpcore, httpcore2, httpx, httpx2, idna, starlette, uvicorn, websockets |
-| MIT (or MIT/Apache-2.0) | annotated-doc, annotated-types, anyio, docstring_parser, fastapi, h11, jiter, pydantic, pydantic_core, PyYAML, sniffio, tree-sitter, tree-sitter-java, truststore, typing-inspection |
+| BSD-3-Clause | click, httpcore, httpcore2, httpx, httpx2, idna, pycparser, starlette, uvicorn, websockets |
+| MIT (or MIT/Apache-2.0, MIT-0) | annotated-doc, annotated-types, anyio, cffi, docstring_parser, fastapi, h11, jiter, pydantic, pydantic_core, PyYAML, sniffio, tree-sitter, tree-sitter-java, truststore, typing-inspection |
 
 The optional LoRA training packages in `train/requirements.txt` are installed by you in a separate environment and are not part of any TeamCode image.
 
