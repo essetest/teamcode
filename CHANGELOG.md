@@ -4,6 +4,11 @@
 
 ## English
 
+### 0.1.4 (2026-12-26)
+
+- Windows: the web interface now opens even if the API key cannot be copied, for example while the screen is locked
+- Windows: starting now stops with a clear message if another program uses the model server port, and the start and stop tools return an error code when they fail
+
 ### 0.1.3 (2026-12-26)
 
 - Added Secure Coding advice: the same 35 rules check code written by people in VS Code and code written by AI, without the internet or a model
@@ -42,6 +47,11 @@ Security release. Upgrade from 0.1.1 is recommended.
 
 ## 日本語
 
+### 0.1.4（2026-12-26）
+
+- Windows: 画面ロック中などで API キーをコピーできない場合でも、Web 画面が開くようになりました
+- Windows: モデルサーバーのポートを別のプログラムが使っている場合、原因を表示して停止します。起動・終了ツールは失敗時にエラーコードを返します
+
 ### 0.1.3（2026-12-26）
 
 - セキュアコーディングの助言を追加しました。人が VS Code で書くコードと AI が書くコードを、同じ 35 個のルールで確認します。インターネットもモデルも不要です
@@ -79,6 +89,11 @@ Security release. Upgrade from 0.1.1 is recommended.
 - AI メンバー: サーバー、VS Code、MCP 経由
 
 ## 한국어
+
+### 0.1.4 (2026-12-26)
+
+- Windows: 화면 잠금 등으로 API 키를 복사하지 못해도 웹 화면이 열리도록 수정
+- Windows: 모델 서버 포트를 다른 프로그램이 쓰면 원인을 표시하고 중단. 켜기·끄기 도구는 실패 시 오류 코드 반환
 
 ### 0.1.3 (2026-12-26)
 

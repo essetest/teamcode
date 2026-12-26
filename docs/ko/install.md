@@ -83,7 +83,7 @@ TEAMCODE_LLM_URL=http://<주소>:<포트> TEAMCODE_LLM_KEY=<키> scripts/pc-setu
 
 ### 2.5 VS Code 연결
 
-1. 확장 화면 → `...` → VSIX에서 설치 → `vscode-extension/team-code-0.1.3.vsix`
+1. 확장 화면 → `...` → VSIX에서 설치 → `vscode-extension/team-code-0.1.4.vsix`
 2. F1 → `Team Code: 서버 연결` → `http://127.0.0.1:18000` → API 키 입력
 3. API 키 확인: `~/teamcode/teamcode.sh key`
 
@@ -347,6 +347,8 @@ teamcode.sh restore /backup/teamcode/<날짜>   # DB와 내부 Git 교체. 실�
 | 502 | `teamcode.sh logs gateway` |
 | VS Code에서 인증서 오류 | [5장](#5-인증서) |
 | 모델 서버: 연결 안 됨 | `teamcode.sh logs llm`. Windows는 `state\llama.err.log`, Mac은 `~/teamcode/mac/state/omlx.log`. 메모리 부족 시 `SLOTS`, `CTX` 축소 |
+| Windows: 18080 포트 사용 중 | `settings.local.ps1`의 `$LlmPort`를 다른 번호로 변경. `~/teamcode/.env`의 `TEAMCODE_LLM_URL`도 같은 번호로 변경 → `teamcode.sh up` |
+| Windows: API 키 복사 안 됨 | 화면 잠금 해제 후 다시 실행, 또는 WSL에서 `~/teamcode/teamcode.sh key` |
 | Mac: 모델 404 | `site.yaml`의 `model.name`과 모델 폴더 이름 비교 |
 | 작업이 계속 대기 | `teamcode.sh logs worker runner` |
 | 의존성 수집 실패 | 네트워크 또는 사내 Maven 저장소 확인 → `teamcode.sh admin repo-warm <저장소>` |

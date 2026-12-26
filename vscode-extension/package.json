@@ -3,7 +3,7 @@
   "displayName": "Team Code",
   "description": "조직의 노하우가 사라지지 않고, 모델을 바꿔도 이어지는 AI 개발 도구. 내부 TeamCode 서버 필요",
   "publisher": "teamcode",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "private": true,
   "engines": {
     "vscode": "^1.106.0"

@@ -84,7 +84,7 @@ TEAMCODE_LLM_URL=http://<address>:<port> TEAMCODE_LLM_KEY=<key> scripts/pc-setup
 
 ### 2.5 Connect VS Code
 
-1. Extensions view → `...` → Install from VSIX → `vscode-extension/team-code-0.1.3.vsix`
+1. Extensions view → `...` → Install from VSIX → `vscode-extension/team-code-0.1.4.vsix`
 2. F1 → `Team Code: 서버 연결` (Connect to server) → `http://127.0.0.1:18000` → enter the API key
 3. Show the API key with `~/teamcode/teamcode.sh key`
 
@@ -348,6 +348,8 @@ teamcode.sh restore /backup/teamcode/<date>    # replaces the database and built
 | 502 | `teamcode.sh logs gateway` |
 | Certificate error in VS Code | See [section 5](#5-certificates) |
 | Model server not connected | `teamcode.sh logs llm`. On Windows, see `state\llama.err.log`. On a Mac, see `~/teamcode/mac/state/omlx.log`. If memory is short, reduce `SLOTS` or `CTX` |
+| Windows: port 18080 is in use | Set another number as `$LlmPort` in `settings.local.ps1`. Use the same number in `TEAMCODE_LLM_URL` in `~/teamcode/.env`, then run `teamcode.sh up` |
+| Windows: the API key was not copied | Unlock the screen and try again, or run `~/teamcode/teamcode.sh key` in WSL |
 | Mac: model returns 404 | Compare `model.name` in `site.yaml` with the model folder name |
 | Work stays in the queue | `teamcode.sh logs worker runner` |
 | Dependencies cannot be collected | Check the network or your Maven repository, then run `teamcode.sh admin repo-warm <repository>` |
