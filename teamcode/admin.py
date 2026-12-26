@@ -1,0 +1,481 @@
+"""서버 관리 명령. 실행: teamcode-admin <명령>"""
+import argparse
+import hashlib
+import json
+import logging
+import os
+import secrets
+import sys
+from pathlib import Path
+
+from . import db, members
+from .config import data_path
+
+
+def init_db(a):
+    folder = Path(a.dir)
+    files = sorted(folder.glob("[0-9]*.sql"))
+    if not files:
+        raise SystemExit(f"SQL 없음: {folder}")
+    with db.pool().connection() as c:
+        have = c.execute("SELECT to_regclass('schema_version') AS t").fetchone()["t"]
+        done = {r["version"] for r in c.execute("SELECT version FROM schema_version").fetchall()} if have else set()
+        for f in files:
+            v = f.name.split("_")[0]
+            if v not in done:
+                c.execute(f.read_text(encoding="utf-8"))
+                c.execute("INSERT INTO schema_version(version) VALUES (%s) ON CONFLICT DO NOTHING", (v,))
+                print("적용:", f.name)
+    print("DB 준비 완료")
+
+
+def user_add(a):
+    key = "ak-" + secrets.token_urlsafe(32)
+    db.run("INSERT INTO users(name, role, key_hash) VALUES (%s,%s,%s)", a.name, a.role, hashlib.sha256(key.encode()).hexdigest())
+    db.audit("admin-cli", "user.add", a.name, role=a.role)
+    print(f"API 키 (재조회 불가, 즉시 보관): {key}")
+
+
+def user_off(a):
+    """책임자를 중지하면 맡은 AI 팀원도 함께 중지."""
+    n = db.run("UPDATE users SET active=false WHERE name=%s AND kind='human'", a.name)
+    db.audit("admin-cli", "user.off", a.name)
+    own = db.rows("SELECT id, name FROM users WHERE active AND kind='ai' AND (name=%s OR sponsor_id=(SELECT id FROM users WHERE name=%s))", a.name, a.name)
+    for u in own:
+        members.change("admin-cli", u["id"], "off")
+    print("변경:", n + len(own), *(f"(AI 팀원 {u['name']} 중지)" for u in own))
+
+
+def ai_add(a):
+    r = members.add("admin-cli", a.name, a.runner, a.sponsor, a.model, a.provider, a.about, a.repos)
+    print(f"AI 팀원 등록: {r['name']}" + (f"\nAPI 키 (재조회 불가, 즉시 보관): {r['key']}" if r["key"] else " (서버 실행, 접속 키 없음)"))
+
+
+def ai_set(a):
+    u = db.row("SELECT id FROM users WHERE name=%s AND kind='ai'", a.name)
+    if not u:
+        raise LookupError(f"AI 팀원 없음: {a.name}")
+    r = members.change("admin-cli", u["id"], a.action, a.model, a.about, a.repos)
+    print(f"변경: {r['name']} {a.action}" + (f"\nAPI 키 (재조회 불가, 즉시 보관): {r['key']}" if r.get("key") else ""))
+
+
+def ai_list(_a):
+    for m in members.listing([], True):
+        if m["kind"] == "ai":
+            t = m["tasks"]
+            print(f"{m['name']}  {'사용' if m['active'] else '중지'}  {m['runner_name']}  모델 {m['model'] or '서버 기본'}  {'외부 전송 ' + m['provider'] if m['external'] else '사내'}  "
+                  f"책임자 {m['sponsor']}  저장소 {', '.join(m['repos']) or '없음'}\n    대기 {t['waiting']}, 진행 {t['working']}, 검토 {t['review']}, 승인 {t['approved']}, 실패·반려 {t['failed']}, 만든 노하우 {m['made']}")
+
+
+def ai_off_all(_a):
+    """이전 판으로 되돌리기 전 실행. 0.0.5 이하는 AI 팀원 제한을 알지 못하므로 사람 계정과 같은 권한이 됨."""
+    own = db.rows("SELECT id FROM users WHERE active AND kind='ai'")
+    for u in own:
+        members.change("admin-cli", u["id"], "off")
+    # 이전 판의 작업자는 담당을 구분하지 않으므로 남은 작업도 정리
+    n = db.run("UPDATE tasks SET status='failed', learn=false, lease_until=NULL, error='이전 판으로 되돌리면서 정리', finished_at=now() WHERE assignee_id IS NOT NULL AND status IN ('queued','running','verifying')")
+    print(f"AI 팀원 {len(own)}명 중지, 작업 {n}건 정리")
+
+
+def repo_add(a):
+    # 이미 있는 이름이면 주소·기준 브랜치만 교체. 노하우는 유지, 이전 주소는 별칭으로 보존
+    db.run("""INSERT INTO repos(name,git_url,branch,jdk,train_allowed) VALUES (%s,%s,%s,%s,%s) ON CONFLICT (name) DO UPDATE SET
+                git_aliases = CASE WHEN repos.git_url = EXCLUDED.git_url THEN repos.git_aliases ELSE array_append(repos.git_aliases, repos.git_url) END,
+                git_url = EXCLUDED.git_url, branch = EXCLUDED.branch, jdk = EXCLUDED.jdk""", a.name, a.url, a.branch, a.jdk, a.train)
+    db.audit("admin-cli", "repo.add", a.name, url=a.url, train=a.train)
+    grant(argparse.Namespace(repo=a.name, users=a.users))
+
+
+def grant(a):
+    for u in a.users:
+        n = db.run("""INSERT INTO repo_members SELECT r.id, u.id FROM repos r, users u WHERE r.name=%s AND u.name=%s
+                      ON CONFLICT DO NOTHING""", a.repo, u)
+        print(f"{a.repo} ← {u}: {'권한 부여' if n else '변경 없음(이름 확인)'}")
+        db.audit("admin-cli", "repo.grant", a.repo, user=u)
+
+
+def repo_train(a):
+    """LoRA 학습 데이터에 이 저장소의 작업을 포함할지 지정. 기본은 제외."""
+    print("변경:", db.run("UPDATE repos SET train_allowed=%s WHERE name=%s", a.state == "on", a.repo))
+    db.audit("admin-cli", "repo.train", a.repo, state=a.state)
+
+
+def repo_alias(a):
+    """개발서버 안의 경로와 개발자 PC의 ssh 주소처럼, 같은 저장소의 다른 주소를 같은 노하우 저장 공간에 연결."""
+    n = db.run("UPDATE repos SET git_aliases = (SELECT array_agg(DISTINCT x) FROM unnest(git_aliases || %s) x) WHERE name=%s AND folder_key IS NULL", a.urls, a.repo)
+    print("주소 추가:", f"{a.repo} ← {', '.join(a.urls)}" if n else "저장소 없음")
+    db.audit("admin-cli", "repo.alias", a.repo, urls=a.urls)
+
+
+def repo_warm(a):
+    """격리 실행은 네트워크가 없으므로 Maven 의존성을 미리 수집. 최초 1회와 의존성 변경 시 실행."""
+    from . import gitops, sandbox
+    r = _repo(a.repo)
+    ws = gitops.Workspace(r, gitops.fetch(r), f"warm-{r['name']}")
+    try:
+        data_path("m2", r["name"])
+        sock, limit = os.environ.get("TEAMCODE_RUNNER"), 3600
+        code, out = sandbox.request(sock, {"action": "warm", "repo": r["name"], "jdk": r["jdk"], "timeout": limit}) if sock else sandbox.warm(r["name"], r["jdk"], limit)
+    finally:
+        ws.discard()
+    if code:
+        raise SystemExit(f"{out[-3000:]}\n의존성 수집 실패. 원인 해결 후 다시 실행: repo-warm {a.repo}")
+    print("의존성 수집 완료:", a.repo)
+
+
+def index_cmd(a):
+    from . import index
+    bad = []
+    for r in db.rows("SELECT * FROM repos WHERE folder_key IS NULL AND (%s::text IS NULL OR name=%s)", a.repo, a.repo):
+        try:
+            print(f"{r['name']}: {index.index_repo(r, a.full)}조각 저장")
+        except RuntimeError as e:               # 접속되지 않는 저장소가 있어도 나머지는 계속
+            bad.append(r["name"])
+            print(f"{r['name']}: 색인 실패. {str(e)[:300]}", file=sys.stderr)
+    n = index.fill_embeddings()
+    if n:
+        print(f"벡터 보충 {n}건")
+    if bad:
+        raise SystemExit(f"색인하지 못한 저장소: {', '.join(bad)}. 주소를 확인한 뒤 teamcode.sh add-repo 로 다시 등록")
+
+
+def nightly(_a):
+    from . import nightly as n
+    n.main()
+
+
+def memory_add(a):
+    from . import index
+    r = db.row("SELECT id FROM repos WHERE name=%s", a.repo)
+    index.add_memory(r["id"], a.title, Path(a.file).read_text(encoding="utf-8"))
+    print("사례 등록 완료")
+
+
+def _repo(name: str) -> dict:
+    r = db.row("SELECT * FROM repos WHERE name=%s AND folder_key IS NULL", name)
+    if not r:
+        raise ValueError(f"저장소 없음: {name}")
+    return r
+
+
+def _params(a) -> dict:
+    return {k: v for k, v in {"effort": a.effort, "max_context": a.context, "price_in": a.price_in, "price_out": a.price_out}.items() if v is not None}
+
+
+def project_set(a):
+    """프로젝트 등록·변경. 지정한 항목만 변경."""
+    from . import providers
+    p = db.row("INSERT INTO projects(name) VALUES (%s) ON CONFLICT (name) DO UPDATE SET name=excluded.name RETURNING id", a.name)
+    for name in a.repos or []:
+        db.run("UPDATE repos SET project_id=%s WHERE id=%s", p["id"], _repo(name)["id"])
+    if a.allow_external is not None:
+        for x in a.allow_external:
+            providers.cfg(x)
+        db.run("UPDATE projects SET allow_external=%s WHERE id=%s", a.allow_external, p["id"])
+    db.audit("admin-cli", "project.set", a.name, repos=a.repos, allow_external=a.allow_external)
+    r = db.row("SELECT p.allow_external, array(SELECT name FROM repos WHERE project_id=p.id ORDER BY name) AS repos FROM projects p WHERE id=%s", p["id"])
+    print(f"{a.name} (번호 {p['id']}): 저장소 {', '.join(r['repos']) or '없음'} / 외부 전송 허용 {', '.join(r['allow_external']) or '없음'}")
+
+
+def module_set(a):
+    m = db.row("""INSERT INTO modules(repo_id,name,paths) VALUES (%s,%s,%s) ON CONFLICT (repo_id,name) DO UPDATE SET paths=excluded.paths RETURNING id""",
+               _repo(a.repo)["id"], a.name, [p.lstrip("/") for p in a.paths])
+    if a.owners is not None:
+        db.run("DELETE FROM module_owners WHERE module_id=%s", m["id"])
+        n = db.run("INSERT INTO module_owners SELECT %s, id FROM users WHERE kind='human' AND name = ANY(%s)", m["id"], a.owners)
+        if n < len(set(a.owners)):
+            print("주의: 등록되지 않은 사용자와 AI 팀원 제외")
+    db.audit("admin-cli", "module.set", f"{a.repo}/{a.name}", paths=a.paths, owners=a.owners)
+    print("모듈 등록:", a.repo, a.name)
+
+
+def history_import(a):
+    from . import history
+    print("등록:", json.dumps(history.git_history(_repo(a.repo), a.since, a.limit, a.pattern or history.FIX), ensure_ascii=False))
+    db.audit("admin-cli", "history.import", a.repo)
+
+
+def incident_import(a):
+    from . import history
+    print(f"등록: {history.incidents(_repo(a.repo), a.file)}건")
+    db.audit("admin-cli", "incident.import", a.repo, file=a.file)
+
+
+def curate_cmd(_a):
+    from . import curate
+    n = curate.main(db.rows("SELECT * FROM repos ORDER BY id"))
+    print(f"병합 {n['merged']}건 / 확인 필요: 충돌 {n['conflict']}, 대상 파일 없음 {n['stale']}, 참고 후 실패 많음 {n['weak']}, "
+          f"장기 미사용 {n['unused']}, 규칙 후보 {n['candidate']}")
+
+
+def effect_cmd(a):
+    from . import curate, gate
+    print(json.dumps(gate.effect(*a.evals) if a.evals else curate.effect(a.days), ensure_ascii=False, indent=1))
+
+
+def guide_cmd(a):
+    from . import team
+    r = _repo(a.repo)
+    m = db.row("SELECT id FROM modules WHERE repo_id=%s AND name=%s", r["id"], a.module) if a.module else None
+    if a.module and not m:
+        raise ValueError(f"모듈 없음: {a.module}")
+    print(team.guide(r, m and m["id"]))
+
+
+def folder_list(_a):
+    for r in db.rows("""SELECT r.id, r.label, u.name, (SELECT count(*) FROM memories WHERE repo_id=r.id) AS n
+                        FROM repos r JOIN users u ON u.id=r.owner_id WHERE folder_key IS NOT NULL ORDER BY r.id"""):
+        print(f"{r['id']}\t{r['label']}\t{r['name']}\t노하우 {r['n']}건")
+
+
+def folder_link(a):
+    from . import knowledge
+    print(f"이동: 작업 {knowledge.link(a.folder, a.repo)}건 → {a.repo}")
+    db.audit("admin-cli", "folder.link", a.repo, folder=a.folder)
+
+
+def knowledge_export(a):
+    from . import knowledge
+    print("저장:", json.dumps(knowledge.export(a.file), ensure_ascii=False))
+    db.audit("admin-cli", "knowledge.export", a.file)
+
+
+def knowledge_import(a):
+    from . import knowledge
+    print("등록:", json.dumps(knowledge.load_file(a.file, a.user), ensure_ascii=False))
+    db.audit("admin-cli", "knowledge.import", a.file)
+
+
+def handover(a):
+    from . import knowledge
+    print(knowledge.handover(a.name, a.base, a.out, a.evals, a.provider, _params(a)))
+
+
+def reembed(a):
+    from . import index
+    from .config import load
+    print(f"벡터 재계산 {index.reembed(load().embed.dim)}건")
+    print("다음 순서: search-eval --compare <교체 전 결과 파일> 로 검색 품질 확인")
+
+
+def search_eval(a):
+    from . import searcheval
+    raise SystemExit(0 if searcheval.main(a.file, a.save, a.compare) else 1)
+
+
+def remask(a):
+    from . import remask as r
+    n = r.main(a.apply)
+    print("가림 완료:" if a.apply else "가릴 내용이 있는 행 수:", json.dumps(n, ensure_ascii=False))
+    if a.apply:
+        db.audit("admin-cli", "record.remask", "", **{k: v for k, v in n.items() if v})
+    elif any(n.values()):
+        print("적용: DB 백업 후 remask --apply. 원문은 되돌릴 수 없음")
+
+
+def evaluate(a):
+    from . import gate
+    print(json.dumps(gate.run_eval(a.name, a.version, a.dir, a.trials, not a.no_skills, a.workers, a.knowledge), ensure_ascii=False, indent=1))
+
+
+def compare(a):
+    from . import gate
+    r = gate.compare(a.old, a.new)
+    for k, ok in r["checks"].items():
+        print("충족  " if ok else "미충족", k)
+    print("판정:", "배포 가능" if r["deploy"] else "배포 보류", f"(현장 과제 {r['과제 수']}개)")
+    raise SystemExit(0 if r["deploy"] else 1)
+
+
+def register(a):
+    from . import gate
+    gate.register(a.name, a.base, a.lora, a.dataset, a.provider, _params(a), a.offer)
+    print("등록:", a.name)
+
+
+def deploy(a):
+    from . import gate
+    gate.set_stage(a.name, a.stage, "admin-cli")
+    print(f"{a.stage}: {a.name}")
+
+
+def export(a):
+    from . import dataset
+    print(json.dumps({k: v for k, v in dataset.export(a.out, a.evals).items() if k != "tasks"}, ensure_ascii=False))
+
+
+def stats(_a):
+    print("[최근 7일 작업]")
+    for r in db.rows("""SELECT kind, count(*) AS n, count(*) FILTER (WHERE status='approved') AS ok,
+        count(*) FILTER (WHERE status='failed') AS fail, round(avg(extract(epoch FROM finished_at-started_at))) AS sec
+        FROM tasks WHERE created_at > now()-interval '7 days' AND source<>'eval' GROUP BY 1"""):
+        print(f"  {r['kind']}: {r['n']}건, 승인 {r['ok']}, 실패 {r['fail']}, 평균 {r['sec']}초")
+    print("[등급]", {r["grade"] or "미정": r["n"] for r in db.rows("SELECT grade, count(*) AS n FROM tasks GROUP BY 1")})
+    print("[VS Code 작업]", {r["outcome"] or "진행 중": r["n"] for r in db.rows(
+        "SELECT outcome, count(*) AS n FROM sessions WHERE created_at > now()-interval '7 days' GROUP BY 1")})
+    print("[노하우]", {f"{'AI' if r['ai'] else '사람'} {'성공' if r['outcome'] == 'success' else '실패'}": r["n"] for r in db.rows(
+        "SELECT author_kind='ai' AS ai, outcome, count(*) AS n FROM memories GROUP BY 1,2 ORDER BY 1,2")})
+    r = db.row("""SELECT count(*) AS n, percentile_cont(0.95) WITHIN GROUP (ORDER BY first_token_ms) AS p95
+                  FROM chat_logs WHERE created_at > now()-interval '7 days' AND status=200""")
+    print(f"[대화] {r['n']}건, 첫 응답 95% {r['p95']}ms")
+    print("[실패 사유]")
+    for r in db.rows("""SELECT c->>'name' AS name, count(*) AS n FROM verifications v, jsonb_array_elements(v.checks) c
+        WHERE c->>'status'='fail' AND v.created_at > now()-interval '7 days' GROUP BY 1 ORDER BY 2 DESC"""):
+        print(f"  {r['name']}: {r['n']}건")
+
+
+def config_show(_a):
+    """파일 원문만 표시. 환경변수로 넣는 비밀값은 표시하지 않음."""
+    print(Path(os.environ.get("TEAMCODE_DEFAULTS", "config/teamcode.yaml")).read_text(encoding="utf-8"))
+    if (site := os.environ.get("TEAMCODE_CONFIG")) and Path(site).is_file():
+        print(f"# ── 이 설치에서 바꾼 값: site.yaml ──\n{Path(site).read_text(encoding='utf-8')}")
+
+
+def main():
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    logging.getLogger("httpx").setLevel(logging.WARNING)
+    p = argparse.ArgumentParser(prog="teamcode-admin")
+    s = p.add_subparsers(required=True, metavar="명령")
+
+    def cmd(name, fn, help_):
+        c = s.add_parser(name, help=help_)
+        c.set_defaults(fn=fn)
+        return c
+
+    def model_args(c):
+        c.add_argument("--provider", default="local", help="설정 파일 providers 의 이름. 기본 local")
+        c.add_argument("--effort", choices=["low", "medium", "high", "xhigh", "max"], help="추론 강도 (외부 모델)")
+        c.add_argument("--context", type=int, help="최대 입력 토큰")
+        c.add_argument("--price-in", type=float, help="입력 100만 토큰당 달러. 사용 금액 계산용")
+        c.add_argument("--price-out", type=float, help="출력 100만 토큰당 달러")
+
+    cmd("config-show", config_show, "설정 항목·기본값·이 설치에서 바꾼 값 표시")
+    c = cmd("init-db", init_db, "DB 스키마 적용")
+    c.add_argument("--dir", default=os.environ.get("TEAMCODE_DB_DIR", "db"))
+    c = cmd("user-add", user_add, "사용자 등록, API 키 발급")
+    c.add_argument("name")
+    c.add_argument("--role", default="user", choices=["user", "reviewer", "admin", "auditor"])
+    c = cmd("user-off", user_off, "사용자 중지. 책임지는 AI 팀원도 함께 중지")
+    c.add_argument("name")
+    c = cmd("ai-add", ai_add, "AI 팀원 등록")
+    c.add_argument("name")
+    c.add_argument("--runner", required=True, choices=list(members.RUNNER), help="server: 서버 실행, vscode: VS Code 근무, mcp: 외부 AI 프로그램")
+    c.add_argument("--sponsor", required=True, help="책임자(사람)")
+    c.add_argument("--repos", nargs="*", default=[], help="책임자가 권한을 가진 저장소")
+    c.add_argument("--model", help="server·vscode: 등록된 모델 이름(생략 시 서버 기본), mcp: 노하우에 남길 모델 이름")
+    c.add_argument("--provider", help="mcp 전용, 필수: 내용이 전달되는 서비스. 사내에서 실행하는 모델이면 local, Claude Code 는 anthropic, Codex 는 openai")
+    c.add_argument("--about", default="", help="맡은 역할")
+    c = cmd("ai-set", ai_set, "AI 팀원 변경: on, off, key(접속 키 재발급), edit")
+    c.add_argument("name")
+    c.add_argument("action", choices=["on", "off", "key", "edit"])
+    c.add_argument("--repos", nargs="*")
+    c.add_argument("--model")
+    c.add_argument("--about")
+    cmd("ai-list", ai_list, "AI 팀원 목록과 현황")
+    cmd("ai-off-all", ai_off_all, "AI 팀원 전체 중지. 0.0.5 이하로 되돌리기 전 자동 실행")
+    c = cmd("repo-add", repo_add, "저장소 등록")
+    c.add_argument("name")
+    c.add_argument("url")
+    c.add_argument("--branch", default="main")
+    c.add_argument("--jdk", type=int, default=21)
+    c.add_argument("--train", action="store_true", help="학습 허용")
+    c.add_argument("--users", nargs="*", default=[])
+    c = cmd("repo-grant", grant, "저장소 접근권한 부여")
+    c.add_argument("repo")
+    c.add_argument("users", nargs="+")
+    c = cmd("repo-alias", repo_alias, "같은 저장소의 다른 Git 주소 추가")
+    c.add_argument("repo")
+    c.add_argument("urls", nargs="+")
+    c = cmd("repo-train", repo_train, "LoRA 학습 데이터 포함 여부 지정")
+    c.add_argument("repo")
+    c.add_argument("state", choices=["on", "off"])
+    c = cmd("repo-warm", repo_warm, "Maven 의존성 사전 수집 (내부 Nexus 또는 인터넷)")
+    c.add_argument("repo")
+    c = cmd("index", index_cmd, "저장소 색인")
+    c.add_argument("--repo")
+    c.add_argument("--full", action="store_true")
+    cmd("nightly", nightly, "야간 작업 즉시 실행")
+    c = cmd("memory-add", memory_add, "과거 장애 조치 문서 등록")
+    c.add_argument("repo")
+    c.add_argument("title")
+    c.add_argument("file")
+    c = cmd("project-set", project_set, "프로젝트 등록: 소속 저장소, 외부 AI 허용")
+    c.add_argument("name")
+    c.add_argument("--repos", nargs="*")
+    c.add_argument("--allow-external", nargs="*", metavar="제공자", help="코드 전송을 허용할 외부 AI. 값 없이 쓰면 전부 금지")
+    c = cmd("module-set", module_set, "모듈 등록: 폴더와 담당자")
+    c.add_argument("repo")
+    c.add_argument("name")
+    c.add_argument("--paths", nargs="+", required=True, help="저장소 기준 폴더. 예: src/main/java/com/corp/pay/")
+    c.add_argument("--owners", nargs="*")
+    c = cmd("history-import", history_import, "기존 Git 이력의 결함 수정·되돌림을 노하우로 등록")
+    c.add_argument("repo")
+    c.add_argument("--since", default="2 years ago")
+    c.add_argument("--limit", type=int, default=500)
+    c.add_argument("--pattern", help="대상 커밋을 고르는 정규식")
+    c = cmd("incident-import", incident_import, "결함·장애 대장 CSV 등록")
+    c.add_argument("repo")
+    c.add_argument("file")
+    cmd("curate", curate_cmd, "노하우 정리 즉시 실행: 중복 병합, 충돌·낡은 사례 표시")
+    c = cmd("effect", effect_cmd, "노하우 효과: 실제 작업 또는 두 평가 비교")
+    c.add_argument("--evals", nargs=2, metavar=("미제공", "제공"))
+    c.add_argument("--days", type=int, default=90)
+    c = cmd("guide", guide_cmd, "신규 인력 안내서 출력 (마크다운)")
+    c.add_argument("repo")
+    c.add_argument("--module")
+    cmd("folder-list", folder_list, "미등록 폴더의 노하우 저장 공간 목록")
+    c = cmd("folder-link", folder_link, "미등록 폴더의 노하우를 등록 저장소로 이동")
+    c.add_argument("folder", type=int, help="folder-list 의 번호")
+    c.add_argument("repo")
+    c = cmd("knowledge-export", knowledge_export, "노하우 전체를 파일로 저장 (모델·서버 교체, 백업)")
+    c.add_argument("file")
+    c = cmd("knowledge-import", knowledge_import, "노하우 파일 등록")
+    c.add_argument("file")
+    c.add_argument("--user", required=True, help="원래 사용자가 없을 때 소유자로 지정할 사용자")
+    c = cmd("handover", handover, "새 모델 등록과 노하우 인계")
+    c.add_argument("name", help="새 버전 이름")
+    c.add_argument("--base", required=True, help="새 기반 모델 이름")
+    c.add_argument("--out", help="LoRA 학습 데이터도 만들 때 저장 폴더 (선택)")
+    model_args(c)
+    c.add_argument("--evals", default="evals")
+    cmd("reembed", reembed, "임베딩 모델 교체 후 벡터 재계산")
+    c = cmd("search-eval", search_eval, "노하우 검색 품질 시험. 임베딩 모델 교체 전후 비교")
+    c.add_argument("--file", default="evals/search.yaml", help="시험 묶음. 기본: 함께 배포한 가상 자료")
+    c.add_argument("--save", help="결과 저장 파일")
+    c.add_argument("--compare", metavar="이전결과", help="--save 로 저장한 결과와 비교. 크게 나빠지면 종료 코드 1")
+    c = cmd("remask", remask, "이미 저장된 기록에 현재 가림 규칙 적용. 옵션 없이 실행하면 건수만 확인")
+    c.add_argument("--apply", action="store_true")
+    c = cmd("eval", evaluate, "평가 과제 실행")
+    c.add_argument("name", help="평가 이름 (예: base-1227)")
+    c.add_argument("--version", default="base")
+    c.add_argument("--dir", default="evals")
+    c.add_argument("--trials", type=int, default=3)
+    c.add_argument("--workers", type=int, default=1)
+    c.add_argument("--no-skills", action="store_true")
+    c.add_argument("--knowledge", action="store_true", help="노하우와 승인 규칙 제공. 미제공 평가와 비교용")
+    c = cmd("compare", compare, "두 평가 비교, 배포 판정")
+    c.add_argument("old")
+    c.add_argument("new")
+    c = cmd("export-dataset", export, "학습 데이터 생성")
+    c.add_argument("out")
+    c.add_argument("--evals", default="evals")
+    c = cmd("version-add", register, "모델 버전 등록")
+    c.add_argument("name")
+    c.add_argument("--base", required=True)
+    c.add_argument("--lora", help="llama-server 에 적재한 GGUF 경로")
+    c.add_argument("--dataset", help="manifest.json 의 hash")
+    c.add_argument("--offer", action="store_true", help="사용자가 VS Code 에서 직접 선택 가능")
+    model_args(c)
+    c = cmd("deploy", deploy, "시범·전체 배포, 복구")
+    c.add_argument("name")
+    c.add_argument("--stage", required=True, choices=["canary", "active"])
+    cmd("stats", stats, "주간 현황")
+    a = p.parse_args()
+    try:
+        a.fn(a)
+    except (ValueError, LookupError) as e:
+        raise SystemExit(f"오류: {e}") from e
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,67 @@
+"""기존 자산 가져오기: Git 커밋 이력, 결함·장애 대장. 도입 첫날부터 참고할 노하우 확보."""
+import csv
+import re
+
+from . import db, gitops, index, llm
+from .mask import mask
+
+FIX = r"(?i)\b(fix|bug|hotfix|defect|resolve[sd]?)\b|결함|오류|버그|장애|수정|조치"
+REVERT = re.compile(r"This reverts commit ([0-9a-f]{7,40})")
+
+
+def _save(repo_id: int, kind: str, ref: str, title: str, content: str, outcome: str, paths: list[str], lesson: str | None, when) -> int:
+    title, content = mask(title)[:200], mask(content).replace("\0", "")
+    lesson = mask(lesson) if lesson else None
+    return db.run("""INSERT INTO memories(repo_id,kind,ref,title,content,outcome,paths,lesson,source_model,created_at,tsv,embedding)
+        VALUES (%s,%s,%s,%s,%s,%s,%s,%s,NULL,coalesce(%s::timestamptz, now()),to_tsvector('simple',%s),%s::vector) ON CONFLICT DO NOTHING""",
+                  repo_id, kind, ref, title, content, outcome, paths, lesson, when,
+                  " ".join(index.tokens(f"{title} {content} {lesson or ''}")), db.vec(llm.embed([f"{title}\n{content}"])[0]))
+
+
+def git_history(repo: dict, since: str, limit: int, pattern: str = FIX) -> dict:
+    """결함 수정 커밋은 성공 사례, 되돌린 커밋은 실패 사례로 저장. 사람이 한 과거 작업도 노하우로 사용."""
+    gitops.fetch(repo)
+    n, rx = {"success": 0, "failure": 0}, re.compile(pattern)
+    out = gitops.git(repo, "log", repo["branch"], "--no-merges", f"--since={since}", "--format=%H%x00%cI%x00%B%x01")
+    commits = [r.strip().split("\0", 2) for r in out.split("\x01") if r.strip()]
+    undone = {m[1]: body for _, _, body in commits if (m := REVERT.search(body))}
+    for sha, when, body in commits:
+        reason = next((b for k, b in undone.items() if sha.startswith(k)), None)
+        if n["success"] + n["failure"] >= limit:
+            break
+        if REVERT.search(body) or "AI-Task: " in body or not (reason or rx.search(body)):
+            continue                            # AI 작업분은 작업 기록에서 이미 저장
+        paths = [p for p in gitops.git(repo, "show", "--format=", "--name-only", "-z", sha).split("\0") if p]
+        if not 0 < len(paths) <= 30:            # 대량 변경은 교훈으로 쓰기 어려움
+            continue
+        diff = gitops.git(repo, "show", "--format=", "--no-ext-diff", "--no-textconv", sha)
+        head = "" if not reason else f"결과: 실패 (반영 후 되돌림)\n되돌린 커밋 설명: {reason[:600]}\n"
+        ok = "failure" if reason else "success"
+        n[ok] += _save(repo["id"], "history", sha, body.splitlines()[0], f"{head}커밋 설명: {body[:1500]}\n변경 파일: {', '.join(paths)}\n{diff[:3000]}",
+                       ok, paths, None, when)
+    return n
+
+
+COLUMNS = {"번호": "ref", "제목": "title", "증상": "symptom", "원인": "cause", "조치": "action", "파일": "files", "일자": "when"}
+
+
+def incidents(repo: dict, file: str) -> int:
+    """결함·장애 대장 CSV 등록. 첫 줄: 번호,제목,증상,원인,조치,파일,일자 (번호·제목·조치 필수, 파일은 ; 구분)."""
+    raw = open(file, "rb").read()
+    try:
+        text = raw.decode("utf-8-sig")
+    except UnicodeDecodeError:                  # 한글 Excel 기본 저장 형식
+        text = raw.decode("cp949")
+    reader = csv.DictReader(text.splitlines(keepends=True))
+    if missing := {"번호", "제목", "조치"} - set(reader.fieldnames or []):
+        raise ValueError(f"CSV 열 없음: {', '.join(sorted(missing))}")
+    n = 0
+    for row in reader:
+        r = {v: (row.get(k) or "").strip() for k, v in COLUMNS.items()}
+        if not r["ref"] or not r["title"] or not r["action"]:
+            continue
+        paths = [p.strip() for p in re.split(r"[;\n]", r["files"]) if p.strip()]
+        lesson = f"상황: {r['symptom'] or r['title']}\n시도: {r['action']}\n결과: 원인 {r['cause'] or '미확인'}\n교훈: {r['action']}"
+        n += _save(repo["id"], "incident", r["ref"], r["title"], f"결함·장애 번호: {r['ref']}\n증상: {r['symptom']}\n원인: {r['cause']}\n조치: {r['action']}"
+                   + (f"\n변경 파일: {', '.join(paths)}" if paths else ""), "success", paths, lesson[:1200], r["when"] or None)
+    return n

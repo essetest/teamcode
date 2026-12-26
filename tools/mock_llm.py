@@ -1,0 +1,209 @@
+"""모델 없이 전체 흐름을 확인하는 가짜 모델 서버. 예제 저장소(java-demo) 결함만 해결 가능.
+실행: uvicorn --app-dir tools mock_llm:app --port 8080   (임베딩도 같은 주소 사용)"""
+import hashlib
+import json
+import math
+import re
+
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse, StreamingResponse
+
+app = FastAPI()
+SRC, TST = ("src/main/java/com/example/order/OrderService.java", "src/test/java/com/example/order/OrderServiceTest.java")
+PERIOD_TEST = '''package com.example.order;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import java.time.LocalDate;
+import org.junit.jupiter.api.Test;
+
+class OrderPeriodTest {
+    private final LocalDate a = LocalDate.of(2026, 1, 1), b = LocalDate.of(2026, 1, 3);
+
+    @Test
+    void boundaries() {
+        OrderPeriod p = new OrderPeriod(a, b);
+        assertTrue(p.contains(a));
+        assertTrue(p.contains(b));
+        assertFalse(p.contains(a.minusDays(1)));
+        assertFalse(p.contains(b.plusDays(1)));
+        assertEquals(3, p.days());
+        assertEquals(1, new OrderPeriod(a, a).days());
+    }
+
+    @Test
+    void rejectsReversed() {
+        assertThrows(IllegalArgumentException.class, () -> new OrderPeriod(b, a));
+    }
+}
+'''
+FIX = [("read_file", {"path": SRC}),
+       ("edit_file", {"path": SRC, "old": "amount > DISCOUNT_LIMIT", "new": "amount >= DISCOUNT_LIMIT"}),
+       ("edit_file", {"path": TST, "old": "    @Test\n    void addsShipping", "new":
+        "    @Test\n    void discountsAtLimit() {\n        assertEquals(90_000, service.discounted(100_000));\n    }\n\n    @Test\n    void addsShipping"}),
+       ("run_tests", {}), ("finish", {"summary": "할인 기준 비교식 오류(> → >=) 수정, 경계값 테스트 추가"})]
+GEN = [("read_file", {"path": "src/main/java/com/example/order/OrderPeriod.java"}),
+       ("write_file", {"path": "src/test/java/com/example/order/OrderPeriodTest.java", "content": PERIOD_TEST}),
+       ("run_tests", {"tests": "OrderPeriodTest"}), ("finish", {"summary": "OrderPeriod 경계값·예외 테스트 추가"})]
+
+
+# VS Code 확장용 응답: 마지막 지시문에 포함된 단어로 시나리오 선택
+ASK = [("list_files", {}), ("search_text", {"pattern": "DISCOUNT_LIMIT"})]
+EDIT = [FIX[0], FIX[1], FIX[2]]
+BAD = [FIX[0], ("edit_file", {"path": SRC, "old": "DISCOUNT_LIMIT = 100_000", "new": "DISCOUNT_LIMIT = 99_999"})]
+REVISE = [*FIX[:2], ("edit_file", {"path": SRC, "old": "amount >= DISCOUNT_LIMIT", "new": "amount > DISCOUNT_LIMIT - 1"})]
+RUN = [("run_command", {"command": "git --version", "reason": "명령 실행 시험"})]
+# AI 팀원 근무 시험용
+BREAK = [FIX[0], ("edit_file", {"path": SRC, "old": "amount * 90 / 100", "new": "amount * 80 / 100"})]
+REPAIR = [("read_file", {"path": SRC}), ("edit_file", {"path": SRC, "old": "amount * 80 / 100", "new": "amount * 90 / 100"}), FIX[1], FIX[2]]
+DOC = [("write_file", {"path": "docs/할인 기준.md", "content": "10만원 이상 10% 할인\n"}), ("run_command", {"command": "git push", "reason": "거부 확인"}), ("run_command", {"command": "git --version > build.log"})]
+SLOW = [("run_command", {"command": "sleep 20", "reason": "오래 걸리는 명령"}), FIX[1]]
+SUB = [("subagent", {"agent": "explore", "description": "할인 기준 조사", "prompt": "지시: 할인 기준 위치 설명"})]
+BLOCKED = [("read_file", {"path": ".env"}), ("read_file", {"path": "../outside.txt"}), ("read_file", {"path": "없는파일.txt"})]
+
+
+def client_reply(messages: list[dict]) -> dict:
+    last = max(i for i, m in enumerate(messages) if m["role"] == "user")
+    text, done = messages[last]["content"], messages[last + 1:]
+    ask = text.rsplit("지시:", 1)[-1]
+    plan = next((p for w, p in (("아직 수정한", ASK), ("검증을 통과하지 못함", REPAIR), ("깨뜨리는", BREAK), ("안내 문서", DOC), ("오래 걸리는", SLOW), ("하위", SUB), ("재검토", REVISE), ("차단", BLOCKED), ("명령", RUN), ("잘못", BAD), ("수정", EDIT)) if w in ask), ASK)
+    k = sum(m["role"] == "tool" for m in done)
+    if k < len(plan):
+        name, args = plan[k]
+        return {"role": "assistant", "content": "", "tool_calls": [{"id": f"c{last}-{k}", "type": "function",
+                "function": {"name": name, "arguments": json.dumps(args, ensure_ascii=False)}}]}
+    seen = "과거 실패 사례를 확인해 같은 방법을 피했습니다.\n" if "실패 사례" in text else ""
+    if any(m["role"] == "tool" and "과거 실패·결함 기록" in m["content"] for m in done):
+        seen += "수정 직전 실패 기록을 확인했습니다.\n"
+    results = "\n".join(m["content"][:80] for m in done if m["role"] == "tool") if plan is BLOCKED else ""
+    return {"role": "assistant", "content": f"{seen}**정리**: 할인 기준은 `{SRC}:6` 에 있습니다.\n{results}"}
+
+
+@app.get("/health")
+def health():
+    return {"status": "ok"}
+
+
+@app.get("/lora-adapters")
+def loras():
+    return []
+
+
+@app.post("/v1/embeddings")
+async def embeddings(req: Request):
+    out = []
+    for i, text in enumerate((await req.json())["input"]):
+        v = [0.0] * 1024
+        for w in re.findall(r"\w+", text.lower()):
+            v[int(hashlib.md5(w.encode()).hexdigest(), 16) % 1024] += 1
+        n = math.sqrt(sum(x * x for x in v)) or 1
+        out.append({"index": i, "embedding": [x / n for x in v]})
+    return {"data": out}
+
+
+@app.post("/v1/chat/completions")
+async def chat(req: Request):
+    b = await req.json()
+    if any(t["function"]["name"] == "search_knowledge" for t in b.get("tools") or []):
+        msg = client_reply(b["messages"])
+    elif "교훈을 뽑는" in str(b["messages"][0]["content"]):
+        msg = {"role": "assistant", "content": "상황: 가짜 요약\n시도: 기록 확인\n결과: 기록과 동일\n교훈: 경계값은 >= 비교 사용"}
+    elif b.get("tools"):
+        plan = GEN if "단위 테스트 생성" in json.dumps(b["messages"][1], ensure_ascii=False) else FIX
+        k = min(sum(m["role"] == "tool" for m in b["messages"]), len(plan) - 1)
+        name, args = plan[k]
+        msg = {"role": "assistant", "content": "", "tool_calls": [{"id": f"c{k}", "type": "function",
+               "function": {"name": name, "arguments": json.dumps(args, ensure_ascii=False)}}]}
+    else:
+        msg = {"role": "assistant", "content": "# 가짜 모델 응답\n입력 " + str(len(json.dumps(b["messages"]))) + "자 수신"}
+    if b.get("stream"):
+        def gen():
+            for i, c in enumerate(msg.get("tool_calls") or []):     # 실제 서버처럼 인자를 나눠 전송
+                f = c["function"]
+                yield "data: " + json.dumps({"choices": [{"index": 0, "delta": {"tool_calls": [{"index": i, "id": c["id"], "type": "function", "function": {"name": f["name"], "arguments": ""}}]}}]}) + "\n\n"
+                for part in re.findall(r".{1,20}", f["arguments"], re.S):
+                    yield "data: " + json.dumps({"choices": [{"index": 0, "delta": {"tool_calls": [{"index": i, "function": {"arguments": part}}]}}]}) + "\n\n"
+            for part in re.findall(r".{1,8}", msg["content"], re.S):
+                yield "data: " + json.dumps({"choices": [{"index": 0, "delta": {"content": part}}]}) + "\n\n"
+            yield "data: " + json.dumps({"choices": [{"index": 0, "delta": {}, "finish_reason": "tool_calls" if msg.get("tool_calls") else "stop"}]}) + "\n\n"
+            yield "data: [DONE]\n\n"
+        return StreamingResponse(gen(), media_type="text/event-stream")
+    return {"choices": [{"index": 0, "message": msg, "finish_reason": "stop"}], "usage": {"total_tokens": 100}}
+
+
+# ── 외부 AI 서비스 흉내: 유료 호출 없이 형식 변환·전송 통제 시험 ──
+# 첫 요청: 추론 기록 + 도구 호출. 도구 결과가 오면 추론 기록이 그대로 돌아왔는지 답변에 표시
+LAST: dict = {}
+ARGS = json.dumps({"path": SRC})
+
+
+def _events(items: list[dict], named: bool = False):
+    def gen():
+        for x in items:
+            yield (f"event: {x['type']}\n" if named else "") + "data: " + json.dumps(x, ensure_ascii=False) + "\n\n"
+        if not named:
+            yield "data: [DONE]\n\n"
+    return StreamingResponse(gen(), media_type="text/event-stream")
+
+
+async def _take(req: Request, key: str) -> dict:
+    b = await req.json()
+    LAST[key] = {"body": b, "auth": req.headers.get("authorization") or req.headers.get("x-api-key")}
+    return b
+
+
+@app.get("/mock/last/{key}")
+def last(key: str):
+    return LAST.get(key)
+
+
+@app.post("/mock/{name}/chat/completions")
+async def compatible(name: str, req: Request):
+    b = await _take(req, name)
+    if name == "broken":
+        return JSONResponse({"error": {"message": "No auth credentials found", "code": 401}}, 401)
+    one = lambda d, f=None: {"choices": [{"index": 0, "delta": d, "finish_reason": f}]}          # noqa: E731
+    use = {"choices": [], "usage": {"prompt_tokens": 1000, "completion_tokens": 50, "cost": 0.0123}}
+    if b["messages"][-1]["role"] == "tool":
+        a = next(m for m in reversed(b["messages"]) if m["role"] == "assistant")
+        ok = a.get("reasoning_details") == [{"type": "reasoning.text", "index": 0, "text": "먼저 읽기", "signature": "sig"}] \
+            and a["tool_calls"][0].get("extra_content") == {"google": {"thought_signature": "ts"}}
+        return _events([one({"content": "추론 기록 " + ("유지" if ok else "유실")}), one({}, "stop"), use])
+    if not b.get("tools"):
+        return _events([one({"content": "상황: 외부 요약\n시도: 확인\n결과: 기록과 동일\n교훈: 경계값 확인"}), one({}, "stop"), use])
+    d = {"type": "reasoning.text", "index": 0}
+    return _events([one({"reasoning_details": [{**d, "text": "먼저 "}]}), one({"reasoning_details": [{**d, "text": "읽기", "signature": "sig"}]}),
+                    one({"tool_calls": [{"index": 0, "id": "c1", "type": "function", "function": {"name": "read_file", "arguments": ARGS[:9]}, "extra_content": {"google": {"thought_signature": "ts"}}}]}),
+                    one({"tool_calls": [{"index": 0, "function": {"arguments": ARGS[9:]}}]}), one({}, "tool_calls"), use])
+
+
+@app.post("/mock/openai/responses")
+async def responses(req: Request):
+    b = await _take(req, "openai")
+    think = {"type": "reasoning", "id": "rs_1", "summary": [], "encrypted_content": "enc"}
+    call = {"type": "function_call", "id": "fc_1", "call_id": "c1", "name": "read_file", "arguments": ARGS, "status": "completed"}
+    if b["input"][-1].get("type") == "function_call_output":
+        text = "추론 기록 " + ("유지" if think in b["input"] and call in b["input"] else "유실")
+        out, mid = [{"type": "message", "id": "m", "role": "assistant", "status": "completed", "content": [{"type": "output_text", "text": text, "annotations": []}]}], \
+            [{"type": "response.output_text.delta", "delta": text}]
+    else:
+        out, mid = [think, call], [{"type": "response.output_item.added", "item": think}, {"type": "response.output_item.added", "item": call}]
+    return _events([*mid, {"type": "response.completed", "response": {"status": "completed", "output": out, "usage": {"input_tokens": 900, "output_tokens": 40}}}])
+
+
+@app.post("/mock/anthropic/v1/messages")
+async def claude(req: Request):
+    b = await _take(req, "anthropic")
+    think = {"type": "thinking", "thinking": "", "signature": "sig-1"}
+    if any(x.get("type") == "tool_result" for x in b["messages"][-1]["content"]):
+        ok = think in b["messages"][-2]["content"]
+        blocks, stop = [({"type": "text", "text": ""}, [{"type": "text_delta", "text": "추론 기록 " + ("유지" if ok else "유실")}])], "end_turn"
+    else:
+        blocks, stop = [({"type": "thinking", "thinking": "", "signature": ""}, [{"type": "signature_delta", "signature": "sig-1"}]),
+                        ({"type": "tool_use", "id": "toolu_1", "name": "read_file", "input": {}}, [{"type": "input_json_delta", "partial_json": ARGS}])], "tool_use"
+    ev = [{"type": "message_start", "message": {"id": "msg_1", "type": "message", "role": "assistant", "model": b["model"], "content": [], "stop_reason": None,
+                                                "stop_sequence": None, "usage": {"input_tokens": 700, "output_tokens": 1}}}]
+    for i, (start, deltas) in enumerate(blocks):
+        ev += [{"type": "content_block_start", "index": i, "content_block": start}, *({"type": "content_block_delta", "index": i, "delta": d} for d in deltas),
+               {"type": "content_block_stop", "index": i}]
+    return _events([*ev, {"type": "message_delta", "delta": {"stop_reason": stop, "stop_sequence": None}, "usage": {"output_tokens": 30}}, {"type": "message_stop"}], named=True)

@@ -1,0 +1,29 @@
+# Creates a draft release for a v* tag. A maintainer reviews and publishes it.
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Check that the tag matches VERSION
+        run: test "$GITHUB_REF_NAME" = "v$(cat VERSION)"
+      - name: Build the extension and source archive
+        run: |
+          v=$(cat VERSION)
+          (cd vscode-extension && npm ci && npm run package)
+          mkdir out && cp "vscode-extension/team-code-$v.vsix" out/
+          git archive --prefix="teamcode-$v/" -o "out/teamcode-$v.tar.gz" HEAD
+          (cd out && sha256sum -- * > SHA256SUMS)
+      - name: Create the draft release
+        run: gh release create "$GITHUB_REF_NAME" out/* --draft --verify-tag --title "TeamCode $(cat VERSION)" --notes "See CHANGELOG.md"
+        env:
+          GH_TOKEN: ${{ github.token }}

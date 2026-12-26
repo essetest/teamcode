@@ -1,0 +1,239 @@
+# TeamCode 관리 매뉴얼
+
+[English](../en/admin.md) | [日本語](../ja/admin.md) | **한국어** · [문서 목록](../../README.ko.md#문서)
+
+## 1. 사용자
+
+```bash
+teamcode.sh admin user-add <이름> --role user
+teamcode.sh admin repo-grant <저장소> <이름1> <이름2>
+teamcode.sh admin user-off <이름>
+```
+
+| 권한 | 가능 작업 |
+| --- | --- |
+| user | 질문, 수정, 작업 위임, 규칙 제안. 담당 모듈의 규칙 승인 |
+| reviewer | user + 저장소·프로젝트 규칙 승인, 스킬 승인 |
+| admin | reviewer + 조직 공통 규칙 승인, AI 팀원 등록, 모델 배포 |
+| auditor | 조회 전용 |
+
+- API 키: 등록 시 1회만 표시. 분실 시 `user-off` 후 새 이름으로 재등록
+
+## 2. 저장소와 프로젝트
+
+```bash
+teamcode.sh add-repo <저장소> <Git 주소 또는 서버의 폴더> <JDK 17 또는 21> [브랜치]
+teamcode.sh admin repo-alias <저장소> <개발자가 쓰는 다른 주소>
+teamcode.sh admin project-set <프로젝트> --repos <저장소1> <저장소2>
+teamcode.sh admin module-set <저장소> <모듈> --paths src/main/java/com/example/pay/ --owners <담당자1> <담당자2>
+```
+
+- 등록 → 색인 → Maven 의존성 수집. 이후 10분마다 자동 색인
+- 서버의 폴더로 등록한 경우: 새 커밋 반영 시 `add-repo` 재실행
+- 비공개 Git 서버: `config/git-credentials`에 `https://<계정>:<암호>@<Git 서버>` 추가
+- 사내 Maven 저장소: `data/m2-settings.xml` 작성
+- `pom.xml` 의존성 변경 후: `teamcode.sh admin repo-warm <저장소>`
+
+## 3. 개발자 연결
+
+### 방식 1: 개발서버의 VS Code
+
+```bash
+teamcode.sh ide-add <이름> [SSH 공개키 파일]     # 브라우저 주소, 비밀번호, SSH 포트 출력
+teamcode.sh ide-off <이름>                       # 중지. 홈 폴더 유지
+```
+
+- 브라우저: 출력된 주소와 비밀번호로 접속
+- 설치된 VS Code: Remote-SSH 확장 → `ssh -p <포트> dev@<서버 이름>`. 공개키 등록 필요
+- 최초 1회 F1 → `Team Code: 서버 연결` → API 키 입력
+- 개발자마다 컨테이너 1개, 최대 62명. 자원 한도는 `.env`의 `IDE_CPUS`(4), `IDE_MEMORY`(8g)
+
+### 방식 2: 내 PC의 소스와 서버의 Git
+
+1. VS Code에 확장 설치. 내려받기: `https://<서버 이름>/downloads/`
+2. F1 → `Team Code: 서버 연결` → `https://<서버 이름>`, API 키 입력
+3. 저장소 clone → 작업 → 커밋 → push
+
+```bash
+teamcode.sh git-user <이름>                                              # 서버: 내부 Git 계정 생성
+git clone https://<서버 이름>/git/<소유자>/<저장소>.git                    # 개발자 PC
+teamcode.sh add-repo <저장소> http://git:3000/<소유자>/<저장소>.git 21     # 서버: 노하우 연결
+```
+
+- 어느 방식이든 같은 저장소의 노하우 공유
+
+## 4. AI 팀원
+
+| 방식 | AI가 일하는 곳 | 알맞은 경우 |
+| --- | --- | --- |
+| 서버 실행 | 서버의 격리된 폴더 | 항상 켜 둘 팀원, 간단한 작업 |
+| VS Code 근무 | AI 전용 VS Code 창 | PC의 편집 환경과 오류 표시 사용 |
+| 외부 AI 프로그램 | Claude Code, Codex, OpenCode 등 | 이미 쓰는 AI를 팀에 참여 |
+
+### 4.1 등록
+
+웹 화면 `팀원` → `AI 팀원 등록` 또는 명령 사용
+
+```bash
+teamcode.sh admin ai-add <이름> --runner server --sponsor <책임자> --about "주문 모듈 담당" --repos <저장소1> <저장소2>
+teamcode.sh admin ai-add <이름> --runner vscode --sponsor <책임자> --repos <저장소>
+teamcode.sh admin ai-add <이름> --runner mcp --provider <서비스> --model <모델 이름> --sponsor <책임자> --repos <저장소>
+teamcode.sh admin ai-list
+teamcode.sh admin ai-set <이름> off       # 중지. on 다시 사용, key 접속 키 재발급, edit 내용 변경
+```
+
+- 책임자(사람) 1명 필수. 책임자가 권한을 가진 저장소만 지정 가능
+- `--provider`: 코드가 전달되는 서비스. 사내 모델은 `local`. 실제와 다르면 가림과 전송 기록이 적용되지 않으므로 정확히 입력
+- 접속 키: VS Code 근무와 외부 AI 프로그램만 발급. 1회만 표시
+
+### 4.2 VS Code 근무
+
+1. 저장소를 AI 전용 폴더에 새로 복제
+2. AI 전용 창 열기: `code --user-data-dir <AI 전용 자료 폴더> <복제한 폴더>`
+3. 확장 설치 → `Team Code: 서버 연결` → AI 팀원의 접속 키 입력
+4. F1 → `Team Code: AI 근무 시작`
+
+- 작업마다 `ai/<작업 번호>` 브랜치에서 수정 → 서버에 제출 → 검증 실패 시 다시 수정(최대 3회)
+- 원격 저장소에 직접 올리지 않음
+- 실행 가능한 명령: 설정 `teamcode.member.commands`에 적은 것만. 기본은 모두 거부
+- VS Code를 켤 때 자동 시작: 설정 `teamcode.member.autoStart`
+
+### 4.3 외부 AI 프로그램 (MCP)
+
+```bash
+# Claude Code
+claude mcp add --transport http teamcode <서버 주소>/mcp --header "Authorization: Bearer ${TEAMCODE_AI_KEY}"
+# OpenCode 2.6 이상
+opencode mcp add teamcode --url <서버 주소>/mcp --header "Authorization=Bearer {env:TEAMCODE_AI_KEY}"
+```
+
+```toml
+# Codex: ~/.codex/config.toml
+[mcp_servers.teamcode]
+url = "<서버 주소>/mcp"
+bearer_token_env_var = "TEAMCODE_AI_KEY"
+```
+
+- 첫 지시 예: `teamcode 도구로 맡은 작업을 확인하고 하나씩 처리해 제출. 검증 결과까지 확인`
+- 가림과 전송 기록은 TeamCode가 돌려주는 내용에만 적용. 그 프로그램이 PC의 파일을 직접 읽어 보내는 내용은 통제 불가
+
+## 5. 노하우 준비와 정리
+
+```bash
+teamcode.sh admin history-import <저장소> --since "2 years ago"        # Git 이력의 결함 수정·되돌림
+teamcode.sh admin incident-import <저장소> /data/incidents.csv         # 장애 대장 (<설치 폴더>/data 에 저장)
+teamcode.sh admin memory-add <저장소> "<제목>" /data/<파일>.txt         # 문서 1건
+teamcode.sh admin guide <저장소> --module <모듈> > guide.md            # 신규 인력 안내서
+teamcode.sh admin curate                                              # 정리 즉시 실행 (매일 밤 자동)
+```
+
+- CSV 첫 줄: `번호,제목,증상,원인,조치,파일,일자`. 번호·제목·조치 필수, 파일은 `;`로 구분
+- 정리 기준: `site.yaml`의 `knowledge`
+
+## 6. 효과 측정
+
+방법 A (권장): 같은 과제를 노하우 유무로 각각 실행해 비교. 30~50개 권장
+
+```bash
+teamcode.sh admin eval off-01 --dir /data/evals
+teamcode.sh admin eval on-01 --dir /data/evals --knowledge
+teamcode.sh admin effect --evals off-01 on-01
+```
+
+방법 B: 실제 작업 일부에 노하우를 제공하지 않고 비교. `site.yaml`의 `knowledge.measure_percent: 10` → `teamcode.sh admin effect`
+
+- 방법 B는 팀원에게 미리 알리고, 측정 후 0으로 복구
+- 오차 범위가 0을 포함하면 효과 미확인으로 처리
+- 과제 작성법: [`evals/README.md`](../../evals/README.md)
+
+### 검색 품질
+
+```bash
+teamcode.sh admin search-eval                                   # 함께 제공하는 가상 질문 38개
+teamcode.sh admin search-eval --save /data/before.json
+teamcode.sh admin search-eval --compare /data/before.json       # 5%p 넘게 나빠지면 실패
+teamcode.sh admin search-eval --file /data/search-team.yaml     # 팀의 실제 질문
+```
+
+| 가상 질문의 정답 포함률 | 의미 검색 끔 | bge-m3 사용 |
+| --- | --- | --- |
+| 전체 | 60% | 80% |
+| 같은 뜻, 다른 단어 | 14.3% | 57.1% |
+
+- 의미 검색 사용 권장. 관련도 하한은 `site.yaml`의 `search.min_similarity`
+
+## 7. 모델 교체
+
+노하우는 모델 밖의 DB에 글로 저장. 새 모델을 연결하면 바로 사용
+
+```bash
+teamcode.sh backup
+teamcode.sh admin knowledge-export /data/knowledge.jsonl
+teamcode.sh admin handover <새 버전 이름> --base <새 모델 이름>
+# .env 의 CODE_MODEL, site.yaml 의 model.label 변경 → teamcode.sh up
+teamcode.sh admin eval new-01 --version <새 버전 이름> --dir /data/evals --knowledge
+teamcode.sh admin deploy <새 버전 이름> --stage active
+```
+
+- 다른 서버로 이동: `teamcode.sh admin knowledge-import /data/knowledge.jsonl --user <사용자>`
+- 내보낸 파일에는 소스 일부 포함. 외부 공유 금지
+- 임베딩 모델 교체: `site.yaml`의 `embed.dim` 변경 → `admin reembed` → `admin index --full`
+
+## 8. LoRA 학습 (선택)
+
+노하우 제공만으로 부족하고, 품질 A등급 작업이 500건 이상 쌓인 경우에만 검토. 추론에 쓰지 않는 GPU 필요
+
+```bash
+H=<설치 폴더>; V=site-v1; BASE=<safetensors 모델 폴더>
+$H/teamcode.sh admin repo-train <저장소> on
+python3 -m venv ~/train-venv && ~/train-venv/bin/pip install -r train/requirements.txt
+$H/teamcode.sh admin export-dataset /data/train/$V --evals /data/evals
+~/train-venv/bin/python train/train_lora.py sft --model $BASE --data $H/data/train/$V/sft.jsonl --out ~/train/$V
+PY=~/train-venv/bin/python train/convert.sh <llama.cpp 소스> $BASE ~/train/$V $H/models/lora/$V.gguf
+# .env: LORA_ARGS=--lora-scaled /models/lora/site-v1.gguf:0   → teamcode.sh up
+$H/teamcode.sh admin version-add $V --base <모델 이름> --lora /models/lora/$V.gguf
+$H/teamcode.sh admin eval $V-01 --version $V --dir /data/evals
+$H/teamcode.sh admin compare <기존 평가> $V-01
+$H/teamcode.sh admin deploy $V --stage canary
+```
+
+- `:0` 필수. 생략 시 LoRA가 모든 요청에 적용
+- 외부 모델이 만든 결과는 기본적으로 학습에서 제외. 서비스 약관 확인 후 `dataset.external_outputs` 변경
+
+## 9. 메신저 설정
+
+| 메신저 | 준비 | 기본 전송 범위 |
+| --- | --- | --- |
+| Telegram | BotFather에서 봇 생성 → `TELEGRAM_BOT_TOKEN` | 작업 번호와 상태 |
+| Slack | Socket Mode 앱, 권한 `chat:write`, `im:history`, 이벤트 `message.im` → `SLACK_BOT_TOKEN`, `SLACK_APP_TOKEN` | 작업 번호와 상태 |
+| Mattermost | 봇 계정 → `MATTERMOST_URL`, `MATTERMOST_TOKEN` | 지시 요약·교훈·규칙 포함 |
+
+`secrets.env`에 토큰 입력, `site.yaml`에 아래 내용 추가 → `teamcode.sh up`
+
+```yaml
+messenger:
+  enabled: true
+  platforms:
+    telegram: {enabled: true}
+```
+
+- 서버가 메신저로 나가는 연결만 사용. 들어오는 포트 없음
+
+## 10. 정기 점검
+
+| 주기 | 작업 | 명령·위치 |
+| --- | --- | --- |
+| 매일 | 서비스 상태, 야간 작업 결과 | `teamcode.sh status`, `teamcode.sh logs scheduler` |
+| 매주 | 작업 수, 실패 사유, 응답 시간 | `teamcode.sh admin stats` |
+| 매주 | 확인 필요 노하우, 규칙·스킬 초안 | 웹 화면 노하우, 스킬 |
+| 매주 | 외부 전송 기록 (사용 시) | 웹 화면 외부 전송 |
+| 매주 | 디스크 여유 | `df -h`, `docker system df` |
+| 매월 | 접속 방식과 허용 대역, 쓰지 않는 계정 | `teamcode.sh access` |
+| 분기 | 복구 훈련 | [백업과 복구](install.md#9-백업과-복구) |
+
+## 11. 알려진 제한
+
+- 변경 영향: Java 메서드 이름 기준. 같은 이름의 다른 메서드 구분 불가
+- 비밀 정보 가림: 알려진 형식만 탐지
+- 테스트 결과: 악의적 코드가 조작할 가능성 존재. 사람의 검토 필수
+- 서버 1대 구성만 지원. 조직 계정(SSO)과 Git 서버 권한 연동 없음

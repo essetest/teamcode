@@ -1,0 +1,81 @@
+# TeamCode
+
+[English](README.md) | [日本語](README.ja.md) | **한국어**
+
+조직의 노하우가 사라지지 않고, 모델을 바꿔도 이어지는 AI 개발환경
+
+- VS Code에서 코드 질문, 수정, 테스트 생성, 폴더 분석
+- 작업의 성공·실패와 그 이유를 팀 노하우로 자동 저장, 다음 작업에 자동 제공
+- 노하우는 모델이 아닌 팀의 DB에 저장. 모델을 교체해도 그대로 사용
+- 서버 전체를 직접 설치해 운영. 인터넷이 없는 폐쇄망에서도 사용 가능
+
+## 주요 기능
+
+| 기능 | 내용 |
+| --- | --- |
+| VS Code 확장 Team Code | 열린 폴더의 코드 분석과 수정안 제시. 수락 전까지 원본 파일 유지. OpenCode 엔진 또는 내장 엔진 |
+| 노하우 | 수락·거절·되돌리기·테스트 결과에서 자동 생성. 수정 직전에 같은 파일의 과거 실패 제공 |
+| 팀 규칙 | 담당자가 승인한 규칙을 해당 모듈·저장소·프로젝트의 모든 작업에 제공 |
+| AI 팀원 | 서버, VS Code, 외부 AI 프로그램(Claude Code, Codex, OpenCode)이 팀원으로 작업. 검증과 사람의 승인 필수 |
+| 격리 검증 | 네트워크 없는 컨테이너에서 빌드, 테스트, 결함 삽입 시험, 정적 분석 (Java, Maven) |
+| 모델 | llama.cpp 등 로컬 모델, OpenRouter, OpenAI, Anthropic, Gemini. 외부 전송은 기본 차단 |
+| 접속 방식 | VPN 전용(기본값) 또는 일반 접속(HTTPS) 선택 |
+| 메신저 | Telegram, Slack, Mattermost로 작업 지시와 알림. 코드는 전송하지 않음 |
+
+## 빠른 시작
+
+필요: Docker, 인터넷 연결(최초 이미지 생성), 여유 디스크 20GB, OpenAI 호환 모델 서버
+
+```bash
+git clone https://github.com/essetest/teamcode.git
+cd teamcode
+scripts/pc-setup.sh
+```
+
+- Windows는 WSL 터미널, Mac은 터미널에서 실행. 설치 위치 `~/teamcode`
+- 웹 화면 `http://127.0.0.1:18000`, API 키 확인 `~/teamcode/teamcode.sh key`
+- VS Code에 `vscode-extension/team-code-<버전>.vsix` 설치 → F1 → `Team Code: 서버 연결`
+- 모델 서버 준비와 상세 절차: [설치 매뉴얼](docs/ko/install.md)
+
+모델 없이 시험만 할 때: `scripts/build-images.sh sandbox` → `scripts/dev.sh setup` → `scripts/dev.sh test`
+
+## 서버 설치와 접속 방식
+
+```bash
+scripts/build-images.sh
+
+# VPN 전용 접속 (기본값)
+sudo deploy/teamcode.sh setup --vpn 10.8.0.0/24 --bind 10.8.0.1 --name teamcode.internal
+
+# 일반 접속 (VPN 없이 HTTPS)
+sudo deploy/teamcode.sh setup --access direct --name teamcode.example.com --allow 203.0.113.0/24
+
+/srv/teamcode/teamcode.sh up
+```
+
+- 위 두 setup 명령 중 하나만 실행. 설치 후 변경은 `teamcode.sh access`
+- 일반 접속에서 `--allow`를 생략하면 모든 주소에서 접속 가능. 상세: [접속 방식](docs/ko/install.md#4-접속-방식)
+
+## 문서
+
+| 문서 | 내용 |
+| --- | --- |
+| [설치](docs/ko/install.md) | PC, Mac, 서버, 폐쇄망 설치, 접속 방식, 모델 연결, 업그레이드, 백업 |
+| [사용](docs/ko/usage.md) | VS Code, 웹 화면, 작업 맡기기, 노하우, 메신저 |
+| [관리](docs/ko/admin.md) | 사용자, 저장소, AI 팀원, 규칙, 효과 측정, 모델 교체, 장애 대응 |
+| [개발](docs/ko/development.md) | 소스 구조, 개발 환경, 시험, 기능 추가 |
+| [변경 이력](CHANGELOG.md) · [기여 방법](CONTRIBUTING.md) · [보안](SECURITY.md) | |
+
+## 현재 상태와 제한
+
+초기 버전(0.1.x). 운영 적용 전 자체 시험 필요
+
+- 화면, 명령 출력, AI 지시문은 한국어만 지원. 문서는 영어·일본어·한국어
+- 서버의 자동 검증은 Maven 기반 Java만 지원. VS Code 대화 작업은 언어 제한 없음
+- 실제 OpenRouter·OpenAI·Anthropic·Gemini, Telegram·Slack·Mattermost, Claude Code·Codex 연결은 모의 서버 또는 연결 규격으로만 시험
+- 노하우의 효과는 작은 예제 저장소에서만 확인. 실제 업무 효과는 [측정 기능](docs/ko/admin.md#6-효과-측정)으로 확인 필요
+- 비밀 정보 가림은 알려진 형식만 탐지. 저장소의 비밀번호는 미리 제거 필요
+
+## 라이선스
+
+[Apache License 2.0](LICENSE). 함께 사용하는 외부 소프트웨어와 모델의 라이선스: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)

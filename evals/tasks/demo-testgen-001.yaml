@@ -1,0 +1,6 @@
+suite: public
+repo: java-demo
+base_commit: demo-base
+kind: testgen
+target: com.example.order.OrderPeriod
+instruction: OrderPeriod 클래스의 단위 테스트 작성

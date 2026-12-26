@@ -1,0 +1,98 @@
+// VS Code 없이 실행하는 시험: npm run test:unit
+import assert from "node:assert/strict";
+import * as fs from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
+import { test } from "node:test";
+import { Guard } from "../src/guard";
+import { allowedCommand, Collector, compact, countLines, estimate, Msg, numbered, replaceOnce, summarizeFiles, unified } from "../src/text";
+
+test("열린 폴더 밖·비밀 파일 차단", () => {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), "teamcode-")), dir = path.join(base, "app");
+  fs.mkdirSync(path.join(dir, "src"), { recursive: true });
+  fs.writeFileSync(path.join(dir, "src/a.txt"), "a");
+  fs.writeFileSync(path.join(base, "outside.txt"), "x");
+  fs.writeFileSync(path.join(dir, ".env"), "x");
+  const g = new Guard([{ name: "app", dir }], ["secret-*"]);
+  assert.equal(g.resolve("src/a.txt").rel, "src/a.txt");
+  assert.equal(g.resolve(path.join(dir, "src/a.txt")).rel, "src/a.txt");
+  assert.equal(g.resolve("src/new/b.txt").rel, "src/new/b.txt");
+  assert.equal(g.resolve(".env.example").rel, ".env.example");
+  for (const p of ["../outside.txt", path.join(base, "outside.txt"), base + "/app2/x", ".env", ".ENV", ".env.prod", "a/server.PEM", ".git/config", "secret-1.xml", "src/../../outside.txt"])
+    assert.throws(() => g.resolve(p), /차단/, p);
+  if (process.platform !== "win32") {
+    fs.symlinkSync(base, path.join(dir, "up"));
+    fs.symlinkSync(path.join(dir, ".env"), path.join(dir, "plain.txt"));
+    fs.symlinkSync(path.join(base, "none"), path.join(dir, "dangling"));
+    for (const p of ["up/outside.txt", "up/new.txt", "plain.txt", "dangling"]) assert.throws(() => g.resolve(p), /차단/, p);
+  }
+  const m = new Guard([{ name: "app", dir }, { name: "src", dir: path.join(dir, "src") }]);
+  assert.equal(m.resolve("src/a.txt").rel, "src/a.txt");
+  assert.equal(m.resolve("app/src/a.txt").rel, "app/src/a.txt");
+});
+
+test("macOS 한글 파일 이름: 풀어쓴 형태(NFD)와 모아쓴 형태(NFC)를 같은 파일로 처리", { skip: process.platform !== "darwin" }, () => {
+  const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "teamcode-")), "주문".normalize("NFD"));
+  fs.mkdirSync(dir);
+  fs.writeFileSync(path.join(dir, "한글.txt".normalize("NFD")), "a");
+  const g = new Guard([{ name: "주문".normalize("NFD"), dir }]), a = g.resolve("한글.txt"), b = g.resolve("한글.txt".normalize("NFD")), c = g.resolve(path.join(dir, "한글.txt".normalize("NFD")));
+  assert.deepEqual([a.rel, b.rel, c.rel], Array(3).fill("한글.txt".normalize("NFC")));
+  assert.equal(a.file, b.file);
+  assert.equal(a.file, c.file);
+  assert.equal(fs.readFileSync(a.file, "utf8"), "a");
+  assert.throws(() => g.resolve("../밖.txt"), /차단/);
+});
+
+test("일부 교체", () => {
+  assert.equal(replaceOnce("a\nb\nc", "b\r\n", "$&\n"), "a\n$&\nc");
+  assert.throws(() => replaceOnce("x x", "x", "y"), /2건/);
+  assert.throws(() => replaceOnce("x", "", "y"), /0건/);
+});
+
+test("변경분 형식", () => {
+  const d = unified("src/A.java", "a\nb\n", "a\nc\n");
+  assert.match(d, /^--- a\/src\/A\.java\n\+\+\+ b\/src\/A\.java\n@@/);
+  assert.deepEqual(countLines(d), { add: 1, del: 1 });
+  assert.match(unified("n.txt", null, "x\n"), /^--- \/dev\/null\n\+\+\+ b\/n\.txt/);
+  assert.match(unified("n.txt", "x\n", null), /\+\+\+ \/dev\/null/);
+});
+
+test("스트리밍 합치기", () => {
+  const c = new Collector();
+  for (const d of [{ choices: [{ delta: { reasoning_content: "음" } }] }, { choices: [{ delta: { content: "답" } }] },
+    { choices: [{ delta: { tool_calls: [{ index: 0, id: "a", function: { name: "read_file", arguments: '{"pa' } }] } }] },
+    { choices: [{ delta: { tool_calls: [{ index: 0, function: { arguments: 'th":"x"}' } }, { index: 1, function: { name: "list_files" } }] } }] },
+    { choices: [], usage: { total_tokens: 42 } }]) c.push("data: " + JSON.stringify(d));
+  c.push("data: [DONE]"); c.push(": 주석"); c.push("");
+  const m = c.message();
+  assert.equal(m.content, "답");
+  assert.deepEqual(m.tool_calls?.map(t => [t.id, t.function.name, t.function.arguments]), [["a", "read_file", '{"path":"x"}'], ["call_1", "list_files", "{}"]]);
+  assert.equal(c.tokens, 42);
+  assert.throws(() => c.push('data: {"error":{"message":"한도"}}'), /한도/);
+});
+
+test("입력 한도 관리: 최근 지시와 도구 호출 짝 유지", () => {
+  const ms: Msg[] = [{ role: "system", content: "s" }];
+  for (let i = 0; i < 20; i++) ms.push({ role: "user", content: `지시 ${i}` }, { role: "assistant", content: "", tool_calls: [{ id: `c${i}`, type: "function", function: { name: "read_file", arguments: "{}" } }] },
+    { role: "tool", tool_call_id: `c${i}`, content: "x".repeat(9000) }, { role: "assistant", content: "답" });
+  const out = compact(ms, 5000);
+  assert.ok(estimate(out) <= 5000);
+  assert.equal(out[0].role, "system");
+  assert.ok(out.some(m => m.content === "지시 19"));
+  const ids = new Set(out.flatMap(m => m.tool_calls?.map(t => t.id) ?? []));
+  assert.ok(out.filter(m => m.role === "tool").every(m => ids.has(m.tool_call_id!)));
+  assert.equal(ms[3].content.length, 9000);                                     // 원본 미변경
+});
+
+test("표시 형식", () => {
+  assert.equal(numbered("a\nb\nc", 2, 1), "2: b\n... 총 3줄. 이어 읽기: start=3");
+  assert.match(summarizeFiles(Array.from({ length: 900 }, (_, i) => `src/d${i % 3}/f${i}.ts`)), /파일 900개[\s\S]*src\/d0\/ \(300개\)/);
+});
+
+test("AI 근무 중 명령: 허용 목록에 있는 것만, 다른 명령을 이어 붙이면 거부", () => {
+  const list = ["git status", "mvn -q test*", "*", " "];
+  for (const c of ["git status", " git status ", "mvn -q test", "mvn -q test -Dtest=OrderServiceTest#edge"]) assert.ok(allowedCommand(c, list), c);
+  for (const c of ["git status -s", "rm -rf /", "mvn -q test; rm -rf /", "mvn -q test && curl x", "mvn -q test | sh", "mvn -q test $(id)", "mvn -q test `id`", "mvn -q test\nrm x", "mvn -q test > x", "mvn -q test -f ../../x", "mvn -q test %PATH%", "mvn"])
+    assert.ok(!allowedCommand(c, list), c);
+  assert.ok(!allowedCommand("git status", []));
+});

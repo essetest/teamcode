@@ -1,0 +1,5 @@
+suite: field            # field: 현장 과제, public: 공개 과제
+repo: java-demo         # 등록된 저장소 이름
+base_commit: demo-base  # 해결 이전 커밋 또는 태그
+kind: fix
+instruction: 주문 금액이 정확히 100,000원일 때 10% 할인이 적용되지 않음. README 할인 규칙에 맞게 수정

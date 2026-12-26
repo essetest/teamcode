@@ -1,0 +1,83 @@
+# TeamCode
+
+**English** | [日本語](README.ja.md) | [한국어](README.ko.md)
+
+An AI development environment that keeps your team's know-how, even when you change the model.
+
+- Ask about code, edit it, generate tests and analyze folders from VS Code
+- Every success and failure, with its reason, is saved as team know-how and supplied to later work automatically
+- Know-how lives in your team's database, not in the model, so it survives a model change
+- You host the whole server yourself. It also runs on networks without internet access
+
+> The user interface, command output and AI prompts are currently in Korean only. The documentation is available in English, Japanese and Korean, and the English manual explains the Korean labels.
+
+## Features
+
+| Feature | Description |
+| --- | --- |
+| Team Code extension for VS Code | Analyzes the open folder and proposes edits. Files stay untouched until you accept. Uses the OpenCode engine or a built-in engine |
+| Know-how | Created automatically from accepts, rejections, reverts and test results. Past failures in a file are supplied just before the AI edits it |
+| Team rules | Rules approved by their owner are supplied to all work in that module, repository or project |
+| AI teammates | The server, a VS Code window or an external AI program (Claude Code, Codex, OpenCode) can work as a team member. Verification and human approval are required |
+| Isolated verification | Build, tests, mutation testing and static analysis in containers without network access (Java with Maven) |
+| Models | Local models through llama.cpp and similar servers, OpenRouter, OpenAI, Anthropic and Gemini. Sending data outside is off by default |
+| Connection modes | VPN only (default) or direct access over HTTPS |
+| Messengers | Assign work and get notifications in Telegram, Slack or Mattermost. Code is never sent |
+
+## Quick start
+
+You need Docker, internet access for the first image build, 20 GB of free disk space and an OpenAI-compatible model server.
+
+```bash
+git clone https://github.com/essetest/teamcode.git
+cd teamcode
+scripts/pc-setup.sh
+```
+
+- Run it in a WSL terminal on Windows, or in Terminal on a Mac. It installs to `~/teamcode`
+- Open `http://127.0.0.1:18000`. Show your API key with `~/teamcode/teamcode.sh key`
+- Install `vscode-extension/team-code-<version>.vsix` in VS Code, press F1 and run `Team Code: 서버 연결` (Connect to server)
+- For the model server and the full steps, see the [installation manual](docs/en/install.md)
+
+To try the test suite without a model: `scripts/build-images.sh sandbox`, then `scripts/dev.sh setup`, then `scripts/dev.sh test`.
+
+## Server installation and connection modes
+
+```bash
+scripts/build-images.sh
+
+# VPN only (default)
+sudo deploy/teamcode.sh setup --vpn 10.8.0.0/24 --bind 10.8.0.1 --name teamcode.internal
+
+# Direct access (HTTPS without a VPN)
+sudo deploy/teamcode.sh setup --access direct --name teamcode.example.com --allow 203.0.113.0/24
+
+/srv/teamcode/teamcode.sh up
+```
+
+- Run only one of the two setup commands. Change the mode later with `teamcode.sh access`
+- In direct mode, leaving out `--allow` accepts connections from every address. See [Connection modes](docs/en/install.md#4-connection-modes)
+
+## Documentation
+
+| Document | Contents |
+| --- | --- |
+| [Installation](docs/en/install.md) | PC, Mac, server and offline installation, connection modes, models, upgrades, backups |
+| [Usage](docs/en/usage.md) | VS Code, web interface, assigning work, know-how, messengers |
+| [Administration](docs/en/admin.md) | Users, repositories, AI teammates, rules, measuring the effect, changing models, troubleshooting |
+| [Development](docs/en/development.md) | Source layout, development setup, tests, adding features |
+| [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) | |
+
+## Status and limitations
+
+TeamCode is an early version (0.1.x). Test it yourself before relying on it in production.
+
+- The interface, command output and AI prompts are in Korean only
+- Automatic verification on the server supports Java with Maven only. Chat work in VS Code has no language restriction
+- OpenRouter, OpenAI, Anthropic, Gemini, Telegram, Slack, Mattermost, Claude Code and Codex have been tested against mock servers or the protocol only, not the real services
+- The effect of know-how has been confirmed only on a small sample repository. Use the [measurement tools](docs/en/admin.md#6-measuring-the-effect) to check it on your own work
+- Secret masking detects known formats only. Remove passwords from your repositories first
+
+## License
+
+[Apache License 2.0](LICENSE). Licenses of third-party software and models are listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

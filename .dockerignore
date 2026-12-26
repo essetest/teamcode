@@ -1,0 +1,11 @@
+*
+!requirements*.lock
+!pyproject.toml
+!teamcode
+!config
+!db
+!evals
+!LICENSE
+!NOTICE
+!THIRD-PARTY-NOTICES.md
+**/__pycache__

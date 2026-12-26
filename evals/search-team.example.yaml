@@ -1,0 +1,7 @@
+# 실제 팀 노하우로 시험하는 형식. 30~50개 권장. 실행: teamcode-admin search-eval --file <파일>
+# 1) 최근 작업에서 "이 사례가 먼저 나왔어야 한다"고 확인한 질문과 사례 번호 기록 (번호: 웹 화면의 노하우 목록 #번호)
+# 2) 정답이 없는 질문도 20% 이상 포함
+repo: 저장소이름
+queries:
+  - {q: 실제로 입력했던 지시 문장, type: 실제, expect: [12, 40], files: [src/main/java/com/corp/pay/PayService.java]}
+  - {q: 우리 팀 노하우에 없는 질문, type: 없음, expect: []}

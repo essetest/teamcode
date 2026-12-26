@@ -1,0 +1,18 @@
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <!-- 검증 도구 다운로드 전용. 결과: deploy/sandbox/tools/{jacoco,pitest,spotbugs} -->
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>teamcode</groupId><artifactId>sandbox-tools</artifactId><version>0.1.1</version><packaging>pom</packaging>
+  <profiles>
+    <profile><id>jacoco</id><dependencies>
+      <dependency><groupId>org.jacoco</groupId><artifactId>org.jacoco.cli</artifactId><version>0.8.16</version><classifier>nodeps</classifier></dependency>
+      <dependency><groupId>org.jacoco</groupId><artifactId>org.jacoco.agent</artifactId><version>0.8.16</version><classifier>runtime</classifier></dependency>
+    </dependencies></profile>
+    <profile><id>pitest</id><dependencies>
+      <dependency><groupId>org.pitest</groupId><artifactId>pitest-command-line</artifactId><version>1.31.1</version></dependency>
+      <dependency><groupId>org.pitest</groupId><artifactId>pitest-junit5-plugin</artifactId><version>1.2.3</version></dependency>
+    </dependencies></profile>
+    <profile><id>spotbugs</id><dependencies>
+      <dependency><groupId>com.github.spotbugs</groupId><artifactId>spotbugs</artifactId><version>4.10.5</version></dependency>
+    </dependencies></profile>
+  </profiles>
+</project>

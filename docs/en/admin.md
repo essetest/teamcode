@@ -1,0 +1,239 @@
+# TeamCode administration manual
+
+**English** | [日本語](../ja/admin.md) | [한국어](../ko/admin.md) · [All documents](../../README.md#documentation)
+
+## 1. Users
+
+```bash
+teamcode.sh admin user-add <name> --role user
+teamcode.sh admin repo-grant <repository> <name1> <name2>
+teamcode.sh admin user-off <name>
+```
+
+| Role | Can do |
+| --- | --- |
+| user | Ask, edit, assign work and propose rules. Approve rules for modules they own |
+| reviewer | Everything a user can, plus approve repository and project rules and skills |
+| admin | Everything a reviewer can, plus approve organization rules, register AI teammates and deploy models |
+| auditor | Read only |
+
+An API key is shown only once, when you add the user. If it is lost, run `user-off` and register the person again under a new name.
+
+## 2. Repositories and projects
+
+```bash
+teamcode.sh add-repo <repository> <Git address or folder on the server> <JDK 17 or 21> [branch]
+teamcode.sh admin repo-alias <repository> <another address developers use>
+teamcode.sh admin project-set <project> --repos <repository1> <repository2>
+teamcode.sh admin module-set <repository> <module> --paths src/main/java/com/example/pay/ --owners <owner1> <owner2>
+```
+
+- `add-repo` registers the repository, indexes it and collects its Maven dependencies. After that it is indexed every 10 minutes
+- If you registered a folder on the server, run `add-repo` again to pick up new commits
+- For a private Git server, add `https://<account>:<password>@<Git server>` to `config/git-credentials`
+- For an internal Maven repository, create `data/m2-settings.xml`
+- After you change dependencies in `pom.xml`, run `teamcode.sh admin repo-warm <repository>`
+
+## 3. Connect developers
+
+### Option 1: VS Code on the development server
+
+```bash
+teamcode.sh ide-add <name> [SSH public key file]     # prints the browser address, password and SSH port
+teamcode.sh ide-off <name>                           # stops it and keeps the home folder
+```
+
+- Browser: open the printed address and enter the password
+- Installed VS Code: use the Remote-SSH extension with `ssh -p <port> dev@<server name>`. A public key is required
+- The first time, press F1 → `Team Code: 서버 연결` (Connect to server) and enter the API key
+- Each developer gets one container, up to 62 developers. Set the limits with `IDE_CPUS` (4) and `IDE_MEMORY` (8g) in `.env`
+
+### Option 2: source on the developer's PC, Git on the server
+
+1. Install the extension in VS Code. Download it from `https://<server name>/downloads/`
+2. F1 → `Team Code: 서버 연결` → enter `https://<server name>` and the API key
+3. Clone the repository, work, commit and push
+
+```bash
+teamcode.sh git-user <name>                                                  # server: create a built-in Git account
+git clone https://<server name>/git/<owner>/<repository>.git                 # developer's PC
+teamcode.sh add-repo <repository> http://git:3000/<owner>/<repository>.git 21   # server: connect the know-how
+```
+
+Both options share the know-how of the same repository.
+
+## 4. AI teammates
+
+| Type | Where the AI works | Suited to |
+| --- | --- | --- |
+| Server | An isolated folder on the server | Teammates that are always on, small tasks |
+| VS Code | A VS Code window reserved for the AI | Using the editor and error messages on that PC |
+| External AI program | Claude Code, Codex, OpenCode and others | Bringing an AI you already use into the team |
+
+### 4.1 Register
+
+Use `팀원` (Members) → `AI 팀원 등록` (Register AI teammate) in the web interface, or these commands.
+
+```bash
+teamcode.sh admin ai-add <name> --runner server --sponsor <person> --about "Owns the order module" --repos <repository1> <repository2>
+teamcode.sh admin ai-add <name> --runner vscode --sponsor <person> --repos <repository>
+teamcode.sh admin ai-add <name> --runner mcp --provider <service> --model <model name> --sponsor <person> --repos <repository>
+teamcode.sh admin ai-list
+teamcode.sh admin ai-set <name> off       # stop. on: use again, key: reissue the key, edit: change details
+```
+
+- Every AI teammate needs one responsible person (the sponsor), and can only access repositories that person can access
+- `--provider` is the service that receives the code. Use `local` for a model you host. Enter it correctly, because masking and transfer logging depend on it
+- VS Code and external teammates get an access key, which is shown once
+
+### 4.2 Working in VS Code
+
+1. Clone the repository into a new folder reserved for the AI
+2. Open a window for the AI: `code --user-data-dir <data folder for the AI> <cloned folder>`
+3. Install the extension, run `Team Code: 서버 연결` and enter the AI teammate's key
+4. F1 → `Team Code: AI 근무 시작` (Start AI duty)
+
+- For each task it edits in a branch named `ai/<task number>` and submits the changes to the server. If verification fails it tries again, up to three times
+- It never pushes to the remote repository
+- It can run only the commands listed in the `teamcode.member.commands` setting. By default, none are allowed
+- To start automatically with VS Code, turn on `teamcode.member.autoStart`
+
+### 4.3 External AI programs (MCP)
+
+```bash
+# Claude Code
+claude mcp add --transport http teamcode <server address>/mcp --header "Authorization: Bearer ${TEAMCODE_AI_KEY}"
+# OpenCode 2.6 or later
+opencode mcp add teamcode --url <server address>/mcp --header "Authorization=Bearer {env:TEAMCODE_AI_KEY}"
+```
+
+```toml
+# Codex: ~/.codex/config.toml
+[mcp_servers.teamcode]
+url = "<server address>/mcp"
+bearer_token_env_var = "TEAMCODE_AI_KEY"
+```
+
+- Example first instruction: `Use the teamcode tools to check your assigned tasks, complete them one at a time and submit them. Check the verification results too`
+- Masking and transfer logging cover only what TeamCode returns. TeamCode cannot control files that the program reads from the PC and sends by itself
+
+## 5. Prepare and maintain know-how
+
+```bash
+teamcode.sh admin history-import <repository> --since "2 years ago"      # defect fixes and reverts from Git history
+teamcode.sh admin incident-import <repository> /data/incidents.csv       # incident list, stored in <install folder>/data
+teamcode.sh admin memory-add <repository> "<title>" /data/<file>.txt     # one document
+teamcode.sh admin guide <repository> --module <module> > guide.md        # guide for new members
+teamcode.sh admin curate                                                # clean up now (runs every night)
+```
+
+- The first line of the CSV must be `번호,제목,증상,원인,조치,파일,일자` (number, title, symptom, cause, action, files, date). Number, title and action are required. Separate several files with `;`
+- Change the clean-up criteria under `knowledge` in `site.yaml`
+
+## 6. Measuring the effect
+
+Method A (recommended): run the same tasks with and without know-how. Use 30 to 50 tasks.
+
+```bash
+teamcode.sh admin eval off-01 --dir /data/evals
+teamcode.sh admin eval on-01 --dir /data/evals --knowledge
+teamcode.sh admin effect --evals off-01 on-01
+```
+
+Method B: withhold know-how from some real work. Set `knowledge.measure_percent: 10` in `site.yaml`, then run `teamcode.sh admin effect`.
+
+- For method B, tell the team first and set the value back to 0 afterwards
+- If the margin of error includes 0, treat the effect as not confirmed
+- To write tasks, see [`evals/README.md`](../../evals/README.md) (Korean)
+
+### Search quality
+
+```bash
+teamcode.sh admin search-eval                                   # 38 made-up questions included with TeamCode (Korean)
+teamcode.sh admin search-eval --save /data/before.json
+teamcode.sh admin search-eval --compare /data/before.json       # fails if it gets more than 5 points worse
+teamcode.sh admin search-eval --file /data/search-team.yaml     # your team's own questions
+```
+
+| Correct case found (made-up questions) | Semantic search off | With bge-m3 |
+| --- | --- | --- |
+| All questions | 60% | 80% |
+| Same meaning, different words | 14.3% | 57.1% |
+
+We recommend semantic search. Adjust the relevance threshold with `search.min_similarity` in `site.yaml`.
+
+## 7. Change the model
+
+Know-how is stored as text in a database outside the model, so a new model can use it as soon as you connect it.
+
+```bash
+teamcode.sh backup
+teamcode.sh admin knowledge-export /data/knowledge.jsonl
+teamcode.sh admin handover <new version name> --base <new model name>
+# change CODE_MODEL in .env and model.label in site.yaml, then run teamcode.sh up
+teamcode.sh admin eval new-01 --version <new version name> --dir /data/evals --knowledge
+teamcode.sh admin deploy <new version name> --stage active
+```
+
+- To move to another server: `teamcode.sh admin knowledge-import /data/knowledge.jsonl --user <user>`
+- The exported file contains parts of your source code. Do not share it outside
+- To change the embedding model: change `embed.dim` in `site.yaml`, then run `admin reembed` and `admin index --full`
+
+## 8. LoRA training (optional)
+
+Consider this only if supplying know-how is not enough and you have at least 500 tasks with quality grade A. It needs a GPU that is not serving the model.
+
+```bash
+H=<install folder>; V=site-v1; BASE=<safetensors model folder>
+$H/teamcode.sh admin repo-train <repository> on
+python3 -m venv ~/train-venv && ~/train-venv/bin/pip install -r train/requirements.txt
+$H/teamcode.sh admin export-dataset /data/train/$V --evals /data/evals
+~/train-venv/bin/python train/train_lora.py sft --model $BASE --data $H/data/train/$V/sft.jsonl --out ~/train/$V
+PY=~/train-venv/bin/python train/convert.sh <llama.cpp source> $BASE ~/train/$V $H/models/lora/$V.gguf
+# .env: LORA_ARGS=--lora-scaled /models/lora/site-v1.gguf:0   then run teamcode.sh up
+$H/teamcode.sh admin version-add $V --base <model name> --lora /models/lora/$V.gguf
+$H/teamcode.sh admin eval $V-01 --version $V --dir /data/evals
+$H/teamcode.sh admin compare <existing evaluation> $V-01
+$H/teamcode.sh admin deploy $V --stage canary
+```
+
+- `:0` is required. Without it the LoRA applies to every request
+- Output from external models is left out of the training data by default. Check the service's terms before you change `dataset.external_outputs`
+
+## 9. Set up messengers
+
+| Messenger | Preparation | Sent by default |
+| --- | --- | --- |
+| Telegram | Create a bot with BotFather → `TELEGRAM_BOT_TOKEN` | Task number and status |
+| Slack | Socket Mode app with the `chat:write` and `im:history` scopes and the `message.im` event → `SLACK_BOT_TOKEN`, `SLACK_APP_TOKEN` | Task number and status |
+| Mattermost | Bot account → `MATTERMOST_URL`, `MATTERMOST_TOKEN` | Also instruction summaries, lessons and rules |
+
+Enter the tokens in `secrets.env`, add this to `site.yaml` and run `teamcode.sh up`.
+
+```yaml
+messenger:
+  enabled: true
+  platforms:
+    telegram: {enabled: true}
+```
+
+The server only makes outgoing connections to the messenger. No incoming port is needed.
+
+## 10. Regular checks
+
+| How often | Task | Command or place |
+| --- | --- | --- |
+| Daily | Service status and nightly job results | `teamcode.sh status`, `teamcode.sh logs scheduler` |
+| Weekly | Task count, failure reasons, response time | `teamcode.sh admin stats` |
+| Weekly | Know-how to review, draft rules and skills | `노하우` (Know-how) and `스킬` (Skills) in the web interface |
+| Weekly | External transfer log, if used | `외부 전송` (External transfers) in the web interface |
+| Weekly | Free disk space | `df -h`, `docker system df` |
+| Monthly | Connection mode, accepted networks, unused accounts | `teamcode.sh access` |
+| Quarterly | Restore drill | [Back up and restore](install.md#9-back-up-and-restore) |
+
+## 11. Known limitations
+
+- Change impact is based on Java method names, so it cannot tell apart different methods with the same name
+- Secret masking detects known formats only
+- Malicious code could manipulate test results. A person must review every change
+- TeamCode runs on one server. There is no single sign-on and no link to Git server permissions

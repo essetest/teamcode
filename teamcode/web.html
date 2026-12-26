@@ -1,0 +1,223 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>TeamCode</title>
+<style>
+:root{color-scheme:light dark;--line:#8884;--sel:#3b82f622}
+body{font:14px/1.5 system-ui,"Malgun Gothic",sans-serif;margin:0;display:grid;grid-template-columns:minmax(280px,1fr) 2.4fr;height:100vh}
+nav{border-right:1px solid var(--line);overflow:auto}main{overflow:auto;padding:16px 24px}
+header{padding:12px;display:flex;gap:6px;border-bottom:1px solid var(--line);position:sticky;top:0;background:Canvas;flex-wrap:wrap}
+header button[aria-pressed=true]{font-weight:700}
+.item{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;color:inherit;padding:10px 12px;cursor:pointer;font:inherit}
+.item:hover,.item[aria-current=true]{background:var(--sel)}small{opacity:.7}
+pre{overflow:auto;border:1px solid var(--line);padding:10px;font:12.5px/1.45 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.add{background:#22c55e26}.del{background:#ef444426}.hunk{opacity:.6}td{padding:4px 12px 4px 0;vertical-align:top}
+.fail{color:#dc2626;font-weight:700}.pass{color:#16a34a}.warn{color:#d97706;font-weight:700}
+@media(max-width:800px){body{display:block;height:auto}}
+[hidden]{display:none!important}label{display:block;margin:12px 0 4px}textarea,select,input{font:inherit;box-sizing:border-box;max-width:100%}textarea{width:100%}
+td pre{margin:0}th{text-align:left;padding:4px 12px 4px 0}li{margin:4px 0}
+</style>
+<nav><header><button id="tNew">새 작업</button><button id="tAsk">질문</button><button id="tTasks">작업</button><button id="tKnow">노하우</button><button id="tMem">팀원</button><button id="tTeam">프로젝트</button><button id="tSkills">스킬</button><button id="tExt">외부 전송</button><button id="tMsg">메신저</button><button id="refresh">새로고침</button><button id="logout">키 변경</button><button id="tHelp">사용법</button></header><div id="list"></div></nav>
+<main id="view"></main>
+<template id="help">
+<h2>사용법</h2>
+<h3>작업 맡기기</h3>
+<ol><li><b>새 작업</b> → 저장소, 종류 선택 → 지시 입력 → <b>AI에게 맡기기</b><li>진행: 대기 → 수정 중 → 검증 중 → 검토 대기 (자동 갱신)<li>검증 결과와 변경분 확인 → <b>승인</b> 또는 사유 입력 후 <b>반려</b><li>승인 후 내 저장소 폴더에서 적용 → 확인 → 커밋. 명령은 승인한 작업 화면에 표시</ol>
+<table><tr><th>종류<th>지시 예
+<tr><td>결함 수정<td>주문 금액이 정확히 100,000원일 때 10% 할인 미적용. README 규칙에 맞게 수정
+<tr><td>기능 추가<td>OrderPeriod에 두 기간의 겹침 여부 확인 메서드 추가. 경계일 포함
+<tr><td>단위 테스트 생성<td>대상 클래스 com.example.order.OrderPeriod, 경계값과 예외 포함</table>
+<h3>AI 팀원</h3>
+<table><tr><th>실행 방식<th>내용
+<tr><td>서버 실행<td>서버가 맡은 작업을 바로 처리. 작업마다 다른 모델과 역할 지정 가능
+<tr><td>VS Code 근무<td>VS Code 를 켜 둔 PC에서 AI 가 대기 작업을 가져와 처리
+<tr><td>외부 AI 프로그램<td>Claude Code, Codex, OpenCode 등이 MCP 주소(이 서버 주소 뒤에 /mcp)로 접속해 처리</table>
+<ul><li>맡기기: <b>새 작업</b> → 담당 선택. 생략하면 서버 AI<li>등록: <b>팀원</b> → AI 팀원 등록 (관리자). 책임자 1명 필수<li>AI 는 코드 승인, 규칙 승인, 노하우 확정 불가. 모든 결과는 격리 검증 후 사람이 검토<li>이상 동작 시: <b>팀원</b> → 해당 AI → 중지. 책임자와 관리자가 가능</ul>
+<h3>지시 요령</h3>
+<ul><li>좋은 지시: 현재 동작 + 기대 동작 + 근거. 한 작업에 한 가지<li>AI는 저장소를 직접 변경하지 않음. 적용과 커밋은 개발자 담당<li>커밋의 AI-Task 표시 생략 금지 (노하우 기록 연결)</ul>
+<h3>노하우</h3>
+<table><tr><th>구분<th>내용
+<tr><td>사례<td>작업마다 자동 저장된 성공·실패, 과거 결함 대장, Git 이력. 관련 있을 때만 AI에 제공
+<tr><td>규칙<td>담당자가 승인한 내용. 해당 범위의 모든 작업에 항상 제공
+<tr><td>확인 필요<td>충돌, 대상 파일 없음, 참고 후 실패 많음, 장기 미사용, 규칙 후보, AI가 쓴 노하우. 유지·제외 중 선택
+<tr><td>만든 사람<td>사람과 AI 모두 기록. 사람의 실패 사례는 이름 미표시</table>
+<ul><li>규칙 승인: 팀(모듈) 담당자 → 저장소·프로젝트 검토자 → 조직 공통 관리자<li>담당 여부: <b>프로젝트</b> 화면에서 확인</ul>
+<h3>검증 표시</h3>
+<table><tr><td class="pass">통과<td>이상 없음<tr><td class="warn">확인<td>사람의 확인 필요. 예: 기존 테스트 파일 변경<tr><td class="fail">실패<td>검증 불합격<tr><td>생략<td>해당 작업에 미적용</table>
+<h3>질문</h3>
+<ul><li>등록 저장소의 코드와 문서 근거로 답변. 이전 질문은 기억하지 않음</ul>
+<h3>메신저</h3>
+<ul><li><b>메신저</b> 화면에서 연결 코드 발급 → 메신저의 봇에게 1:1로 전송<li>가능: 상태 확인, 작업 맡기기, 노하우 검색, 규칙 승인·거절, 완료 알림. 코드 전송과 코드 변경 승인은 제외</ul>
+<h3>저장소 등록 (관리자)</h3>
+<pre>&lt;설치 폴더&gt;/teamcode.sh add-repo &lt;이름&gt; &lt;Git 주소 또는 서버의 폴더&gt; &lt;JDK 버전&gt;</pre>
+<ul><li>대상: Maven 기반 Java, Git 저장소. 마지막 커밋 기준<li>폴더로 등록한 경우 새 커밋 반영: 같은 명령 재실행</ul>
+<h3>켜기·끄기</h3>
+<ul><li>서버: teamcode.sh up / down / status<li>Windows PC: start-teamcode.cmd / stop-teamcode.cmd 더블클릭<li>Mac: ~/teamcode/mac 폴더의 start-teamcode.command / stop-teamcode.command 더블클릭</ul>
+</template>
+<script>
+const $=id=>document.getElementById(id),MARK={pass:"통과",fail:"실패",warn:"확인",skip:"생략"};
+const STATUS={open:"작성 중",queued:"대기",running:"수정 중",verifying:"검증 중",review:"검토 대기",approved:"승인",rejected:"반려",failed:"실패"};
+let tab="tasks",cur=null,busy=false;
+// 서버 값은 모두 textContent 로만 표시 (스크립트 삽입 차단)
+function el(tag,text,cls){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e}
+async function api(path,body){
+  let k=sessionStorage.key_||"";if(!k){k=prompt("API 키 입력")||"";sessionStorage.key_=k}
+  const r=await fetch(path,{method:body?"POST":"GET",headers:{Authorization:"Bearer "+k,"Content-Type":"application/json"},body:body?JSON.stringify(body):undefined});
+  if(r.status===401)sessionStorage.removeItem("key_");
+  if(!r.ok)throw Error(r.status+" "+await r.text());return r.json()}
+async function run(f){try{await f()}catch(e){$("view").replaceChildren(el("p","오류: "+e.message,"fail"))}}
+function button(text,fn){const b=el("button",text);b.onclick=()=>run(fn);return b}
+async function list(){
+  for(const [id,t] of [["tTasks","tasks"],["tSkills","skills"],["tKnow","know"],["tTeam","team"],["tMem","mem"]])$(id).ariaPressed=tab===t;
+  if(tab==="know")return knowList();if(tab==="team")return teamList();if(tab==="mem")return memList();
+  const rows=await api(tab==="tasks"?"/api/tasks":"/api/skills");
+  $("list").replaceChildren(...rows.map(r=>{const b=el("button",null,"item");
+    if(tab==="tasks")b.append(el("b",state(r)+(r.grade?" · "+r.grade:"")),el("br"),r.instruction,el("br"),el("small",[r.repo,r.user+(r.assignee?" → "+r.assignee:""),r.id].join(" · ")));
+    else b.append(el("b",{draft:"승인 대기",active:"적용 중",retired:"폐기"}[r.status]),el("br"),r.name);
+    b.ariaCurrent=cur===r.id;b.onclick=()=>run(async()=>{cur=r.id;tab==="tasks"?await task(r.id):skill(r);await list()});return b}));
+  if(!rows.length)$("list").replaceChildren(el("p","항목 없음"))}
+const state=t=>t.status==="queued"&&t.submitted?"검증 대기":STATUS[t.status];
+async function task(id){
+  const t=await api("/api/tasks/"+id),v=$("view");if(cur!==id)return;
+  busy=["queued","running","verifying"].includes(t.status);
+  v.replaceChildren(el("h2",t.instruction),el("p",[state(t),"등급 "+(t.grade||"-"),t.repo,"요청 "+t.user,t.assignee&&"담당 "+t.assignee,t.rounds&&"제출 "+t.rounds+"회","모델 "+(t.model_version||"-"),"단계 "+t.step_count].filter(Boolean).join(" · ")));
+  if(t.can_cancel)v.append(button("작업 취소",async()=>{if(!confirm("작업을 취소할까요?"))return;await api(`/api/tasks/${id}/cancel`,{});await task(id);await list()}));
+  if(["rejected","failed"].includes(t.status)&&t.source==="agent")v.append(button("다시 맡기기",()=>newTask(t)));
+  if(t.draft.length)v.append(el("p","작업 중인 파일: "+t.draft.join(", ")));
+  if(t.status==="running"&&t.feedback)v.append(el("h3","검증 실패 후 다시 수정 중"),el("pre",t.feedback));
+  if(t.summary)v.append(el("h3","요약"),el("p",t.summary));if(t.error)v.append(el("p",t.error,"fail"));
+  if(t.verification){const tb=el("table");for(const c of t.verification.checks){const tr=el("tr");tr.append(el("td",MARK[c.status],c.status),el("td",c.name));const d=el("td");d.append(el("pre",c.detail));if(c.detail)tr.append(d);tb.append(tr)}v.append(el("h3","검증 결과"),tb)}
+  for(const r of t.reviews)v.append(el("p","검토: "+r.user+" "+(r.decision==="approve"?"승인":"반려")+" "+(r.reason||"")));
+  if(t.used.length){const ul=el("ul");for(const m of t.used)ul.append(el("li",`#${m.id} [${OUT[m.outcome]} · ${m.author_kind==="ai"?"AI":"사람"}] ${m.title}`));v.append(el("h3","참고한 노하우"),ul)}
+  if(t.status==="review"){const i=el("input");i.placeholder="사유";const send=d=>async()=>{await api(`/api/tasks/${id}/review`,{decision:d,reason:i.value});await task(id);await list()};
+    v.append(el("h3","검토"),i," ",button("승인",send("approve"))," ",button("반려",send("reject")))}
+  if(t.status==="approved"&&t.source==="agent")v.append(el("h3","내 저장소에 적용"),button("변경분 파일 저장",()=>{const a=el("a");a.href=URL.createObjectURL(new Blob([t.patch.ai_diff]));a.download=id+".patch";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}),el("pre",`cd <내 저장소 폴더>\ngit apply --index --3way <저장한 폴더>/${id}.patch\ngit commit -m "제목" --trailer "AI-Task: ${id}"`));
+  if(t.patch){const p=el("pre");for(const s of t.patch.ai_diff.split("\n"))p.append(el("div",s||" ",s[0]==="+"?"add":s[0]==="-"?"del":s.startsWith("@@")?"hunk":""));v.append(el("h3","변경분"),p)}}
+function field(name,e){const l=el("label",name);l.append(el("br"),e);return l}
+function select(items){const s=el("select");for(const [v,t] of items){const o=el("option",t);o.value=v;s.append(o)}return s}
+async function newTask(old){
+  cur=null;const repos=await api("/api/repos"),mem=(await api("/api/members")).filter(m=>m.kind==="ai"&&m.active),v=$("view");
+  if(!repos.length)return v.replaceChildren(el("p","접근 가능한 저장소 없음. 저장소 등록 필요"));
+  const repo=select(repos.map(r=>[r.name,r.name])),kind=select([["fix","결함 수정"],["feature","기능 추가"],["testgen","단위 테스트 생성"]]);
+  const text=el("textarea");text.rows=6;text.placeholder="예: 주문 금액이 정확히 100,000원일 때 10% 할인 미적용. README 규칙에 맞게 수정";
+  const target=el("input");target.placeholder="예: com.example.order.OrderPeriod";target.size=50;const tf=field("대상 클래스",target);
+  const who=select([]),pick=()=>{const p=who.value;who.replaceChildren(...select([["","서버 AI (기본 모델)"],...mem.filter(m=>m.repos.includes(repo.value)).map(m=>[m.name,`${m.name} · ${m.runner_name}${m.external?" · 외부 전송":""}`])]).childNodes);who.value=[...who.options].some(o=>o.value===p)?p:""};
+  if(old){repo.value=old.repo;kind.value=old.kind;text.value=old.instruction;target.value=old.target||""}
+  repo.onchange=pick;pick();if(old&&[...who.options].some(o=>o.value===old.assignee))who.value=old.assignee;
+  tf.hidden=kind.value!=="testgen";kind.onchange=()=>tf.hidden=kind.value!=="testgen";
+  v.replaceChildren(el("h2","새 작업"),field("저장소",repo),field("담당",who),field("종류",kind),tf,field("지시",text),el("br"),
+    button("AI에게 맡기기",async()=>{
+      if(text.value.trim().length<5)return alert("지시 5자 이상 입력");
+      if(kind.value==="testgen"&&!target.value.trim())return alert("대상 클래스 입력");
+      const t=await api("/api/tasks",{repo:repo.value,kind:kind.value,instruction:text.value,assignee:who.value||null,target:kind.value==="testgen"?target.value.trim():null});
+      tab="tasks";cur=t.id;await task(cur);await list()}))}
+function askView(){
+  cur=null;const v=$("view"),q=el("textarea"),out=el("pre","답변 표시 위치");q.rows=3;q.placeholder="예: 배송비가 붙는 조건과 해당 코드 위치";
+  v.replaceChildren(el("h2","질문"),el("p","등록 저장소의 코드와 문서 근거로 답변. 이전 질문은 기억하지 않음"),q,el("br"),button("묻기",async()=>{
+    if(!q.value.trim())return;out.textContent="답변 작성 중…";
+    try{const r=await api("/v1/chat/completions",{model:"teamcode-rag",messages:[{role:"user",content:q.value}]});out.textContent=r.choices[0].message.content}
+    catch(e){out.textContent="오류: "+e.message}}),out)}
+function skill(s){const v=$("view");v.replaceChildren(el("h2",s.name),el("p",`사용 ${s.used}회 · 검증 통과 ${s.passed}회`),el("pre",s.content));
+  const act=a=>async()=>{await api(`/api/skills/${s.id}/${a}`,{});cur=null;v.replaceChildren("처리 완료");await list()};
+  if(s.status!=="active")v.append(button("승인",act("approve"))," ");if(s.status!=="retired")v.append(button("폐기",act("retire")))}
+// ── 노하우 ──
+let filter="flagged",word="";
+const OUT={success:"성공",failure:"실패"},KIND={work:"작업",incident:"결함 대장",history:"Git 이력"},RSTATE={draft:"승인 대기",active:"적용 중",retired:"폐기"};
+const item=(key,head,title,note,open)=>{const b=el("button",null,"item");b.append(el("b",head),el("br"),title,el("br"),el("small",note));b.ariaCurrent=cur===key;b.onclick=()=>run(async()=>{cur=key;open();await list()});return b};
+async function knowList(){
+  const s=select([["flagged","확인 필요"],["all","사례 전체"],["retired","제외한 사례"],["rules","규칙"]]);s.value=filter;s.onchange=()=>{filter=s.value;run(list)};
+  const q=el("input");q.placeholder="검색 후 Enter";q.value=word;q.onkeydown=e=>{if(e.key==="Enter"){word=q.value;run(list)}};
+  const bar=el("div",null,"item");bar.append(s," ",q," ",button("직접 쓰기",noteView));
+  const rules=await api("/api/rules"),wait=rules.filter(r=>r.status==="draft");
+  const rows=filter==="rules"?rules:filter==="flagged"?wait:[];
+  const ms=filter==="rules"?[]:await api(`/api/memories?q=${encodeURIComponent(word)}&flagged=${filter==="flagged"}&retired=${filter==="retired"}`);
+  $("list").replaceChildren(bar,...rows.map(r=>item("r"+r.id,"규칙 · "+RSTATE[r.status],r.text,[r.scope_name,r.module,r.label,"제안 "+r.created_by].filter(Boolean).join(" · "),()=>ruleView(r))),
+    ...ms.map(m=>item("m"+m.id,[OUT[m.outcome],...m.flag_names].join(" · "),m.title,[m.store,KIND[m.kind],by(m),m.used?`참고 ${m.used}회 (성공 ${m.helped}/${m.judged})`:"미참고"].join(" · "),()=>memView(m))));
+  if(!rows.length&&!ms.length)$("list").append(el("p","항목 없음"))}
+const by=m=>m.author?(m.author_kind==="ai"?"AI ":"")+m.author:m.author_kind==="ai"?"AI":"사람";
+async function noteView(){
+  cur=null;const rs=await api("/api/repos/stores"),v=$("view"),repo=select(rs.map(r=>[r.id,r.name])),out=select([["success","성공한 방법"],["failure","피해야 할 방법"]]),title=el("input"),text=el("textarea"),paths=el("input");
+  title.size=60;text.rows=7;text.placeholder="상황, 시도, 결과, 교훈";paths.size=60;paths.placeholder="예: src/main/java/com/example/Order.java, …";
+  v.replaceChildren(el("h2","노하우 직접 쓰기"),field("저장소",repo),field("구분",out),field("제목",title),field("내용",text),field("관련 파일 (쉼표 구분, 생략 가능)",paths),el("br"),button("저장",async()=>{
+    if(title.value.trim().length<2||text.value.trim().length<5)return alert("제목과 내용 입력");
+    await api("/api/memories",{store_id:+repo.value,title:title.value,text:text.value,outcome:out.value,paths:paths.value.split(",").map(x=>x.trim()).filter(Boolean)});filter="all";v.replaceChildren("저장 완료");await list()}))}
+function ruleView(r){const v=$("view"),t=el("textarea",r.text);t.rows=4;
+  const act=a=>async()=>{await api(`/api/rules/${r.id}/${a}`,{text:t.value});cur=null;v.replaceChildren("처리 완료");await list()};
+  v.replaceChildren(el("h2","규칙"),el("p",[r.scope_name,r.module||r.label||r.project,RSTATE[r.status],"제안 "+r.created_by,r.approved_by&&"승인 "+r.approved_by].filter(Boolean).join(" · ")),t);
+  if(!r.can_approve)return v.append(el("p","승인 권한 없음. 담당자 확인: 프로젝트 화면"));
+  v.append(el("br"),button(r.status==="active"?"수정 저장":"승인",act("approve"))," ");if(r.status!=="retired")v.append(button("폐기",act("retire")))}
+function memView(m){const v=$("view"),t=el("textarea",m.lesson||"");t.rows=5;
+  const act=b=>async()=>{await api("/api/memories/"+m.id,b);cur=null;v.replaceChildren("처리 완료");await list()};
+  v.replaceChildren(el("h2",m.title),el("p",[OUT[m.outcome],...m.flag_names,KIND[m.kind],m.store,"만든 "+by(m),"당시 모델 "+(m.source_model||"-"),m.kind==="work"?"":m.ref].filter(Boolean).join(" · ")),field("교훈"+(m.lesson_by?` (${m.lesson_by} 작성)`:""),t),
+    button("교훈 저장",()=>act({action:"lesson",lesson:t.value})())," ",m.retired?button("다시 참고",act({action:"restore"})):button("확인 완료 (유지)",act({action:"keep"}))," ",m.retired?"":button("참고 제외",act({action:"retire"}))," ",
+    button("규칙으로 제안",async()=>{const s=prompt("규칙 문장",(m.lesson||"").split("\n").pop().replace(/^교훈:\s*/,""));if(!s)return;
+      await api("/api/rules",{scope:"repo",target:m.repo_id,text:s,memory_id:m.id});filter="rules";cur=null;await list()}),el("h3","기록"),el("pre",m.content))}
+// ── 프로젝트 ──
+async function teamList(){const rows=await api("/api/overview");
+  $("list").replaceChildren(item("flow","노하우 흐름","사람과 AI 가 만들고 참고한 노하우","최근 90일",()=>run(flowView)),item("effect","노하우 효과","제공한 작업과 제공하지 않은 작업 비교","최근 90일",()=>run(effectView)),
+    ...rows.map(r=>item(`g${r.repo_id}-${r.module_id}`,r.repo+" / "+(r.module||"모듈 미지정"),"담당 "+(r.owners.join(", ")||"미지정"),`규칙 ${r.rules} · 성공 ${r.success} · 실패 ${r.failure}`,()=>run(()=>guideView(r)))));
+  if(!rows.length)$("list").append(el("p","등록 저장소 없음"))}
+async function guideView(r){const g=await api(`/api/guide?store_id=${r.repo_id}`+(r.module_id?`&module_id=${r.module_id}`:""));$("view").replaceChildren(el("h2","신규 인력 안내서"),el("pre",g.text))}
+async function flowView(){const f=await api("/api/flow"),a=el("table"),b=el("table"),tr=(t,...c)=>{const r=el("tr");c.forEach(x=>r.append(el("td",x)));t.append(r)};
+  tr(a,"만든 쪽","성공 사례","실패 사례");for(const k of ["사람","AI"])tr(a,k,f["만든 노하우"][k]["성공"],f["만든 노하우"][k]["실패"]);
+  tr(b,"만든 쪽","참고한 쪽","참고","결과 확정","성공");for(const u of f["참고"])tr(b,u["만든 쪽"],u["쓴 쪽"],u["참고"],u["판정"],u["성공"]);
+  $("view").replaceChildren(el("h2","노하우 흐름"),el("h3","만든 노하우 (현재 참고 중)"),a,el("h3","참고 (최근 90일)"),b,el("p",`확인을 기다리는 AI 작성 노하우: ${f["확인 대기"]}건 (노하우 → 확인 필요)`),el("p","성공: 사람은 수정안 수락, AI 는 사람의 승인 기준. 노하우 덕분에 성공했다는 뜻은 아님"))}
+async function effectView(){const e=await api("/api/effect"),tb=el("table"),tr=(...c)=>{const r=el("tr");c.forEach(x=>r.append(el("td",x)));tb.append(r)};
+  tr("구분","작업","성공","성공률","95% 구간");for(const k of ["제공","미제공"]){const x=e[k];tr(k,x["작업"],x["성공"],x["성공률"]==null?"-":x["성공률"]+"%",x["95% 구간"].join(" ~ ")+"%")}
+  $("view").replaceChildren(el("h2","노하우 효과"),tb,el("p","판단: "+e["판단"]+(e["차이"]?" · 차이 "+e["차이"]:"")),el("p","미제공 비율: 설정 knowledge.measure_percent. 측정 전 팀 공지 필요"))}
+// ── 팀원 ──
+async function memList(){const rows=await api("/api/members"),me=await api("/api/me"),n=t=>`대기 ${t.waiting} · 진행 ${t.working} · 검토 ${t.review} · 승인 ${t.approved} · 실패 ${t.failed}`;
+  $("list").replaceChildren(...(me.role==="admin"?[item("add","AI 팀원 등록","모델 또는 외부 AI 프로그램을 팀원으로 추가","관리자",()=>run(addView))]:[]),
+    ...rows.map(m=>item("u"+m.id,(m.kind==="ai"?"AI · ":"사람 · ")+m.name+(m.active?"":" · 중지"),m.kind==="ai"?m.runner_name+(m.external?" · 외부 전송":"")+(m.model?" · "+m.model:""):{user:"개발자",reviewer:"검토자",admin:"관리자",auditor:"감사자"}[m.role],m.kind==="ai"?n(m.tasks):m.repos.join(", "),()=>mView(m,me))))}
+function mView(m,me){const v=$("view"),ai=m.kind==="ai",out=el("pre"),key=k=>{out.textContent="접속 키 (다시 볼 수 없음, 바로 보관): "+k};out.hidden=true;
+  v.replaceChildren(el("h2",m.name),el("p",[ai?m.runner_name:"사람",m.active?"사용 중":"중지",ai&&"책임자 "+m.sponsor,ai&&"모델 "+(m.model||"서버 기본"),ai&&(m.external?"외부 전송: "+m.provider:"사내 처리"),ai&&(m.seen_at?"마지막 접속 "+new Date(m.seen_at).toLocaleString():m.runner==="server"?"":"접속 이력 없음")].filter(Boolean).join(" · ")),el("p","저장소: "+(m.repos.join(", ")||"없음")));
+  if(!ai)return;
+  if(m.about)v.append(el("h3","맡은 역할"),el("p",m.about));
+  v.append(el("h3","현황"),el("p",`맡은 작업: 대기 ${m.tasks.waiting}, 진행 ${m.tasks.working}, 검토 대기 ${m.tasks.review}, 승인 ${m.tasks.approved}, 실패·반려 ${m.tasks.failed} / 만든 노하우 ${m.made}건`));
+  const act=(a,b)=>async()=>{const r=await api("/api/members/"+m.id,{action:a,...b});await list();const now=(await api("/api/members")).find(x=>x.id===m.id);if(now)mView(now,me);else v.replaceChildren("처리 완료");if(r.key){const p=$("view").querySelector("pre");p.hidden=false;p.textContent="접속 키 (다시 볼 수 없음, 바로 보관): "+r.key}};
+  const admin=me.role==="admin";if(m.active&&(admin||m.sponsor===me.name))v.append(button("중지",()=>confirm("중지할까요? 끝나지 않은 작업은 실패로 정리됩니다.")&&act("off")())," ");
+  if(admin){if(!m.active)v.append(button("다시 사용",act("on"))," ");if(m.runner!=="server")v.append(button("접속 키 다시 발급",()=>confirm("이전 키는 바로 사용할 수 없게 됩니다.")&&act("key")())," ");
+    const about=el("textarea",m.about),repos=el("input"),model=el("input");about.rows=3;repos.size=60;repos.value=m.repos.join(", ");model.value=m.model||"";model.placeholder="비우면 서버 기본 모델";
+    v.append(out,el("h3","변경"),field("맡은 역할",about),field("모델",model),field("저장소 (쉼표 구분)",repos),el("br"),button("저장",()=>act("edit",{about:about.value,model:model.value.trim(),repos:repos.value.split(",").map(x=>x.trim()).filter(Boolean)})()))}
+  else v.append(out);if(m.runner!=="server")v.append(el("h3","연결 방법"),el("pre",m.runner==="mcp"?mcpGuide():vscGuide()))}
+const vscGuide=()=>`1. 저장소를 AI 전용 폴더에 새로 복제 (작업 중 브랜치를 바꾸므로 사람이 쓰는 폴더와 분리)
+2. AI 전용 창 열기. 사람의 접속 키와 설정이 섞이지 않도록 별도 자료 폴더 지정
+   code --user-data-dir <AI 전용 자료 폴더> <복제한 폴더>
+3. 명령 팔레트 → Team Code: 서버 연결 → 이 AI 팀원의 접속 키 입력
+4. 명령 팔레트 → Team Code: AI 근무 시작. 창이 열려 있는 동안 맡은 작업을 차례로 처리
+   VS Code 를 켤 때마다 자동으로 시작: 설정 teamcode.member.autoStart`;
+const mcpGuide=()=>`MCP 주소: ${location.origin}/mcp
+인증: Authorization: Bearer <접속 키>
+
+Claude Code
+  claude mcp add --transport http teamcode ${location.origin}/mcp --header "Authorization: Bearer \${TEAMCODE_AI_KEY}"
+Codex (~/.codex/config.toml)
+  [mcp_servers.teamcode]
+  url = "${location.origin}/mcp"
+  bearer_token_env_var = "TEAMCODE_AI_KEY"
+OpenCode (2.6 이상)
+  opencode mcp add teamcode --url ${location.origin}/mcp --header "Authorization=Bearer {env:TEAMCODE_AI_KEY}"
+
+시작 지시 예: teamcode 도구로 맡은 작업을 확인하고 하나씩 처리해 제출`;
+async function addView(){const ms=(await api("/api/members")).filter(m=>m.kind==="human"&&m.active&&m.role!=="auditor"),v=$("view"),name=el("input"),runner=select([["server","서버 실행"],["vscode","VS Code 근무"],["mcp","외부 AI 프로그램 (MCP)"]]),sponsor=select(ms.map(m=>[m.name,m.name])),model=el("input"),provider=el("input"),about=el("textarea"),repos=el("select"),out=el("pre");
+  name.placeholder="예: AI-리뷰보조";about.rows=3;about.placeholder="예: 단위 테스트 보강 담당. 운영 코드는 필요한 경우에만 수정";repos.multiple=true;repos.size=6;out.hidden=true;provider.placeholder="예: local";
+  const pf=field("내용이 전달되는 서비스 (사내에서 실행하는 모델: local, Claude Code: anthropic, Codex: openai). 외부 서비스는 프로젝트에서 허용한 경우만 가능, 전달 내용은 가림 처리 후 기록",provider),fill=()=>repos.replaceChildren(...select((ms.find(m=>m.name===sponsor.value)?.repos||[]).map(r=>[r,r])).childNodes),sw=()=>{pf.hidden=runner.value!=="mcp";model.placeholder=runner.value==="mcp"?"노하우에 남길 모델 이름":"비우면 서버 기본 모델"};
+  sponsor.onchange=fill;runner.onchange=sw;fill();sw();
+  v.replaceChildren(el("h2","AI 팀원 등록"),field("이름",name),field("실행 방식",runner),field("책임자",sponsor),field("모델",model),pf,field("맡은 역할 (생략 가능)",about),field("저장소 (책임자의 권한 안에서 선택)",repos),el("br"),
+    button("등록",async()=>{const r=await api("/api/members",{name:name.value.trim(),runner:runner.value,sponsor:sponsor.value,model:model.value.trim()||null,provider:runner.value==="mcp"?provider.value.trim():null,about:about.value,repos:[...repos.selectedOptions].map(o=>o.value)});
+      out.hidden=false;out.textContent="등록 완료: "+r.name+(r.key?"\n접속 키 (다시 볼 수 없음, 바로 보관): "+r.key:"\n서버 실행 팀원은 접속 키 없음. 새 작업에서 담당으로 선택")+(runner.value==="mcp"?"\n\n"+mcpGuide():runner.value==="vscode"?"\n\n"+vscGuide():"");await list()}),out)}
+async function extView(){cur=null;const rows=await api("/api/external/calls"),v=$("view");v.replaceChildren(el("h2","외부 전송 기록"));
+  if(!rows.length)return v.append(el("p","외부 전송 없음"));
+  for(const r of rows){const d=el("details");d.append(el("summary",[new Date(r.created_at).toLocaleString(),r.user||"자동 작업",r.repo||"-",r.provider,r.model,r.purpose,`${r.chars_sent.toLocaleString()}자`,r.cost_usd!=null?`$${r.cost_usd.toFixed(4)}`:"",r.status].filter(Boolean).join(" · ")),el("pre",JSON.stringify(r.new_messages,null,2)));v.append(d)}}
+async function msgView(){cur=null;const m=await api("/api/messenger"),v=$("view"),out=el("p");v.replaceChildren(el("h2","메신저 연결"));
+  if(!m.platforms.length)return v.append(el("p","사용 설정된 메신저 없음. 서버 관리자 문의"));
+  v.append(el("p","사용 가능: "+m.platforms.join(", ")+". 봇과의 1:1 대화에 아래 문구를 보내면 연결"),button("연결 코드 발급",async()=>{const c=await api("/api/messenger/code",{});out.textContent=`연결 ${c.code}   (${c.minutes}분 유효, 1회용)`}),out,
+    ...m.links.map(l=>{const p=el("p",`${l.platform} · ${new Date(l.created_at).toLocaleString()} 연결 `);p.append(button("해제",async()=>{await fetch("/api/messenger/"+l.id,{method:"DELETE",headers:{Authorization:"Bearer "+sessionStorage.getItem("key_")}});await msgView()}));return p}))}
+const help=()=>{cur=null;$("view").replaceChildren($("help").content.cloneNode(true))};$("tHelp").onclick=help;help();
+$("tNew").onclick=()=>run(()=>newTask());$("tAsk").onclick=()=>run(askView);
+const open_=(b,t)=>$(b).onclick=()=>{tab=t;cur=null;$("view").replaceChildren(el("p","왼쪽 목록에서 선택"));run(list)};open_("tTasks","tasks");open_("tSkills","skills");open_("tKnow","know");open_("tTeam","team");open_("tMem","mem");
+$("tExt").onclick=()=>run(extView);$("tMsg").onclick=()=>run(msgView);
+$("refresh").onclick=()=>run(async()=>{await list();if(cur&&tab==="tasks")await task(cur)});
+$("logout").onclick=()=>{sessionStorage.removeItem("key_");run(list)};
+run(list);
+// 진행 중인 작업을 보고 있을 때만 3초마다 갱신
+setInterval(()=>{if(cur&&tab==="tasks"&&busy)run(async()=>{const id=cur;await task(id);if(!busy)await list()})},3000);
+</script></html>

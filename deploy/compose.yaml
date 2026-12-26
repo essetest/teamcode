@@ -1,0 +1,164 @@
+# TeamCode 서버 전체. 직접 실행하지 말고 teamcode.sh 사용(환경 파일·버전 지정 포함).
+# 외부에 열리는 포트: proxy(웹·API·Git, 개발서버 VS Code)와 개발자별 SSH 뿐. 모두 TEAMCODE_BIND 주소에만 연결
+name: ${TEAMCODE_PROJECT:-teamcode}
+
+x-base: &base
+  image: teamcode-server:${TEAMCODE_VERSION:?teamcode.sh 로 실행}
+  restart: unless-stopped
+  init: true
+  user: "${TEAMCODE_UID}:${TEAMCODE_GID}"
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging: &log {driver: json-file, options: {max-size: 20m, max-file: "5"}}
+
+x-app: &app
+  <<: *base
+  extra_hosts: ["host.docker.internal:host-gateway"]    # 개발 PC: 컨테이너 밖에서 실행한 모델 서버 연결용
+  env_file: ["${TEAMCODE_HOME}/secrets.env"]            # 외부 AI 키 등. teamcode.sh setup 이 생성
+  environment: &env
+    TEAMCODE_CONFIG: /etc/teamcode/site.yaml
+    TEAMCODE_GIT_CREDENTIALS: /etc/teamcode/git-credentials
+    TEAMCODE_DATA_DIR: /data
+    TEAMCODE_DB_URL: postgresql://teamcode:${TEAMCODE_DB_PASSWORD}@db:5432/teamcode
+    TEAMCODE_LLM_URL: ${TEAMCODE_LLM_URL}
+    TEAMCODE_LLM_KEY: ${TEAMCODE_LLM_KEY}
+    TEAMCODE_EMBED_URL: ${TEAMCODE_EMBED_URL}
+    TEAMCODE_RERANK_URL: http://rerank:8080
+    TEAMCODE_RUNNER: /run/runner/runner.sock
+    TEAMCODE_HOST: 0.0.0.0
+    TZ: ${TEAMCODE_TZ:-Asia/Seoul}
+    TEAMCODE_ACCESS: ${TEAMCODE_ACCESS:-vpn}              # 안내 문구용. 실제 제한은 허용 대역으로 적용
+    TEAMCODE_ALLOWED: ${TEAMCODE_VPN_NETWORKS}${TEAMCODE_VPN_NETWORKS:+,} ${TEAMCODE_SUBNET}.128/26
+    TEAMCODE_PROXY_IP: ${TEAMCODE_SUBNET}.10
+  volumes: &vols
+    - ${TEAMCODE_HOME}/data:/data
+    - ${TEAMCODE_HOME}/config:/etc/teamcode:ro
+    - runner:/run/runner
+  networks: [front, back]
+
+x-llama: &llama
+  image: ${LLAMA_IMAGE}
+  restart: unless-stopped
+  environment: {LLAMA_API_KEY: "${TEAMCODE_LLM_KEY}"}
+  volumes: ["${TEAMCODE_HOME}/models:/models:ro"]
+  networks: [back]
+  logging: *log
+  healthcheck: {test: ["CMD", "curl", "-fs", "http://127.0.0.1:8080/health"], interval: 10s, retries: 60, start_period: 10m}
+
+services:
+  db:                                                  # 경험 DB
+    image: pgvector/pgvector:pg17
+    restart: unless-stopped
+    environment: {POSTGRES_USER: teamcode, POSTGRES_DB: teamcode, POSTGRES_PASSWORD: "${TEAMCODE_DB_PASSWORD}"}
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    networks: [back]
+    shm_size: 1g
+    logging: *log
+    healthcheck: {test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U teamcode"], interval: 3s, retries: 40}
+
+  migrate:                                             # DB 구조 갱신. 성공해야 나머지 시작
+    <<: *app
+    restart: "no"
+    command: [teamcode-admin, init-db]
+    depends_on: {db: {condition: service_healthy}}
+
+  gateway:                                             # 웹·API·모델 중계
+    <<: *app
+    command: [python, -m, teamcode.gateway]
+    depends_on: {migrate: {condition: service_completed_successfully}}
+    networks: {front: {ipv4_address: "${TEAMCODE_SUBNET}.11"}, back: {}}
+    healthcheck: {test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/')"], interval: 3s, retries: 20}
+
+  worker:                                              # 위임 작업·검증
+    <<: *app
+    command: [python, -m, teamcode.worker]
+    stop_grace_period: 2m                              # 넘긴 작업은 다음 시작 때 처음부터 재시도
+    depends_on: {migrate: {condition: service_completed_successfully}, runner: {condition: service_started}}
+
+  scheduler:                                           # 10분 색인, 매일 01시 야간 작업
+    <<: *app
+    command: [python, -m, teamcode.scheduler]
+    depends_on: {migrate: {condition: service_completed_successfully}}
+
+  messenger:                                           # Telegram·Slack·Mattermost. 설정하지 않으면 대기만 함
+    <<: *app
+    command: [python, -m, teamcode.messenger]
+    depends_on: {migrate: {condition: service_completed_successfully}}
+
+  runner:                                              # 격리 실행. Docker 소켓 = 서버 전체 권한이므로 네트워크 없는 이 컨테이너에만 연결
+    <<: *base
+    command: [python, -m, teamcode.runner]
+    user: "0:0"
+    network_mode: none
+    environment:
+      TEAMCODE_DB_URL: none
+      TEAMCODE_DATA_DIR: /data
+      TEAMCODE_HOST_DATA: ${TEAMCODE_HOME}/data
+      TEAMCODE_RUNNER: /run/runner/runner.sock
+      TEAMCODE_CONFIG: /etc/teamcode/site.yaml
+      TEAMCODE_UID: ${TEAMCODE_UID}
+      TEAMCODE_GID: ${TEAMCODE_GID}
+      TEAMCODE_WARM_OPTS: ${TEAMCODE_WARM_OPTS:-}
+    volumes:
+      - ${TEAMCODE_HOME}/data:/data:ro
+      - ${TEAMCODE_HOME}/config:/etc/teamcode:ro
+      - runner:/run/runner
+      - /var/run/docker.sock:/var/run/docker.sock
+
+  proxy:
+    image: teamcode-proxy:${TEAMCODE_VERSION}
+    restart: unless-stopped
+    environment: {TEAMCODE_VPN_NETWORKS: "${TEAMCODE_VPN_NETWORKS}", TEAMCODE_TLS: "${TEAMCODE_TLS}"}
+    volumes: ["${TEAMCODE_HOME}/tls:/etc/nginx/tls:ro", "${TEAMCODE_HOME}/downloads:/srv/downloads/files:ro"]
+    ports: ["${TEAMCODE_BIND}:${TEAMCODE_PORT}:8443", "${TEAMCODE_BIND}:${TEAMCODE_IDE_PORT}:8444"]
+    networks: {front: {ipv4_address: "${TEAMCODE_SUBNET}.10"}}
+    depends_on: {gateway: {condition: service_healthy}}
+    logging: *log
+    healthcheck: {test: ["CMD", "nginx", "-t"], interval: 30s, start_period: 30s, start_interval: 1s}
+
+  # ── 선택 구성: .env 의 COMPOSE_PROFILES 에 이름 추가 ──
+  llm:                                                 # 프로필 gpu: 코드 모델
+    <<: *llama
+    profiles: [gpu]
+    command: >-
+      -m /models/${CODE_MODEL} --alias base --host 0.0.0.0 --port 8080 --offline --no-ui -ngl all -np ${SLOTS:-5} -c ${CTX:-327680}
+      --no-kv-unified --metrics --no-slots --jinja ${LORA_ARGS:-}
+    deploy: {resources: {reservations: {devices: [{driver: nvidia, device_ids: ["${CODE_GPU:-0}"], capabilities: [gpu]}]}}}
+  embed:                                               # 프로필 embed: 임베딩 모델 (CPU)
+    <<: *llama
+    profiles: [embed]
+    image: ${LLAMA_CPU_IMAGE}
+    command: -m /models/${EMBED_MODEL} --alias embed --host 0.0.0.0 --port 8080 --offline --no-ui --embeddings --pooling cls -np 4 -c 32768 -b 8192 -ub 8192
+  rerank:                                              # 프로필 rerank: 순위 조정 모델 (CPU)
+    <<: *llama
+    profiles: [rerank]
+    image: ${LLAMA_CPU_IMAGE}
+    command: -m /models/${RERANK_MODEL} --alias rerank --host 0.0.0.0 --port 8080 --offline --no-ui --reranking -np 4 -c 16384 -b 4096 -ub 4096
+
+  git:                                                 # 프로필 git: 내부 Git 서버. 기존 Git 서버가 있으면 생략
+    profiles: [git]
+    image: gitea/gitea:1.27.3-rootless
+    restart: unless-stopped
+    environment:
+      GITEA__server__ROOT_URL: ${TEAMCODE_PUBLIC_URL}/git/
+      GITEA__server__DISABLE_SSH: "true"
+      GITEA__server__OFFLINE_MODE: "true"
+      GITEA__security__INSTALL_LOCK: "true"
+      GITEA__service__DISABLE_REGISTRATION: "true"
+      GITEA__service__REQUIRE_SIGNIN_VIEW: "true"
+      GITEA__repository__DEFAULT_BRANCH: main
+      GITEA__repository__DEFAULT_PRIVATE: private
+      GITEA__migrations__ALLOWED_DOMAINS: none.invalid
+      GITEA__cron_0X2E_update_checker__ENABLED: "false"
+    volumes: ["gitdata:/var/lib/gitea", "gitconf:/etc/gitea"]
+    networks: [front]
+    logging: *log
+
+networks:
+  front:                                               # .10 proxy, .11 gateway, .64~ 그 외, .128~.191 개발서버 VS Code(게이트웨이 접속 허용)
+    ipam: {config: [{subnet: "${TEAMCODE_SUBNET}.0/24", ip_range: "${TEAMCODE_SUBNET}.64/26", gateway: "${TEAMCODE_SUBNET}.1"}]}
+  back: {}
+
+volumes: {pgdata: {}, runner: {}, gitdata: {}, gitconf: {}}

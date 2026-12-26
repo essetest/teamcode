@@ -1,0 +1,14 @@
+name: Feature request / 機能の提案 / 기능 제안
+description: English, 日本語, 한국어 OK
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem to solve / 解決したい問題 / 해결하려는 문제
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Proposed solution / 提案 / 제안 내용

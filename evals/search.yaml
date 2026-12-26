@@ -1,0 +1,67 @@
+# 노하우 검색 품질 시험 묶음. 실행: teamcode-admin search-eval
+# 아래 사례와 질문은 기능 확인용 가상 자료. 실제 팀 자료는 search-team.example.yaml 형식으로 별도 작성
+# type: 같은말(사례와 같은 낱말), 바꿔말함(뜻만 같음), 없음(정답 사례가 없는 질문)
+memories:
+  - {key: discount, title: 할인 기준 금액 경계값 오류, outcome: failure, path: order/OrderService.java, content: "결과: 실패 (사용자가 반영 후 되돌림)\n기준 금액 상수를 바꿔 다른 화면의 할인 계산이 함께 바뀜", lesson: "교훈: 할인 상수는 그대로 두고 비교식만 이상으로 변경"}
+  - {key: coupon, title: 쿠폰 유효기간 검사 누락, path: order/CouponService.java, content: "만료일 당일까지 사용 가능하도록 날짜 비교 수정", lesson: "교훈: 만료일은 포함. isAfter 사용"}
+  - {key: point, title: 적립 포인트 소수점 처리, path: point/PointService.java, content: "원 단위 절사로 통일. BigDecimal RoundingMode.DOWN", lesson: "교훈: 포인트 계산에 double 사용 금지"}
+  - {key: dupPay, title: 버튼 두 번 클릭 시 이중 결제, kind: incident, path: pay/PayService.java, content: "증상: 결제 2건 발생\n원인: 중복 확인 없음\n조치: 결제 번호로 중복 확인", lesson: "교훈: 결제 요청은 결제 번호로 한 번만 처리"}
+  - {key: refund, title: 부분 취소 후 환불 금액 불일치, path: pay/RefundService.java, content: "이미 취소한 금액을 빼지 않아 초과 환불", lesson: "교훈: 남은 결제 금액 기준으로 환불액 검증"}
+  - {key: timeout, title: 외부 카드사 연결 시간 초과, kind: incident, path: pay/CardClient.java, content: "증상: 결제 화면 멈춤\n원인: 읽기 제한 시간 미설정\n조치: 연결 3초, 읽기 10초 지정", lesson: "교훈: 외부 연결에는 제한 시간 필수"}
+  - {key: login, title: 로그인 5회 실패 시 계정 잠금, path: auth/LoginService.java, content: "실패 횟수를 세션이 아닌 DB 에 저장", lesson: "교훈: 서버가 여러 대이므로 세션에 횟수 저장 금지"}
+  - {key: session, title: 자동 로그아웃 시간 변경 실패, outcome: failure, path: auth/SessionConfig.java, content: "결과: 실패 (수정안 전부 거절)\nweb.xml 과 설정 파일 양쪽에 값이 있어 변경이 적용되지 않음", lesson: "교훈: 세션 만료 시간은 web.xml 한 곳에서만 지정"}
+  - {key: pwRule, title: 비밀번호 변경 주기 90일 안내, path: auth/PasswordPolicy.java, content: "마지막 변경일 기준 90일 경과 시 안내 화면 표시", lesson: "교훈: 강제 변경이 아닌 안내만 표시"}
+  - {key: paging, title: 목록 조회 페이지 나누기 느림, path: board/BoardMapper.xml, content: "OFFSET 방식에서 마지막 번호 기준 조회로 변경. 30초에서 0.2초", lesson: "교훈: 대량 목록은 마지막 번호 기준으로 조회"}
+  - {key: index, title: 주문 조회 인덱스 추가, path: order/OrderMapper.xml, content: "고객번호와 주문일자 복합 인덱스 생성. 전체 검색 제거", lesson: "교훈: 조건 순서는 고객번호 먼저"}
+  - {key: nplus, title: 상세 조회 시 쿼리 반복 실행, path: order/OrderDao.java, content: "주문마다 상품을 따로 조회하는 N+1 문제. 조인으로 한 번에 조회", lesson: "교훈: 반복문 안에서 DB 조회 금지"}
+  - {key: excel, title: 엑셀 내려받기 메모리 부족, kind: incident, path: report/ExcelExporter.java, content: "증상: OutOfMemoryError\n원인: 전체 행을 메모리에 보관\n조치: SXSSFWorkbook 으로 나눠 기록", lesson: "교훈: 1만 행 이상은 스트리밍 방식 사용"}
+  - {key: csv, title: CSV 한글 깨짐, path: report/CsvWriter.java, content: "UTF-8 BOM 추가로 엑셀에서 한글 정상 표시", lesson: "교훈: 엑셀로 여는 CSV 는 BOM 필요"}
+  - {key: batch, title: 야간 정산 작업 중복 실행, kind: incident, path: batch/SettleJob.java, content: "증상: 정산 금액 2배\n원인: 서버 2대에서 동시에 실행\n조치: DB 잠금으로 1대만 실행", lesson: "교훈: 예약 작업은 실행 잠금 필수"}
+  - {key: holiday, title: 휴일 배송일 계산, path: ship/DeliveryDate.java, content: "공휴일 표를 조회해 영업일만 계산. 대체공휴일 포함", lesson: "교훈: 휴일 목록은 코드에 직접 쓰지 않고 표에서 조회"}
+  - {key: fee, title: 도서산간 배송비 추가, path: ship/ShippingFee.java, content: "우편번호 범위로 제주와 도서 지역 구분", lesson: "교훈: 지역 이름이 아닌 우편번호로 판단"}
+  - {key: upload, title: 첨부파일 확장자 우회, kind: incident, path: file/UploadController.java, content: "증상: 실행 파일 업로드 가능\n원인: 확장자만 확인\n조치: 파일 앞부분 형식 확인 추가", lesson: "교훈: 업로드는 허용 목록과 실제 형식을 함께 확인"}
+  - {key: tz, title: 접속 이력 시각 9시간 차이, path: log/AccessLog.java, content: "DB 는 UTC, 화면은 한국 시각. ZonedDateTime 변환 추가", lesson: "교훈: 저장은 UTC, 표시할 때만 변환"}
+  - {key: cache, title: 공통 코드 변경이 화면에 반영되지 않음, path: common/CodeCache.java, content: "서버 메모리에 남은 이전 값이 원인. 저장 시 전체 서버에 비우기 요청", lesson: "교훈: 공통 코드 저장 후 캐시 비우기 호출"}
+  - {key: xss, title: 게시판 글쓰기 스크립트 실행, kind: incident, path: board/BoardController.java, content: "증상: 글에 넣은 script 실행\n원인: 출력 시 변환 없음\n조치: 출력할 때 HTML 문자 변환", lesson: "교훈: 입력이 아닌 출력 시점에 변환"}
+  - {key: mail, title: 메일 발송 실패 재시도, outcome: failure, path: notify/MailSender.java, content: "결과: 실패 (반영 후 명령 실패)\n무한 재시도로 발송 대기열 정지", lesson: "교훈: 재시도는 3회까지, 이후 실패 목록에 저장"}
+  - {key: deadlock, title: 재고 차감 교착 상태, kind: incident, path: stock/StockService.java, content: "증상: Deadlock 오류\n원인: 상품 잠금 순서가 요청마다 다름\n조치: 상품번호 순으로 정렬 후 잠금", lesson: "교훈: 여러 행 잠금은 항상 같은 순서"}
+  - {key: jdk, title: JDK 21 전환 후 리플렉션 오류, path: pom.xml, content: "InaccessibleObjectException. 라이브러리 버전 상향으로 해결", lesson: "교훈: add-opens 대신 라이브러리 갱신"}
+queries:
+  - {q: 할인 기준 금액 비교 오류 수정, type: 같은말, expect: [discount]}
+  - {q: 쿠폰 유효기간 검사 수정, type: 같은말, expect: [coupon]}
+  - {q: 적립 포인트 계산 방식 변경, type: 같은말, expect: [point]}
+  - {q: 이중 결제 방지, type: 같은말, expect: [dupPay]}
+  - {q: 부분 취소 환불 금액 계산, type: 같은말, expect: [refund]}
+  - {q: 카드사 연결 시간 초과 처리, type: 같은말, expect: [timeout]}
+  - {q: 로그인 실패 횟수 제한, type: 같은말, expect: [login]}
+  - {q: 목록 조회 페이지 속도 개선, type: 같은말, expect: [paging]}
+  - {q: 엑셀 내려받기 시 메모리 부족, type: 같은말, expect: [excel]}
+  - {q: 정산 작업이 중복 실행됨, type: 같은말, expect: [batch]}
+  - {q: 재고 차감 시 Deadlock 발생, type: 같은말, expect: [deadlock]}
+  - {q: 공통 코드 변경 화면 반영, type: 같은말, expect: [cache]}
+  - {q: 휴일 제외 배송일 계산, type: 같은말, expect: [holiday]}
+  - {q: OutOfMemoryError, type: 같은말, expect: [excel]}
+  - {q: 쿠폰, type: 같은말, expect: [coupon]}
+  - {q: OrderDao 조회 쿼리 개선, type: 같은말, files: [order/OrderDao.java], expect: [nplus]}
+  - {q: 10만원 주문이 깎이지 않음, type: 바꿔말함, expect: [discount]}
+  - {q: 만료된 할인권이 마지막 날에 거부됨, type: 바꿔말함, expect: [coupon]}
+  - {q: 고객이 돈을 두 번 냄, type: 바꿔말함, expect: [dupPay]}
+  - {q: 결제사 응답이 없으면 화면이 멈춤, type: 바꿔말함, expect: [timeout]}
+  - {q: 가만히 두면 접속이 끊기는 시간 늘리기, type: 바꿔말함, expect: [session]}
+  - {q: 게시글이 많아지면 뒤쪽 조회가 오래 걸림, type: 바꿔말함, expect: [paging]}
+  - {q: 보고서 저장하다가 서버가 죽음, type: 바꿔말함, expect: [excel]}
+  - {q: 내려받은 자료의 글자가 이상하게 보임, type: 바꿔말함, expect: [csv]}
+  - {q: 새벽에 도는 프로그램이 두 서버에서 동시에 돎, type: 바꿔말함, expect: [batch]}
+  - {q: 제주도 추가 요금, type: 바꿔말함, expect: [fee]}
+  - {q: 악성 파일 올리기 차단, type: 바꿔말함, expect: [upload]}
+  - {q: 기록된 시간이 실제와 다름, type: 바꿔말함, expect: [tz]}
+  - {q: 알림이 안 가면 다시 보내기, type: 바꿔말함, expect: [mail]}
+  - {q: 관리자가 바꾼 값이 예전 그대로 보임, type: 바꿔말함, expect: [cache]}
+  - {q: 지도에 매장 위치 표시, type: 없음, expect: []}
+  - {q: 다크 모드 색상 적용, type: 없음, expect: []}
+  - {q: 음성 안내 재생 기능 추가, type: 없음, expect: []}
+  - {q: 쿠버네티스 배포 스크립트 작성, type: 없음, expect: []}
+  - {q: 바코드 스캐너 연동, type: 없음, expect: []}
+  - {q: 그래프 라이브러리 교체, type: 없음, expect: []}
+  - {q: 문자 인증번호 자릿수, type: 없음, expect: []}
+  - {q: 영문 번역 파일 정리, type: 없음, expect: []}

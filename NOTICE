@@ -1,0 +1,17 @@
+TeamCode
+Copyright 2026 The TeamCode Authors
+
+This product is licensed under the Apache License, Version 2.0. See LICENSE.
+
+This product includes software derived from Team Memory
+(https://github.com/team-memory/team-memory), licensed under the Apache
+License, Version 2.0. Its notice:
+
+    Team Memory
+    Copyright 2026 Tyler La Fronz and Team Memory contributors
+
+    This product is licensed under the Apache License, Version 2.0. See LICENSE.
+    Third-party dependencies keep their own licenses; see docs/release-checklist.md
+    for the dependency license summary.
+
+Other third-party notices are listed in THIRD-PARTY-NOTICES.md.

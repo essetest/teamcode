@@ -1,0 +1,239 @@
+# TeamCode 管理マニュアル
+
+[English](../en/admin.md) | **日本語** | [한국어](../ko/admin.md) · [ドキュメント一覧](../../README.ja.md#ドキュメント)
+
+## 1. ユーザー
+
+```bash
+teamcode.sh admin user-add <名前> --role user
+teamcode.sh admin repo-grant <リポジトリ> <名前1> <名前2>
+teamcode.sh admin user-off <名前>
+```
+
+| 権限 | できること |
+| --- | --- |
+| user | 質問、修正、作業の依頼、ルールの提案。担当モジュールのルールの承認 |
+| reviewer | user の権限に加えて、リポジトリとプロジェクトのルール、スキルの承認 |
+| admin | reviewer の権限に加えて、組織共通ルールの承認、AI メンバーの登録、モデルの配布 |
+| auditor | 閲覧のみ |
+
+API キーは登録時に 1 回だけ表示されます。紛失した場合は `user-off` を実行し、新しい名前で登録し直してください。
+
+## 2. リポジトリとプロジェクト
+
+```bash
+teamcode.sh add-repo <リポジトリ> <Git のアドレスまたはサーバーのフォルダー> <JDK 17 または 21> [ブランチ]
+teamcode.sh admin repo-alias <リポジトリ> <開発者が使う別のアドレス>
+teamcode.sh admin project-set <プロジェクト> --repos <リポジトリ1> <リポジトリ2>
+teamcode.sh admin module-set <リポジトリ> <モジュール> --paths src/main/java/com/example/pay/ --owners <担当者1> <担当者2>
+```
+
+- `add-repo` は、登録、索引の作成、Maven の依存ライブラリの取得を行います。その後は 10 分ごとに索引を更新します
+- サーバーのフォルダーを登録した場合は、新しいコミットを反映するために `add-repo` を再実行します
+- 非公開の Git サーバーを使う場合は、`config/git-credentials` に `https://<アカウント>:<パスワード>@<Git サーバー>` を追加します
+- 社内の Maven リポジトリを使う場合は、`data/m2-settings.xml` を作成します
+- `pom.xml` の依存関係を変更した後は、`teamcode.sh admin repo-warm <リポジトリ>` を実行します
+
+## 3. 開発者の接続
+
+### 方法 1: 開発サーバーの VS Code
+
+```bash
+teamcode.sh ide-add <名前> [SSH 公開鍵ファイル]     # ブラウザーのアドレス、パスワード、SSH ポートを表示
+teamcode.sh ide-off <名前>                          # 停止。ホームフォルダーは保持
+```
+
+- ブラウザー: 表示されたアドレスを開き、パスワードを入力します
+- インストール済みの VS Code: Remote-SSH 拡張機能で `ssh -p <ポート> dev@<サーバー名>` に接続します。公開鍵の登録が必要です
+- 最初の 1 回だけ、F1 → `Team Code: 서버 연결`（サーバー接続）で API キーを入力します
+- 開発者ごとにコンテナーを 1 つ使い、最大 62 人まで追加できます。上限は `.env` の `IDE_CPUS`（4）と `IDE_MEMORY`（8g）で設定します
+
+### 方法 2: 自分の PC のソースとサーバーの Git
+
+1. VS Code に拡張機能をインストールします。`https://<サーバー名>/downloads/` からダウンロードできます
+2. F1 → `Team Code: 서버 연결` → `https://<サーバー名>` と API キーを入力します
+3. リポジトリをクローンし、作業、コミット、プッシュを行います
+
+```bash
+teamcode.sh git-user <名前>                                                    # サーバー: 内蔵 Git のアカウントを作成
+git clone https://<サーバー名>/git/<所有者>/<リポジトリ>.git                   # 開発者の PC
+teamcode.sh add-repo <リポジトリ> http://git:3000/<所有者>/<リポジトリ>.git 21   # サーバー: ノウハウを接続
+```
+
+どちらの方法でも、同じリポジトリのノウハウを共有します。
+
+## 4. AI メンバー
+
+| 方式 | AI が作業する場所 | 適した用途 |
+| --- | --- | --- |
+| サーバー実行 | サーバー上の隔離されたフォルダー | 常時稼働するメンバー、小さな作業 |
+| VS Code 勤務 | AI 専用の VS Code ウィンドウ | PC の編集環境とエラー表示の利用 |
+| 外部の AI プログラム | Claude Code、Codex、OpenCode など | すでに使っている AI のチーム参加 |
+
+### 4.1 登録
+
+Web 画面の `팀원`（メンバー） → `AI 팀원 등록`（AI メンバーの登録）、または次のコマンドを使います。
+
+```bash
+teamcode.sh admin ai-add <名前> --runner server --sponsor <責任者> --about "注文モジュールを担当" --repos <リポジトリ1> <リポジトリ2>
+teamcode.sh admin ai-add <名前> --runner vscode --sponsor <責任者> --repos <リポジトリ>
+teamcode.sh admin ai-add <名前> --runner mcp --provider <サービス> --model <モデル名> --sponsor <責任者> --repos <リポジトリ>
+teamcode.sh admin ai-list
+teamcode.sh admin ai-set <名前> off       # 停止。on は再開、key はアクセスキーの再発行、edit は内容の変更
+```
+
+- 責任者（人）が 1 人必要です。責任者が権限を持つリポジトリだけを指定できます
+- `--provider` には、コードが送られるサービスを指定します。自社で動かすモデルは `local` です。マスキングと送信記録はこの値に従うため、正確に入力してください
+- アクセスキーは、VS Code 勤務と外部の AI プログラムにだけ発行され、1 回だけ表示されます
+
+### 4.2 VS Code 勤務
+
+1. リポジトリを AI 専用の新しいフォルダーにクローンします
+2. AI 専用のウィンドウを開きます: `code --user-data-dir <AI 専用のデータフォルダー> <クローンしたフォルダー>`
+3. 拡張機能をインストールし、`Team Code: 서버 연결` で AI メンバーのアクセスキーを入力します
+4. F1 → `Team Code: AI 근무 시작`（AI 勤務の開始）を実行します
+
+- 作業ごとに `ai/<作業番号>` ブランチで修正し、変更をサーバーに提出します。検証に失敗すると、最大 3 回まで修正し直します
+- リモートリポジトリに直接プッシュすることはありません
+- 実行できるのは、`teamcode.member.commands` に登録したコマンドだけです。既定ではすべて拒否します
+- VS Code の起動時に自動で始めるには、`teamcode.member.autoStart` を有効にします
+
+### 4.3 外部の AI プログラム（MCP）
+
+```bash
+# Claude Code
+claude mcp add --transport http teamcode <サーバーのアドレス>/mcp --header "Authorization: Bearer ${TEAMCODE_AI_KEY}"
+# OpenCode 2.6 以降
+opencode mcp add teamcode --url <サーバーのアドレス>/mcp --header "Authorization=Bearer {env:TEAMCODE_AI_KEY}"
+```
+
+```toml
+# Codex: ~/.codex/config.toml
+[mcp_servers.teamcode]
+url = "<サーバーのアドレス>/mcp"
+bearer_token_env_var = "TEAMCODE_AI_KEY"
+```
+
+- 最初の指示の例: `teamcode ツールで担当の作業を確認し、1 つずつ処理して提出してください。検証結果まで確認してください`
+- マスキングと送信記録は、TeamCode が返す内容だけが対象です。そのプログラムが PC のファイルを直接読んで送信する内容は制御できません
+
+## 5. ノウハウの準備と整理
+
+```bash
+teamcode.sh admin history-import <リポジトリ> --since "2 years ago"      # Git 履歴の不具合修正と取り消し
+teamcode.sh admin incident-import <リポジトリ> /data/incidents.csv       # 障害一覧。<インストール先>/data に保存
+teamcode.sh admin memory-add <リポジトリ> "<タイトル>" /data/<ファイル>.txt   # 文書 1 件
+teamcode.sh admin guide <リポジトリ> --module <モジュール> > guide.md     # 新メンバー向けの案内
+teamcode.sh admin curate                                                # 整理をすぐに実行（毎晩自動で実行）
+```
+
+- CSV の 1 行目は `번호,제목,증상,원인,조치,파일,일자`（番号、タイトル、症状、原因、対処、ファイル、日付）にします。番号、タイトル、対処は必須です。ファイルが複数ある場合は `;` で区切ります
+- 整理の基準は `site.yaml` の `knowledge` で変更できます
+
+## 6. 効果の測定
+
+方法 A（推奨）: 同じ課題を、ノウハウありとなしで実行して比べます。30〜50 件の課題を推奨します。
+
+```bash
+teamcode.sh admin eval off-01 --dir /data/evals
+teamcode.sh admin eval on-01 --dir /data/evals --knowledge
+teamcode.sh admin effect --evals off-01 on-01
+```
+
+方法 B: 実際の作業の一部でノウハウを提供せずに比べます。`site.yaml` で `knowledge.measure_percent: 10` に設定し、`teamcode.sh admin effect` を実行します。
+
+- 方法 B は事前にチームへ知らせ、測定後に 0 へ戻してください
+- 誤差の範囲に 0 が含まれる場合は、効果を確認できなかったものとして扱います
+- 課題の作成方法は [`evals/README.md`](../../evals/README.md)（韓国語）を参照してください
+
+### 検索の品質
+
+```bash
+teamcode.sh admin search-eval                                   # 付属する架空の質問 38 件（韓国語）
+teamcode.sh admin search-eval --save /data/before.json
+teamcode.sh admin search-eval --compare /data/before.json       # 5 ポイントを超えて悪化すると失敗
+teamcode.sh admin search-eval --file /data/search-team.yaml     # チームの実際の質問
+```
+
+| 架空の質問で正しい事例を見つけた割合 | 意味検索なし | bge-m3 を使用 |
+| --- | --- | --- |
+| 全体 | 60% | 80% |
+| 意味は同じで言葉が異なる質問 | 14.3% | 57.1% |
+
+意味検索の使用を推奨します。関連度の下限は `site.yaml` の `search.min_similarity` で調整します。
+
+## 7. モデルの交換
+
+ノウハウはモデルの外のデータベースに文章で保存されているため、新しいモデルを接続するとすぐに使えます。
+
+```bash
+teamcode.sh backup
+teamcode.sh admin knowledge-export /data/knowledge.jsonl
+teamcode.sh admin handover <新しいバージョン名> --base <新しいモデル名>
+# .env の CODE_MODEL と site.yaml の model.label を変更し、teamcode.sh up を実行
+teamcode.sh admin eval new-01 --version <新しいバージョン名> --dir /data/evals --knowledge
+teamcode.sh admin deploy <新しいバージョン名> --stage active
+```
+
+- 別のサーバーに移す場合: `teamcode.sh admin knowledge-import /data/knowledge.jsonl --user <ユーザー>`
+- エクスポートしたファイルにはソースの一部が含まれます。外部に共有しないでください
+- 埋め込みモデルを替える場合は、`site.yaml` の `embed.dim` を変更し、`admin reembed`、`admin index --full` の順に実行します
+
+## 8. LoRA 学習（任意）
+
+ノウハウの提供だけでは足りず、品質 A の作業が 500 件以上ある場合にだけ検討してください。推論に使っていない GPU が必要です。
+
+```bash
+H=<インストール先>; V=site-v1; BASE=<safetensors モデルのフォルダー>
+$H/teamcode.sh admin repo-train <リポジトリ> on
+python3 -m venv ~/train-venv && ~/train-venv/bin/pip install -r train/requirements.txt
+$H/teamcode.sh admin export-dataset /data/train/$V --evals /data/evals
+~/train-venv/bin/python train/train_lora.py sft --model $BASE --data $H/data/train/$V/sft.jsonl --out ~/train/$V
+PY=~/train-venv/bin/python train/convert.sh <llama.cpp のソース> $BASE ~/train/$V $H/models/lora/$V.gguf
+# .env: LORA_ARGS=--lora-scaled /models/lora/site-v1.gguf:0   その後 teamcode.sh up を実行
+$H/teamcode.sh admin version-add $V --base <モデル名> --lora /models/lora/$V.gguf
+$H/teamcode.sh admin eval $V-01 --version $V --dir /data/evals
+$H/teamcode.sh admin compare <既存の評価> $V-01
+$H/teamcode.sh admin deploy $V --stage canary
+```
+
+- `:0` は必須です。省略すると、LoRA がすべてのリクエストに適用されます
+- 外部のモデルが作った結果は、既定では学習データから除外します。サービスの規約を確認してから `dataset.external_outputs` を変更してください
+
+## 9. メッセンジャーの設定
+
+| メッセンジャー | 準備 | 既定で送信する内容 |
+| --- | --- | --- |
+| Telegram | BotFather でボットを作成 → `TELEGRAM_BOT_TOKEN` | 作業番号と状態 |
+| Slack | Socket Mode のアプリ、権限 `chat:write` と `im:history`、イベント `message.im` → `SLACK_BOT_TOKEN`、`SLACK_APP_TOKEN` | 作業番号と状態 |
+| Mattermost | ボットアカウント → `MATTERMOST_URL`、`MATTERMOST_TOKEN` | 指示の要約、教訓、ルールも含む |
+
+`secrets.env` にトークンを入力し、`site.yaml` に次の内容を追加して `teamcode.sh up` を実行します。
+
+```yaml
+messenger:
+  enabled: true
+  platforms:
+    telegram: {enabled: true}
+```
+
+サーバーからメッセンジャーへの接続だけを使います。外部から受け付けるポートは不要です。
+
+## 10. 定期点検
+
+| 頻度 | 作業 | コマンドまたは場所 |
+| --- | --- | --- |
+| 毎日 | サービスの状態、夜間処理の結果 | `teamcode.sh status`、`teamcode.sh logs scheduler` |
+| 毎週 | 作業数、失敗の理由、応答時間 | `teamcode.sh admin stats` |
+| 毎週 | 確認が必要なノウハウ、ルールとスキルの下書き | Web 画面の `노하우`（ノウハウ）、`스킬`（スキル） |
+| 毎週 | 外部送信の記録（使用時） | Web 画面の `외부 전송`（外部送信） |
+| 毎週 | ディスクの空き容量 | `df -h`、`docker system df` |
+| 毎月 | 接続方式、許可したネットワーク、使っていないアカウント | `teamcode.sh access` |
+| 四半期ごと | 復元の訓練 | [バックアップと復元](install.md#9-バックアップと復元) |
+
+## 11. 既知の制限
+
+- 変更の影響は Java のメソッド名で判断するため、同じ名前の別のメソッドを区別できません
+- 秘密情報のマスキングは既知の形式だけを検出します
+- 悪意のあるコードがテスト結果を操作する可能性があります。必ず人がレビューしてください
+- サーバー 1 台の構成のみに対応しています。シングルサインオンと Git サーバーの権限連携はありません

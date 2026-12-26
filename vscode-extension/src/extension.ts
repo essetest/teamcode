@@ -1,0 +1,168 @@
+// 시작점: 명령·화면 등록
+import * as vscode from "vscode";
+import { Agent } from "./agent";
+import { Duty } from "./duty";
+import { SCHEME } from "./edits";
+import { Gateway, Memory, Recorder, Rule } from "./gateway";
+import { ChatPanel, KnowledgeTree, setGuard } from "./panel";
+import { TASK, Team } from "./team";
+
+let working: Duty | undefined;
+/** 창을 닫을 때 하던 작업 반납. 시간이 부족하면 기한 뒤 서버가 회수. */
+export const deactivate = (): Promise<void> | undefined => working?.stop();
+
+export async function activate(ctx: vscode.ExtensionContext) {
+  const log = vscode.window.createOutputChannel("Team Code", { log: true });
+  const gw = new Gateway(ctx.secrets), rec = new Recorder(gw, ctx.workspaceState, log), agent = new Agent(gw, rec, log, { plugin: vscode.Uri.joinPath(ctx.extensionUri, "opencode-plugin").fsPath, data: ctx.globalStorageUri.fsPath });
+  setGuard(() => agent.guard());
+  const panel = new ChatPanel(ctx.extensionUri, agent), tree = new KnowledgeTree(agent, gw), team = new Team(agent, gw), duty = working = new Duty(agent, gw, rec, log);
+  const on = (id: string, fn: (...a: never[]) => unknown) => ctx.subscriptions.push(vscode.commands.registerCommand(id, async (...a: unknown[]) => {
+    try { return await fn(...a as never[]); } catch (e) { log.error(e as Error); void vscode.window.showErrorMessage(`Team Code: ${(e as Error).message}`); }
+  }));
+
+  const bar = vscode.window.createStatusBarItem("teamcode.status", vscode.StatusBarAlignment.Right, 90);
+  bar.name = "Team Code";
+  bar.command = "teamcode.chat.focus";
+  bar.text = "$(comment-discussion) Team Code";
+  bar.show();
+  const badge = () => {
+    const st = agent.store, ai = agent.me?.kind === "ai" ? ` ${agent.me.name}(AI)` : "";
+    bar.text = duty.on ? `$(${duty.task ? "sync~spin" : "hubot"})${ai} ${duty.task ?? ""} ${duty.text.slice(0, 40)}` : st ? `$(${ai ? "hubot" : "comment-discussion"}) Team Code${ai || ` 노하우 ${st.memories}`}` : "$(warning) Team Code";
+  };
+
+  ctx.subscriptions.push(log, agent, bar, team, duty, duty.onChange(badge),
+    vscode.workspace.registerTextDocumentContentProvider(TASK, team),
+    vscode.workspace.registerTextDocumentContentProvider(SCHEME, agent.edits),
+    vscode.window.registerWebviewViewProvider("teamcode.chat", panel, { webviewOptions: { retainContextWhenHidden: true } }),
+    vscode.window.registerTreeDataProvider("teamcode.knowledge", tree),
+    vscode.window.onDidChangeActiveTextEditor(() => panel.context()),
+    vscode.window.onDidChangeTextEditorSelection(() => panel.context()),
+    vscode.workspace.onDidChangeWorkspaceFolders(() => void agent.refresh().catch(() => undefined)),
+    vscode.workspace.onDidGrantWorkspaceTrust(() => void agent.refresh().catch(() => undefined)),
+    agent.onUi(e => {
+      if (e.type !== "store") return;
+      badge();
+      void vscode.commands.executeCommand("setContext", "teamcode.kind", e.store && agent.me?.kind);
+      bar.tooltip = e.store ? `${e.store.label}: 성공 ${e.store.memories - e.store.failures}건, 실패 ${e.store.failures}건` : e.error;
+      tree.refresh();
+      team.refresh();
+    }));
+  const timer = setInterval(() => void rec.flush(), 30_000);                      // 서버 복구 후 밀린 기록 전송
+  ctx.subscriptions.push({ dispose: () => clearInterval(timer) });
+
+  on("teamcode.connect", async () => {
+    // 개발서버의 VS Code 에는 서버 주소가 미리 설정되어 키만 입력
+    const fixed = vscode.workspace.getConfiguration("teamcode").get<string>("serverUrl", "");
+    const url = fixed || await vscode.window.showInputBox({ title: "TeamCode 서버 주소 (VPN 전용 서버는 VPN 연결 후 입력)", value: gw.url || "https://teamcode.internal", ignoreFocusOut: true });
+    if (!url) return;
+    const key = await vscode.window.showInputBox({ title: "API 키", password: true, ignoreFocusOut: true });
+    if (!key) return;
+    await gw.connect(url, key);
+    if (duty.on) await duty.stop();
+    await agent.refresh();
+    await panel.show();
+    void vscode.window.showInformationMessage("Team Code: 서버 연결 완료");
+  });
+  on("teamcode.newChat", () => agent.newChat());
+  on("teamcode.model", async () => {
+    if (agent.busy) throw new Error("진행 중인 작업이 끝난 뒤 변경");
+    await agent.refresh();
+    const m = await vscode.window.showQuickPick(agent.store!.models.map((m, i) => ({ label: m.model, description: [m.name, m.external ? `외부 전송: ${m.provider}` : "내부", i ? "" : "기본"].filter(Boolean).join(" · "), m })),
+      { title: "이 프로젝트에서 사용할 수 있는 모델", placeHolder: "제공 서비스가 다른 모델로 바꾸면 새 대화 시작" });
+    if (!m) return;
+    if (m.m.external && !agent.model?.external && await vscode.window.showWarningMessage(`${m.m.provider} 로 지시, 읽은 코드, 노하우가 전송됩니다.`,
+      { modal: true, detail: "전송 내용은 서버에 기록. 이 프로젝트에 허용된 서비스만 표시" }, "사용") !== "사용") return;
+    agent.pick(m.m);
+  });
+  const need = () => {
+    const ed = vscode.window.activeTextEditor;
+    if (!ed || ed.selection.isEmpty) throw new Error("코드 선택 필요");
+  };
+  on("teamcode.explain", () => { need(); return panel.submit("선택한 코드의 동작, 호출되는 곳, 주의할 점 설명"); });
+  on("teamcode.fix", async () => {
+    need();
+    const text = await vscode.window.showInputBox({ title: "선택한 코드를 어떻게 수정할까요?", ignoreFocusOut: true });
+    if (text) await panel.submit(`선택한 코드 수정: ${text}`);
+  });
+  on("teamcode.tests", () => panel.submit("현재 파일의 단위 테스트 작성. 기존 테스트의 도구와 형식을 확인해 같은 방식 사용. 경계값, 예외, 분기 확인"));
+  on("teamcode.analyze", (uri: vscode.Uri) => {
+    const { rel } = agent.guard().resolve(uri.fsPath);
+    return panel.submit(`${rel || "열린 폴더 전체"} 분석: 역할, 구조, 주요 흐름, 다른 코드와의 관계, 주의할 점`);
+  });
+  on("teamcode.knowledge.refresh", () => tree.refresh());
+  on("teamcode.knowledge.open", async (n: { memory: Memory }) => {
+    const m = n.memory;
+    const doc = await vscode.workspace.openTextDocument({ language: "markdown", content: `# ${m.title}\n\n- 결과: ${m.outcome === "success" ? "성공" : "실패"}\n- 당시 모델: ${m.source_model ?? "기록 없음"}\n- 작성: ${m.author_kind === "ai" ? "AI " : ""}${m.author ?? "비공개"}\n- 참고 횟수: ${m.used}\n\n## 교훈${m.lesson_by ? ` (${m.lesson_by} 작성)` : ""}\n${m.lesson ?? "요약 대기"}\n\n## 기록\n\n~~~\n${m.content}\n~~~\n` });
+    await vscode.window.showTextDocument(doc, { preview: true });
+  });
+  on("teamcode.knowledge.delete", async (n: { memory: Memory }) => {
+    if (await vscode.window.showWarningMessage(`노하우 삭제: ${n.memory.title}`, { modal: true, detail: "이후 작업에 참고하지 않음. 원본 작업 기록은 서버에 유지" }, "삭제") !== "삭제") return;
+    await gw.call("DELETE", `/api/memories/${n.memory.id}`);
+    await agent.refresh();
+  });
+
+  const act = async (n: { memory: Memory }, body: object) => { await gw.call("POST", `/api/memories/${n.memory.id}`, body); await agent.refresh(); };
+  on("teamcode.knowledge.lesson", async (n: { memory: Memory }) => {
+    const now = n.memory.lesson?.split("\n").find(l => l.startsWith("교훈:"))?.slice(3).trim() ?? "";
+    const text = await vscode.window.showInputBox({ title: `교훈 수정: ${n.memory.title.slice(0, 80)}`, value: now, ignoreFocusOut: true });
+    if (text?.trim()) await act(n, { action: "lesson", lesson: `교훈: ${text.trim()}` });
+  });
+  on("teamcode.knowledge.keep", (n: { memory: Memory }) => act(n, { action: "keep" }));
+  on("teamcode.knowledge.retire", (n: { memory: Memory }) => act(n, { action: "retire" }));
+  on("teamcode.knowledge.share", async (n: { memory: Memory }) => {
+    const repos = await gw.call<{ name: string }[]>("GET", "/api/repos");
+    const to = await vscode.window.showQuickPick(repos.map(r => r.name), { title: "공유할 팀 저장소", placeHolder: "저장소 접근 권한이 있는 전원에게 제공" });
+    if (to) { await gw.call("POST", `/api/memories/${n.memory.id}/share?repo=${encodeURIComponent(to)}`, {}); void vscode.window.showInformationMessage(`Team Code: ${to} 저장소에 공유 완료`); }
+  });
+  on("teamcode.rule.add", async (n?: { memory: Memory }) => {
+    const st = agent.store;
+    if (!st) throw new Error("서버 연결 필요");
+    const lesson = n?.memory?.lesson?.split("\n").find(l => l.startsWith("교훈:"))?.slice(3).trim() ?? "";
+    const text = await vscode.window.showInputBox({ title: "항상 지킬 규칙", value: lesson, placeHolder: "예: 입력값 오류는 IllegalStateException, 메시지는 'ORD-번호: 설명' 형식", ignoreFocusOut: true });
+    if (!text?.trim()) return;
+    const to = await vscode.window.showQuickPick([
+      ...st.modules.map(m => ({ label: `팀: ${m.name}`, description: `승인 ${m.owners.join(", ") || "검토자"}`, scope: "module", target: m.id as number | null })),
+      { label: st.repo ? "저장소 전체" : "이 폴더(개인)", description: st.repo ? "승인 검토자" : "바로 적용", scope: "repo", target: st.store_id },
+      ...(st.project_id ? [{ label: "프로젝트 전체", description: "승인 검토자", scope: "project", target: st.project_id }] : []),
+      { label: "조직 공통", description: "승인 관리자", scope: "org", target: null }], { title: "적용 범위" });
+    if (!to) return;
+    const r = await gw.call<{ status: string }>("POST", "/api/rules", { scope: to.scope, target: to.target, text: text.trim(), memory_id: n?.memory?.id ?? null });
+    void vscode.window.showInformationMessage(`Team Code: ${r.status === "active" ? "규칙 적용 완료" : "규칙 제안 완료. 승인 후 적용"}`);
+    tree.refresh();
+  });
+  for (const a of ["approve", "retire"]) on(`teamcode.rule.${a}`, async (n: { rule: Rule }) => { await gw.call("POST", `/api/rules/${n.rule.id}/${a}`, {}); tree.refresh(); });
+
+  on("teamcode.knowledge.add", async () => {
+    const st = agent.store;
+    if (!st) throw new Error("서버 연결 필요");
+    const title = await vscode.window.showInputBox({ title: "노하우 제목 (어떤 상황인지)", placeHolder: "예: 정산 배치가 월말에만 실패", ignoreFocusOut: true });
+    if (!title?.trim()) return;
+    const text = await vscode.window.showInputBox({ title: "원인과 해결 방법", placeHolder: "예: 말일 계산에 고정값 30 사용. 달력 기준으로 변경", ignoreFocusOut: true });
+    if (!text?.trim()) return;
+    const kind = await vscode.window.showQuickPick([{ label: "성공한 방법", v: "success" }, { label: "실패한 방법 (반복 금지)", v: "failure" }], { title: "구분" });
+    if (!kind) return;
+    await gw.call("POST", "/api/memories", { store_id: st.store_id, title: title.trim(), text: text.trim(), outcome: kind.v, paths: [] });
+    await agent.refresh();
+  });
+
+  // ── 팀원과 작업 ───────────────────────────────────────
+  type T = { task: { id: string } };
+  on("teamcode.team.refresh", () => team.refresh());
+  on("teamcode.task.new", () => team.assign());
+  on("teamcode.task.open", (n: T) => team.open(n.task.id));
+  on("teamcode.task.approve", (n: T) => team.review(n.task.id, true));
+  on("teamcode.task.reject", (n: T) => team.review(n.task.id, false));
+  on("teamcode.task.cancel", (n: T) => team.cancel(n.task.id));
+  on("teamcode.task.apply", async (n: T) => {
+    const files = await team.apply(n.task.id);
+    if (files.length) void vscode.window.showInformationMessage(`Team Code: 파일 ${files.length}개에 적용. 확인 후 직접 커밋`);
+  });
+  on("teamcode.member.start", () => duty.start());
+  on("teamcode.member.stop", () => duty.stop());
+
+  if (await gw.load()) void agent.refresh().then(() => {
+    if (agent.me?.kind === "ai" && vscode.workspace.getConfiguration("teamcode").get("member.autoStart")) return duty.start();
+  }).catch(e => log.warn((e as Error).message));
+  else panel.post({ type: "store", error: "서버 연결 필요" });
+  return { agent, gw, rec, log, team, duty };                                                 // 자동 시험용
+}

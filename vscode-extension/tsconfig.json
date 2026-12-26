@@ -1,0 +1,2 @@
+{ "compilerOptions": { "target": "ES2023", "module": "NodeNext", "moduleResolution": "NodeNext", "strict": true, "noUnusedLocals": true,
+  "skipLibCheck": true, "noEmit": true, "types": ["node", "vscode"], "lib": ["ES2023", "DOM"] }, "include": ["src", "test"] }
