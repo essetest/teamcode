@@ -16,6 +16,7 @@
 #   backup [폴더] | restore <백업 폴더>                                           백업·복구
 #   import-old [이전 DB 컨테이너] [이전 데이터 폴더]                               0.0.2 이하(aidev)의 노하우 가져오기. 이전 자료는 그대로 유지
 #   upgrade <새 묶음 폴더> | rollback [--restore-db]                              업그레이드·직전 버전 복구
+#   uninstall [--all] [--backup <폴더>]                                          삭제: 프로그램만 (노하우와 설정 유지). --all 은 노하우와 설정까지 모두
 # 설치 폴더: TEAMCODE_HOME (기본값 서버 /srv/teamcode, --pc 는 ~/teamcode)
 set -euo pipefail
 here=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
@@ -434,6 +435,67 @@ rollback() {
   if [[ ${1:-} == --restore-db ]]; then restore_db "$(cat "$H/previous-backup")/db.dump"; fi
   up; say "복구 완료: $old" "Back on: $old" "復旧完了: $old"
 }
+uninstall() {   # 이 설치의 Docker 자원만 이름표(프로젝트 이름)로 찾아 삭제. 다른 프로그램의 컨테이너·볼륨·이미지는 유지
+  local all=0 to="" p real c i n v a left="" vols boxes imgs=()
+  while (($#)); do case $1 in --all) all=1; shift ;;
+    --backup) [[ -n ${2:-} ]] || die "백업 폴더 지정 필요: --backup <폴더>" "Give a folder: --backup <folder>" "フォルダーを指定してください: --backup <フォルダー>"; to=$2; shift 2 ;;
+    *) die "옵션 오류: $1" "Unknown option: $1" "オプションのエラー: $1" ;; esac; done
+  docker info >/dev/null 2>&1 || die "Docker 에 연결할 수 없음. Docker 를 켠 뒤 다시 실행" "Cannot reach Docker. Start Docker and run this again" "Docker に接続できません。Docker を起動してから再実行してください"
+  real=$(cd "$H" && pwd -P); p=$(env_of TEAMCODE_PROJECT); p=${p:-teamcode}
+  [[ -d $real/releases && $real != "$(cd ~ && pwd -P)" && $real != / ]] || die "TeamCode 설치 폴더가 아님: $real" "Not a TeamCode install folder: $real" "TeamCode のインストール先ではありません: $real"
+  for c in $(docker ps -aq --filter "label=com.docker.compose.project=$p"); do      # 같은 프로젝트 이름을 쓰는 다른 설치 보호
+    i=$(docker inspect -f '{{index .Config.Labels "com.docker.compose.project.config_files"}}' "$c")
+    [[ $i == "$real"/* || $i == "$H"/* ]] || die "같은 프로젝트 이름($p)을 다른 설치가 사용 중: $i. 삭제 중단" "Another installation uses the same project name ($p): $i. Nothing was removed" "同じプロジェクト名 ($p) を別のインストールが使用中: ${i}。削除を中止しました"
+  done
+  if [[ -n $to ]]; then mkdir -p "$to"; to=$(cd "$to" && pwd -P); [[ $to/ != "$real"/* ]] || die "백업 폴더는 설치 폴더 밖으로 지정: $to" "The backup folder must be outside the install folder: $to" "バックアップ先はインストール先の外を指定してください: $to"; fi
+  if ((all)); then
+    say "모두 삭제: $H" "Remove everything: $H" "すべて削除: $H"
+    say "  노하우 DB, 작업 기록, 설정, API 키, 인증서, $H/backups 의 백업, $H/models 의 모델, 내부 Git 저장소, 개발서버 VS Code 의 홈 폴더" "  Know-how DB, task history, settings, API keys, certificates, backups in $H/backups, models in $H/models, repositories on the built-in Git server, home folders of VS Code on the server" "  ノウハウDB、タスクの記録、設定、APIキー、証明書、$H/backups のバックアップ、$H/models のモデル、内蔵Gitのリポジトリ、サーバー上のVS Codeのホームフォルダー"
+    if [[ -n $to ]]; then say "  삭제 전에 백업: $to (모델과 VS Code 홈 폴더 제외)" "  Backed up first to: $to (without models and VS Code home folders)" "  削除前のバックアップ先: $to (モデルとVS Codeのホームフォルダーを除く)"
+    else say "  백업 없이 삭제하면 되돌릴 수 없음. 백업을 남기려면 --backup <폴더> 추가" "  Without a backup this cannot be undone. To keep one, add --backup <folder>" "  バックアップなしで削除すると元に戻せません。残す場合は --backup <フォルダー> を追加"; fi
+    read -rp "$(say "모두 삭제하려면 delete 입력" "Type delete to remove everything" "すべて削除するには delete と入力"): " a || a=""      # TEAMCODE_YES 로 생략 불가
+    [[ $a == delete ]] || die "취소. 삭제한 것 없음" "Canceled. Nothing was removed" "取り消しました。何も削除していません"
+  else
+    confirm "TeamCode 의 컨테이너와 이미지 삭제. 노하우와 설정은 유지되며 다시 설치하면 이어서 사용" "This removes the TeamCode containers and images. Know-how and settings are kept, and you can continue after installing again" "TeamCode のコンテナーとイメージを削除します。ノウハウと設定は維持され、再インストールすると続けて使えます"
+  fi
+  if [[ -n $to ]]; then      # 백업이 끝나지 않으면 아무것도 삭제하지 않음
+    { [[ -e $H/current/compose.yaml ]] && up >/dev/null; } || die "백업을 위해 서버를 켤 수 없음. 삭제한 것 없음. 이미지를 이미 삭제했다면 다시 설치한 뒤 실행" "The server could not start for the backup. Nothing was removed. If the images are already gone, install again first" "バックアップのためのサーバー起動に失敗しました。何も削除していません。イメージを削除済みの場合は、再インストールしてから実行してください"
+    n=$(bash "$here/teamcode.sh" backup "$to" | tail -1) && [[ -s $n/db.dump && -s $n/secrets.env ]] || die "백업 실패. 삭제한 것 없음" "The backup failed. Nothing was removed" "バックアップに失敗しました。何も削除していません"
+    say "백업 완료: $n (비밀번호와 키 포함)" "Backup saved: $n (contains passwords and keys)" "バックアップ完了: $n (パスワードとキーを含む)"
+  fi
+  if [[ $(uname) == Darwin && -f $H/mac/stop-teamcode.command ]]; then bash "$H/mac/stop-teamcode.command" || true; fi      # 함께 켠 모델 서버 종료
+  boxes=$(docker ps -aq --filter "label=com.docker.compose.project=$p")
+  if [[ -n $boxes ]]; then docker stop -t 30 $boxes >/dev/null; docker rm -f $boxes >/dev/null; fi
+  for c in $(docker ps -aq --filter name=teamcode-sb-); do      # 이 설치의 폴더를 쓰는 검증 컨테이너만
+    ! docker inspect -f '{{range .Mounts}}{{println .Source}}{{end}}' "$c" 2>/dev/null | grep -qF "$real/data/" || docker rm -f "$c" >/dev/null 2>&1 || true; done
+  for n in $(docker network ls -q --filter "label=com.docker.compose.project=$p"); do docker network rm "$n" >/dev/null || left+=" network:$n"; done
+  say "컨테이너 삭제 완료" "Containers removed" "コンテナーを削除しました"
+  # 다른 TeamCode 설치가 남아 있으면 이미지는 함께 쓰므로 유지. 멈춘 설치도 포함
+  if docker ps -a --format '{{.Image}}' | grep -q '^teamcode-\(server\|proxy\|ide\):'; then say "이미지 유지: 이 장비의 다른 TeamCode 설치가 사용 중" "Images kept: another TeamCode installation on this machine uses them" "イメージを維持: このマシンの別の TeamCode が使用中"
+  else
+    for v in "$real"/releases/*/; do v=$(basename "$v"); imgs+=("teamcode-server:$v" "teamcode-proxy:$v" "teamcode-ide:$v"); done
+    for v in $(sed -n 's/^JDKS="\(.*\)"/\1/p' "$real"/releases/*/versions.env | tr ' ' '\n' | sort -u); do imgs+=("teamcode-sandbox-java:$v"); done
+    for i in ${imgs[@]+"${imgs[@]}"}; do ! docker image inspect "$i" >/dev/null 2>&1 || docker image rm "$i" >/dev/null || left+=" $i"; done
+    say "이미지 삭제 완료" "Images removed" "イメージを削除しました"
+  fi
+  if ((all)); then
+    vols=$(docker volume ls -q --filter "label=com.docker.compose.project=$p")
+    for v in $vols; do docker volume rm "$v" >/dev/null || left+=" volume:$v"; done
+    cd /      # TeamCode 가 만든 항목만 삭제. 사용자가 넣은 다른 파일은 유지
+    for n in data config models tls downloads backups releases ide mac .env .env.new secrets.env key ide.yaml ide.yaml.new ide.yaml.off previous previous-backup rolled-back current teamcode.sh; do
+      [[ ! -e $real/$n && ! -L $real/$n ]] || rm -rf "${real:?}/$n" || left+=" $real/$n"; done
+    if rmdir "$real" 2>/dev/null; then say "노하우와 설정 삭제 완료: $H" "Know-how and settings removed: $H" "ノウハウと設定を削除しました: $H"
+    else say "설치 폴더에 남은 항목. 확인 후 직접 삭제: $real" "Items left in the install folder. Check them and delete them yourself: $real" "インストール先に残った項目。確認して直接削除してください: $real"; ls -A "$real" | sed 's/^/  /' || true; fi
+  else
+    say "유지: 노하우 DB(Docker 볼륨)와 $H" "Kept: know-how DB (Docker volumes) and $H" "維持: ノウハウDB (Docker ボリューム) と $H"
+    say "  다시 사용: 설치 명령 재실행 (PC 는 scripts/pc-setup.sh)" "  To use it again: run the installation command again (scripts/pc-setup.sh on a PC)" "  再び使用: インストールコマンドを再実行 (PC は scripts/pc-setup.sh)"
+    a="$H/teamcode.sh uninstall --all"; grep -q '^uninstall()' "$H/teamcode.sh" 2>/dev/null || a="scripts/pc-setup.sh --uninstall --all"      # 0.2.1 이하로 설치한 경우
+    say "  남은 것까지 모두 삭제: $a" "  To remove the rest too: $a" "  残りもすべて削除: $a"
+  fi
+  if [[ -n $left ]]; then say "삭제하지 못한 항목:$left" "Could not remove:$left" "削除できなかった項目:$left" >&2; fi
+  say "직접 삭제할 것: VS Code 확장(code --uninstall-extension teamcode.team-code), 내려받은 소스 폴더" "Remove yourself: the VS Code extension (code --uninstall-extension teamcode.team-code) and the downloaded source folder" "ご自身で削除するもの: VS Code拡張機能 (code --uninstall-extension teamcode.team-code)、ダウンロードしたソースフォルダー"
+  [[ -z $left ]]
+}
 usage() {
   case $L in
     en) cat <<'EOF' ;;
@@ -453,6 +515,7 @@ usage() {
   backup [folder] | restore <backup folder>                                     Back up, restore
   import-old [old DB container] [old data folder]                               Bring know-how from 0.0.2 or earlier (aidev). The old data stays as it is
   upgrade <new bundle folder> | rollback [--restore-db]                         Upgrade, go back to the previous version
+  uninstall [--all] [--backup <folder>]                                         Remove the programs (know-how and settings are kept). --all removes everything
 EOF
     ja) cat <<'EOF' ;;
   setup --vpn <アドレス帯> --bind <VPNアドレス> --name <ドメイン> [--profiles 一覧]   初期設定: VPN専用 (既定、インターネット不要)
@@ -471,13 +534,14 @@ EOF
   backup [フォルダー] | restore <バックアップフォルダー>                             バックアップ・復元
   import-old [以前のDBコンテナー] [以前のデータフォルダー]                           0.0.2以前 (aidev) のノウハウの取り込み。以前の資料はそのまま維持
   upgrade <新しいバンドルのフォルダー> | rollback [--restore-db]                   アップグレード・直前バージョンへの復旧
+  uninstall [--all] [--backup <フォルダー>]                                      削除: プログラムのみ (ノウハウと設定は維持)。--all はノウハウと設定もすべて
 EOF
-    *) sed -n '/^#   setup --vpn/,/^#   upgrade/p' "$0" | cut -c3- ;;
+    *) sed -n '/^#   setup --vpn/,/^#   uninstall/p' "$0" | cut -c3- ;;
   esac
 }
 c=${1:-}; [[ $# -gt 0 ]] && shift
 case $c in
-  setup|access|up|status|backup|restore|upgrade|rollback|admin|url|web|ai|external|lang) "$c" "$@" ;;
+  setup|access|up|status|backup|restore|upgrade|rollback|admin|url|web|ai|external|lang|uninstall) "$c" "$@" ;;
   down) compose stop ;;                                 # 컨테이너만 중지. 데이터 유지
   logs) compose logs -f --tail 100 "$@" ;;
   key) cat "$H/key" ;;

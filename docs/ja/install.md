@@ -535,3 +535,33 @@ teamcode.sh restore /backup/teamcode/<日付>    # DB と内蔵 Git を置き換
 | 作業が待機のまま進まない | `teamcode.sh logs worker runner` |
 | 依存ライブラリを取得できない | ネットワークまたは社内の Maven リポジトリを確認し、`teamcode.sh admin repo-warm <リポジトリ>` を実行します |
 | OpenCode が起動しない | 内蔵エンジンに自動で切り替わります。原因は VS Code の出力パネルの Team Code で確認できます |
+
+## 11. アンインストール
+
+| 方法 | 削除するもの | 残るもの |
+| --- | --- | --- |
+| プログラムのみ（既定） | コンテナー、イメージ | ノウハウ DB、設定、API キー、バックアップ、モデル。再インストールすると続けて使えます |
+| `--all` | 上記に加えて、ノウハウ DB、設定、キー、内蔵 Git、サーバー上の VS Code のホームフォルダー、インストール先のバックアップとモデル | なし |
+
+PC ではソースフォルダーで実行します。0.2.1 以前のインストールにも使えます。
+
+```bash
+scripts/pc-setup.sh --uninstall
+scripts/pc-setup.sh --uninstall --all --backup ~/teamcode-backup      # バックアップを残してすべて削除
+```
+
+サーバーの場合
+
+```bash
+/srv/teamcode/teamcode.sh uninstall
+sudo /srv/teamcode/teamcode.sh uninstall --all --backup /backup/teamcode
+```
+
+- 削除の前に確認があります。既定では `yes`、`--all` では `delete` と入力します。`--backup` なしの `--all` は元に戻せません
+- バックアップに失敗した場合は何も削除しません。バックアップにはパスワードとキーが含まれます。モデルと VS Code のホームフォルダーは含まれません
+- 他のプログラムのコンテナー、ボリューム、イメージは削除しません。同じマシンに別の TeamCode がある場合、イメージは残ります
+- 次の共用イメージは残ります: `pgvector/pgvector`、`node:22`、`maven`、`ghcr.io/ggml-org/llama.cpp`、`gitea/gitea`。他のプログラムが使っていなければ `docker image rm <イメージ>` で削除できます。`docker builder prune` はすべてのプログラムのビルドキャッシュを削除します
+- Windows: 先に `stop-teamcode.cmd` を実行してください。コピーした `scripts/windows` フォルダーとモデルファイルはご自身で削除してください
+- Mac: モデルサーバーも自動で終了します。oMLX とモデルファイルはご自身で削除してください
+- VS Code 拡張機能: `code --uninstall-extension teamcode.team-code`。WSL ウィンドウにインストールした場合は WSL ターミナルでも実行してください
+- ソースフォルダーはご自身で削除してください

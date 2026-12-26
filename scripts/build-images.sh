@@ -7,7 +7,7 @@ root=$(cd "$(dirname "$0")/.." && pwd); source "$root/deploy/versions.env"; v=$(
 read -ra opt <<< "${BUILD_OPTS:-}"; ca=(); [[ -z ${EXTRA_CA:-} ]] || ca=(--secret "id=extra_ca,src=$EXTRA_CA"); cd "$root/deploy/images"
 targets=("$@"); ((${#targets[@]})) || targets=(server proxy sandbox ide)
 arch=$(docker version -f '{{.Server.Arch}}'); case $arch in amd64) ocarch=x64;; arm64) ocarch=arm64;; *) say "지원하지 않는 CPU: $arch" "Unsupported CPU: $arch" "対応していないCPU: $arch"; exit 1;; esac   # Apple Silicon Mac = arm64
-vsix=$root/vscode-extension/team-code-$v.vsix
+vsix=$root/vscode-extension/team-code-$(sed -n 's/^  "version": "\(.*\)",$/\1/p' "$root/vscode-extension/package.json").vsix      # 확장은 3자리 번호만 가능하므로 서버(VERSION)와 다를 수 있음
 make_vsix() {   # VS Code 확장 묶음. 없거나 소스가 더 새로우면 Node 컨테이너에서 생성 (Node.js 설치 불필요). 사내 npm 저장소 등 추가 옵션: NPM_OPTS
   [[ ! -f $vsix || -n $(cd "$root/vscode-extension" && find src media i18n opencode-plugin manifest.mjs package.nls*.json package.json package-lock.json README.md THIRD-PARTY-NOTICES.md -newer "$vsix" | head -1) ]] || return 0
   say "== VS Code 확장" "== VS Code extension" "== VS Code拡張機能"; docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$root/vscode-extension:/w" -w /w ${NPM_OPTS:-} node:22 sh -c 'npm ci --no-audit --no-fund && npm run package'

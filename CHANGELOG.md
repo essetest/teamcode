@@ -4,6 +4,13 @@
 
 ## English
 
+### 0.2.1.1 (2026-12-26)
+
+- You can uninstall TeamCode: `scripts/pc-setup.sh --uninstall` on a PC, `teamcode.sh uninstall` on a server. Know-how and settings are kept
+- `--all` removes know-how and settings too, after you type `delete`. `--backup <folder>` saves a backup first
+- Other programs' Docker containers, volumes and images are not touched
+- The database and the VS Code extension (0.2.1) are unchanged
+
 ### 0.2.1 (2026-12-26)
 
 - Choosing a model in the terminal now shows the whole list, 20 at a time. Before, only the first 30 were shown
@@ -119,6 +126,13 @@ Security release. Upgrade from 0.1.1 is recommended.
 
 ## 日本語
 
+### 0.2.1.1 (2026-12-26)
+
+- アンインストール機能を追加しました。PC では `scripts/pc-setup.sh --uninstall`、サーバーでは `teamcode.sh uninstall` を実行します。ノウハウと設定は残ります
+- `--all` を付けると、`delete` の入力後にノウハウと設定も削除します。`--backup <フォルダー>` で先にバックアップを保存できます
+- 他のプログラムの Docker コンテナー、ボリューム、イメージは削除しません
+- データベースと VS Code 拡張機能（0.2.1）の変更はありません
+
 ### 0.2.1 (2026-12-26)
 
 - ターミナルでのモデル選択で、すべてのモデルを 20 件ずつ表示するようになりました。以前は最初の 30 件だけでした
@@ -233,6 +247,13 @@ Security release. Upgrade from 0.1.1 is recommended.
 - AI メンバー: サーバー、VS Code、MCP 経由
 
 ## 한국어
+
+### 0.2.1.1 (2026-12-26)
+
+- 삭제 기능 추가: PC는 `scripts/pc-setup.sh --uninstall`, 서버는 `teamcode.sh uninstall`. 노하우와 설정은 유지
+- `--all`: `delete` 입력 후 노하우와 설정까지 모두 삭제. `--backup <폴더>`로 삭제 전 백업
+- 다른 프로그램의 Docker 컨테이너, 볼륨, 이미지는 삭제하지 않음
+- DB와 VS Code 확장(0.2.1) 변경 없음
 
 ### 0.2.1 (2026-12-26)
 

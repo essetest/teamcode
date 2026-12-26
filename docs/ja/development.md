@@ -115,4 +115,6 @@ TEAMCODE_TEST_ENGINE=builtin node test/run.mjs <VS Code の実行ファイル> c
 2. `CHANGELOG.md` と 3 言語のドキュメントを更新します
 3. すべてのテストを実行し、`v<バージョン>` タグをプッシュします。GitHub Actions が拡張機能とソースのアーカイブをリリースの下書きに添付します
 
+- 小さな修正版には 0.2.1.1 のような 4 桁の番号も使えます。VS Code 拡張機能は 3 桁のみのため、`vscode-extension/` の番号は拡張機能を変更したときだけ変えてください
+
 外部のコンポーネントを追加または変更した場合は、`THIRD-PARTY-NOTICES.md` も更新してください。

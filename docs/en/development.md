@@ -115,4 +115,6 @@ Korean is the source language. The Korean text in the source is the key in the t
 2. Update `CHANGELOG.md` and the documents in all three languages
 3. Run all tests, then push a `v<version>` tag. GitHub Actions attaches the extension and a source archive to a draft release
 
+- A minor fix can use four numbers, such as 0.2.1.1. VS Code extensions allow only three, so change the numbers in `vscode-extension/` only when the extension changes
+
 If you add or change a third-party component, update `THIRD-PARTY-NOTICES.md`.

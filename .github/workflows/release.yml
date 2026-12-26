@@ -24,7 +24,7 @@ jobs:
         run: |
           v=$(cat VERSION)
           (cd vscode-extension && npm ci && npm run package)
-          mkdir out && cp "vscode-extension/team-code-$v.vsix" out/
+          mkdir out && cp vscode-extension/team-code-*.vsix out/
           git archive --prefix="teamcode-$v/" -o "out/teamcode-$v.tar.gz" HEAD
           (cd out && sha256sum -- * > SHA256SUMS)
       - name: Create the draft release

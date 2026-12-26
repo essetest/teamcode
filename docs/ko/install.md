@@ -534,3 +534,33 @@ teamcode.sh restore /backup/teamcode/<날짜>   # DB와 내부 Git 교체. 실�
 | 작업이 계속 대기 | `teamcode.sh logs worker runner` |
 | 의존성 수집 실패 | 네트워크 또는 사내 Maven 저장소 확인 → `teamcode.sh admin repo-warm <저장소>` |
 | OpenCode 시작 실패 | 내장 엔진으로 자동 전환. 원인은 VS Code 출력 창의 Team Code |
+
+## 11. 삭제
+
+| 방법 | 삭제 | 유지 |
+| --- | --- | --- |
+| 프로그램만 (기본) | 컨테이너, 이미지 | 노하우 DB, 설정, API 키, 백업, 모델. 다시 설치하면 이어서 사용 |
+| `--all` | 위 항목 + 노하우 DB, 설정, 키, 내부 Git, 개발서버 VS Code의 홈 폴더, 설치 폴더의 백업과 모델 | 없음 |
+
+PC: 소스 폴더에서 실행. 0.2.1 이하로 설치한 경우에도 사용 가능
+
+```bash
+scripts/pc-setup.sh --uninstall
+scripts/pc-setup.sh --uninstall --all --backup ~/teamcode-backup      # 백업을 남기고 모두 삭제
+```
+
+서버
+
+```bash
+/srv/teamcode/teamcode.sh uninstall
+sudo /srv/teamcode/teamcode.sh uninstall --all --backup /backup/teamcode
+```
+
+- 실행 전 확인: 기본은 `yes`, `--all`은 `delete` 입력. `--backup` 없이 `--all`을 실행하면 복구 불가
+- 백업 실패 시 아무것도 삭제하지 않음. 백업에는 비밀번호와 키 포함, 모델과 VS Code 홈 폴더 제외
+- 다른 프로그램의 컨테이너, 볼륨, 이미지는 삭제하지 않음. 같은 장비에 다른 TeamCode 설치가 있으면 이미지 유지
+- 남는 공용 이미지: `pgvector/pgvector`, `node:22`, `maven`, `ghcr.io/ggml-org/llama.cpp`, `gitea/gitea`. 다른 프로그램이 쓰지 않으면 `docker image rm <이미지>`. 이미지 생성 캐시는 `docker builder prune` (모든 프로그램의 캐시 삭제)
+- Windows: 먼저 `stop-teamcode.cmd` 실행. 복사한 `scripts/windows` 폴더와 모델 파일은 직접 삭제
+- Mac: 모델 서버도 자동 종료. oMLX와 모델 파일은 직접 삭제
+- VS Code 확장: `code --uninstall-extension teamcode.team-code`. WSL 창에 설치한 경우 WSL 터미널에서도 실행
+- 소스 폴더: 직접 삭제

@@ -535,3 +535,33 @@ teamcode.sh restore /backup/teamcode/<date>    # replaces the database and built
 | Work stays in the queue | `teamcode.sh logs worker runner` |
 | Dependencies cannot be collected | Check the network or your Maven repository, then run `teamcode.sh admin repo-warm <repository>` |
 | OpenCode does not start | The built-in engine takes over. The Team Code output channel in VS Code shows the cause |
+
+## 11. Uninstall
+
+| Method | Removed | Kept |
+| --- | --- | --- |
+| Programs only (default) | Containers and images | Know-how DB, settings, API keys, backups and models. Install again to continue where you left off |
+| `--all` | All of the above, plus the know-how DB, settings, keys, the built-in Git server, home folders of VS Code on the server, and the backups and models in the install folder | Nothing |
+
+On a PC, run this in the source folder. It also works for 0.2.1 and earlier.
+
+```bash
+scripts/pc-setup.sh --uninstall
+scripts/pc-setup.sh --uninstall --all --backup ~/teamcode-backup      # keep a backup, then remove everything
+```
+
+On a server:
+
+```bash
+/srv/teamcode/teamcode.sh uninstall
+sudo /srv/teamcode/teamcode.sh uninstall --all --backup /backup/teamcode
+```
+
+- It asks before removing anything: type `yes` for the default, or `delete` for `--all`. `--all` without `--backup` cannot be undone
+- If the backup fails, nothing is removed. The backup contains passwords and keys, but not models or VS Code home folders
+- Containers, volumes and images of other programs are not touched. If another TeamCode installation exists on the same machine, the images are kept
+- These shared images stay: `pgvector/pgvector`, `node:22`, `maven`, `ghcr.io/ggml-org/llama.cpp`, `gitea/gitea`. If no other program uses them, remove them with `docker image rm <image>`. `docker builder prune` clears the build cache of every program
+- Windows: run `stop-teamcode.cmd` first. Delete your copy of the `scripts/windows` folder and the model files yourself
+- Mac: the model server is stopped automatically. Delete oMLX and the model files yourself
+- VS Code extension: `code --uninstall-extension teamcode.team-code`. If you installed it in a WSL window, run this in the WSL terminal too
+- Delete the source folder yourself

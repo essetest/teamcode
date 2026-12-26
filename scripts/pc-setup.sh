@@ -1,12 +1,15 @@
 #!/usr/bin/env bash
 # 개발 PC(Windows WSL, Mac) 설치: 이미지 생성 → 설정 → 이전 버전(aidev) 노하우 가져오기 → 시작 → 접속 확인. 여러 번 실행해도 안전
-# 사용: scripts/pc-setup.sh [--lang ko|en|ja] [--rebuild] [--embed]      --embed: 의미 검색용 모델 내려받기(635MB)와 사용 설정
+# 사용: scripts/pc-setup.sh [--lang ko|en|ja] [--rebuild] [--embed]
+# 삭제: scripts/pc-setup.sh --uninstall [--all] [--backup <폴더>]      기본은 프로그램만 삭제, --all 은 노하우와 설정까지 모두 삭제
+# --embed: 의미 검색용 모델 내려받기(635MB)와 사용 설정
 # 설치 폴더: ~/teamcode (TEAMCODE_HOME 으로 변경 가능)
 set -euo pipefail
 cd "$(dirname "$0")/.."; root=$PWD v=$(cat VERSION); export TEAMCODE_HOME=${TEAMCODE_HOME:-$HOME/teamcode}; H=$TEAMCODE_HOME
 mac=0; [[ $(uname) != Darwin ]] || mac=1
 L=$(sed -n 's/^TEAMCODE_LANG=//p' "$H/.env" 2>/dev/null | tail -1 || true)
 say() { case $L in en) echo "${2:-$1}" ;; ja) echo "${3:-$1}" ;; *) echo "$1" ;; esac; }      # 한국어, 영어, 일본어 순서. 화면 언어 1개만 출력
+if [[ ${1:-} == --uninstall ]]; then shift; [[ -f $H/.env ]] || { say "설치되어 있지 않음: $H" "Not installed: $H" "インストールされていません: $H"; exit 1; }; cd "$OLDPWD"; exec "$root/deploy/teamcode.sh" uninstall "$@"; fi      # 0.2.1 이하로 설치한 경우에도 사용 가능
 rebuild=0 embed=0
 while (($#)); do case $1 in --rebuild) rebuild=1;; --embed) embed=1;; --lang) L=${2:-}; shift; case $L in ko|en|ja) ;; *) echo "--lang ko | en | ja"; exit 1;; esac;; *) say "옵션 오류: $1" "Unknown option: $1" "オプションのエラー: $1"; exit 1;; esac; shift; done
 if [[ -z $L && ! -f $H/.env && -t 0 && -t 1 ]]; then      # 처음 설치: 언어 선택
@@ -91,5 +94,6 @@ if ! TEAMCODE_SHOW_LANG=ko "$H/teamcode.sh" status | grep -q '^메인 AI: 연결
   echo; say "사용할 AI 연결 필요" "Connect an AI to use TeamCode" "使用するAIの接続が必要です"
   if [[ -t 0 && -t 1 ]]; then TEAMCODE_IN_SETUP=1 "$H/teamcode.sh" ai || true; else say "  $H/teamcode.sh ai 실행 → 로컬 AI, 클라우드 AI, OpenRouter, OpenAI 호환 API 중 선택" "  Run $H/teamcode.sh ai → choose a local AI, cloud AI, OpenRouter or an OpenAI-compatible API" "  $H/teamcode.sh ai を実行 → ローカルAI、クラウドAI、OpenRouter、OpenAI互換APIから選択"; fi
 fi
-say "설치 완료. 확장 설치 파일: $root/vscode-extension/team-code-$v.vsix" "Installed. Extension file: $root/vscode-extension/team-code-$v.vsix" "インストール完了。拡張機能のファイル: $root/vscode-extension/team-code-$v.vsix"
+x=$(sed -n 's/^  "version": "\(.*\)",$/\1/p' vscode-extension/package.json)
+say "설치 완료. 확장 설치 파일: $root/vscode-extension/team-code-$x.vsix" "Installed. Extension file: $root/vscode-extension/team-code-$x.vsix" "インストール完了。拡張機能のファイル: $root/vscode-extension/team-code-$x.vsix"
 "$H/teamcode.sh" web

@@ -47,6 +47,7 @@ scripts/pc-setup.sh
 - 마지막 단계에서 사용할 AI 선택. 나중에 변경: `~/teamcode/teamcode.sh ai`
 - 웹 화면 `http://127.0.0.1:18000`, API 키 확인 `~/teamcode/teamcode.sh key`
 - VS Code에 `vscode-extension/team-code-<버전>.vsix` 설치 → F1 → `Team Code: 서버 연결`
+- 삭제: `scripts/pc-setup.sh --uninstall`. 노하우와 설정은 유지, 모두 삭제는 `--all` 추가. 상세: [삭제](docs/ko/install.md#11-삭제)
 - AI별 연결 방법: [설치 매뉴얼 6장](docs/ko/install.md#6-ai-연결-필수). 전체 절차: [설치 매뉴얼](docs/ko/install.md)
 
 모델 없이 시험만 할 때: `scripts/build-images.sh sandbox` → `scripts/dev.sh setup` → `scripts/dev.sh test`

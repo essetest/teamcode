@@ -113,4 +113,5 @@ TEAMCODE_TEST_ENGINE=builtin node test/run.mjs <VS Code 실행 파일> chat
 2. `CHANGELOG.md`와 세 언어의 문서 갱신
 3. 전체 시험 → `v<버전>` 태그 push. GitHub Actions가 확장과 소스 묶음을 릴리스 초안에 첨부
 
+- 자잘한 수정판은 4자리(예: 0.2.1.1) 가능. VS Code 확장은 3자리만 가능하므로 `vscode-extension/`의 번호는 확장이 바뀔 때만 변경
 - 외부 구성요소를 추가·변경한 경우: `THIRD-PARTY-NOTICES.md` 갱신
