@@ -4,6 +4,10 @@
 
 ## English
 
+### 0.3.0.2 (2026-12-27)
+
+- Fixed: a plan could split work without a shared interface, so a part that needed another part's class could never build. The lead AI is now asked to check this before the plan is accepted
+
 ### 0.3.0.1 (2026-12-27)
 
 - Fixed: the full record of a collaboration kept only the original goal. Instructions you gave along the way are now recorded too
@@ -194,6 +198,10 @@ Security release. Upgrade from 0.1.1 is recommended.
 
 ## 日本語
 
+### 0.3.0.2 (2026-12-27)
+
+- 修正: 共通のインターフェースがない計画では、ほかのパートのクラスが必要なパートをビルドできませんでした。計画を受け付ける前に進行 AI に確認させます
+
 ### 0.3.0.1 (2026-12-27)
 
 - 修正: 協業の全体の記録に最初の目標だけが残り、途中で変わった人の指示が抜けていました
@@ -383,6 +391,10 @@ Security release. Upgrade from 0.1.1 is recommended.
 - AI メンバー: サーバー、VS Code、MCP 経由
 
 ## 한국어
+
+### 0.3.0.2 (2026-12-27)
+
+- 수정: 함께 쓰는 인터페이스가 빠진 계획이 그대로 통과되어, 다른 부분의 클래스가 필요한 부분이 빌드되지 못하던 문제. 계획을 받기 전에 진행 AI가 다시 확인
 
 ### 0.3.0.1 (2026-12-27)
 

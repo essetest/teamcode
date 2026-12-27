@@ -1101,5 +1101,6 @@
  "부분을 합쳐 전체 시험 통과": "The merged parts passed the full test",
  "작성과 검증 완료": "Written and checked",
  "공통 약속 {0}판으로 다시 검증해 통과": "Checked again with shared contract version {0} and passed",
- "방금 상태가 바뀜. 화면을 확인한 뒤 다시 시도": "The state just changed. Check the screen and try again"
+ "방금 상태가 바뀜. 화면을 확인한 뒤 다시 시도": "The state just changed. Check the screen and try again",
+ "공통 약속에 .java 파일이 없음. 합치기 전에는 다른 부분의 코드가 보이지 않으므로, 한 부분이라도 다른 부분의 클래스를 쓰면 그 인터페이스를 contract.files 에 추가. 모든 부분이 서로의 코드를 전혀 쓰지 않으면 같은 계획을 다시 제출": "The shared contract has no .java file. Parts cannot see each other's code before merging. If any part uses a class from another part, add its interface to contract.files. If no part uses another part's code, submit the same plan again"
 }

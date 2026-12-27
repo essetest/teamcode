@@ -121,6 +121,24 @@ def test_split_and_scope():
     assert collab.only(d, lambda p: p.startswith("y/")) == ""                 # 범위 밖의 파일을 옮겨 오는 변경도 거부
 
 
+def test_split_without_interface(monkeypatch):
+    """함께 쓰는 인터페이스가 없는 계획은 1번 되묻고, 다시 제출하면 독립된 부분으로 인정."""
+    a = object.__new__(collab.Planner)
+    a.cid = "C"
+    monkeypatch.setattr(collab, "get", lambda cid: {"max_parts": 4})
+    monkeypatch.setattr(collab, "_names", lambda c: {"ai1": 1, "ai2": 2})
+    parts = [{"title": n, "goal": "기능 작성", "scope": [f"src/{n}/"], "member": m} for n, m in (("a", "ai1"), ("b", "ai2"))]
+    for files in ([], ["pom.xml"]):
+        a.warned = a.ended = False
+        with pytest.raises(ValueError, match="contract.files"):
+            a.t_submit_plan(parts, contract={"note": "", "files": files})
+        assert not a.ended and a.t_submit_plan(parts, contract={"note": "", "files": files}) and a.ended
+    a.warned = a.ended = False
+    assert a.t_submit_plan(parts, contract={"note": "", "files": ["src/Store.java"]}) and a.ended            # 인터페이스가 있으면 바로 접수
+    a.warned = a.ended = False
+    assert a.t_submit_plan(parts[:1], contract={"note": "", "files": []}) and a.ended
+
+
 def test_whole_flow(room):
     """계획 → 승인 → 공통 약속 → 두 부분 → 합치기 → 통합 시험 실패 → 담당에게 되돌림 → 통과 → 승인 → 노하우."""
     r = room.new(GOAL + ". 합친 뒤 실패 시험")
