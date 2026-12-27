@@ -47,13 +47,25 @@ def user_off(a):
     say("변경:", n + len(own), *(f"(AI 팀원 {u['name']} 중지)" for u in own))
 
 
+def user_del(a):
+    u = db.row("SELECT id FROM users WHERE name=%s AND kind='human' AND deleted_at IS NULL", a.name)
+    if not u:
+        raise LookupError(f"사용자 없음: {a.name}")
+    r = members.change_person("admin-cli", u["id"], "delete", sponsor=a.sponsor, with_ai=a.with_ai)
+    say(f"삭제: {a.name}. 남은 기록의 표시 이름: {r['kept']}")
+    if r["ai"]:
+        say(f"함께 삭제한 AI 팀원: {', '.join(r['ai'])}")
+    if r["moved"]:
+        say(f"책임자를 {a.sponsor} 로 바꾼 AI 팀원: {', '.join(r['moved'])}")
+
+
 def ai_add(a):
     r = members.add("admin-cli", a.name, a.runner, a.sponsor, a.model, a.provider, a.about, a.repos)
     say(f"AI 팀원 등록: {r['name']}" + (f"\nAPI 키 (재조회 불가, 즉시 보관): {r['key']}" if r["key"] else " (서버 실행, 접속 키 없음)"))
 
 
 def ai_set(a):
-    u = db.row("SELECT id FROM users WHERE name=%s AND kind='ai'", a.name)
+    u = db.row("SELECT id FROM users WHERE name=%s AND kind='ai' AND deleted_at IS NULL", a.name)
     if not u:
         raise LookupError(f"AI 팀원 없음: {a.name}")
     r = members.change("admin-cli", u["id"], a.action, a.model, a.about, a.repos)
@@ -512,6 +524,11 @@ def _main():
     c.add_argument("--role", default="user", choices=["user", "reviewer", "admin", "auditor"])
     c = cmd("user-off", user_off, "사용자 중지. 책임지는 AI 팀원도 함께 중지")
     c.add_argument("name")
+    c = cmd("user-del", user_del, "사용자 삭제(복구 불가). 작업 기록과 노하우는 유지")
+    c.add_argument("name")
+    g = c.add_mutually_exclusive_group()
+    g.add_argument("--sponsor", help="책임지던 AI 팀원의 새 책임자(사람)")
+    g.add_argument("--with-ai", action="store_true", help="책임지던 AI 팀원도 함께 삭제")
     c = cmd("ai-add", ai_add, "AI 팀원 등록")
     c.add_argument("name")
     c.add_argument("--runner", required=True, choices=list(members.RUNNER), help="server: 서버 실행, vscode: VS Code 근무, mcp: 외부 AI 프로그램")
@@ -520,9 +537,9 @@ def _main():
     c.add_argument("--model", help="server·vscode: 등록된 모델 이름(생략 시 서버 기본), mcp: 노하우에 남길 모델 이름")
     c.add_argument("--provider", help="mcp 전용, 필수: 내용이 전달되는 서비스. 사내에서 실행하는 모델이면 local, Claude Code 는 anthropic, Codex 는 openai")
     c.add_argument("--about", default="", help="맡은 역할")
-    c = cmd("ai-set", ai_set, "AI 팀원 변경: on, off, key(접속 키 재발급), edit")
+    c = cmd("ai-set", ai_set, "AI 팀원 변경: on, off, key(접속 키 재발급), edit, delete(삭제, 복구 불가)")
     c.add_argument("name")
-    c.add_argument("action", choices=["on", "off", "key", "edit"])
+    c.add_argument("action", choices=["on", "off", "key", "edit", "delete"])
     c.add_argument("--repos", nargs="*")
     c.add_argument("--model")
     c.add_argument("--about")

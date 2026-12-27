@@ -50,7 +50,7 @@ def by_key(key: str) -> dict | None:
 
 def get(user_id: int) -> dict | None:
     return db.row(f"""SELECT {FIELDS}, s.name AS sponsor, u.active AND (u.kind='human' OR coalesce(s.active, false)) AS active
-        FROM users u LEFT JOIN users s ON s.id=u.sponsor_id WHERE u.id=%s""", user_id)
+        FROM users u LEFT JOIN users s ON s.id=u.sponsor_id WHERE u.id=%s AND u.deleted_at IS NULL""", user_id)
 
 
 def model_of(u: dict) -> dict | None:
@@ -137,7 +137,7 @@ def _repos(sponsor_id: int, names: list[str]) -> list[int]:
 
 
 def change(actor: str, user_id: int, action: str, model: str | None = None, about: str | None = None, repos: list[str] | None = None) -> dict:
-    """on·off: 사용·중지, key: 접속 키 재발급, edit: 모델·역할·저장소 변경(지정한 항목만)."""
+    """on·off: 사용·중지, key: 접속 키 재발급, edit: 모델·역할·저장소 변경(지정한 항목만), delete: 삭제(복구 불가)."""
     u = get(user_id)
     if not u or not is_ai(u):
         raise LookupError("AI 팀원 없음")
@@ -145,8 +145,10 @@ def change(actor: str, user_id: int, action: str, model: str | None = None, abou
     if action == "off":
         db.run("UPDATE users SET active=false WHERE id=%s", user_id)
         # 끝나지 않은 작업은 요청자가 알 수 있도록 실패로 정리. 개발 노하우는 아니므로 기억에서 제외
-        db.run("""UPDATE tasks SET status='failed', learn=false, lease_until=NULL, error='담당 AI 팀원이 중지됨. 다른 팀원에게 다시 맡기기', finished_at=now()
-                  WHERE assignee_id=%s AND status IN ('queued','running') AND NOT submitted""", user_id)
+        db.run(_CLOSE, "담당 AI 팀원이 중지됨. 다른 팀원에게 다시 맡기기", user_id)
+    elif action == "delete":
+        with db.pool().connection() as c:
+            out["kept"] = _erase(c, u)
     elif action == "on":
         db.run("UPDATE users SET active=true WHERE id=%s", user_id)
     elif action == "key":
@@ -169,6 +171,24 @@ def change(actor: str, user_id: int, action: str, model: str | None = None, abou
         raise ValueError(f"알 수 없는 동작: {action}")
     db.audit(actor, f"member.{action}", u["name"], **{k: v for k, v in {"model": model, "about": about, "repos": repos}.items() if v is not None})
     return out
+
+
+_CLOSE = """UPDATE tasks SET status='failed', learn=false, lease_until=NULL, error=%s, finished_at=now()
+            WHERE assignee_id=%s AND status IN ('queued','running') AND NOT submitted"""
+
+
+def _erase(c, u: dict) -> str:
+    """목록·권한·접속에서 제거. 작업, 대화, 노하우는 유지하고 만든 사람을 `이름 #번호` 로 표시. 반환: 바뀐 이름.
+    이름을 바꾸는 이유: 같은 이름으로 다시 등록할 수 있고, 이전 사람의 기록이 새 사람의 것으로 보이지 않음. 감사 기록은 원래 이름 유지."""
+    name = f"{u['name']} #{u['id']}"
+    if not c.execute("UPDATE users SET active=false, deleted_at=now(), name=%s, key_hash=%s WHERE id=%s AND deleted_at IS NULL", (name, _hash(secrets.token_hex(32)), u["id"])).rowcount:
+        raise LookupError("팀원 없음")
+    c.execute(_CLOSE, ("담당 AI 팀원이 삭제됨. 다른 팀원에게 다시 맡기기", u["id"]))
+    for table in ("repo_members", "module_owners", "messenger_links", "messenger_codes"):
+        c.execute(f"DELETE FROM {table} WHERE user_id=%s", (u["id"],))
+    for table, col in (("memories", "author"), ("memories", "lesson_by"), ("memories", "reviewed_by"), ("rules", "created_by"), ("rules", "approved_by")):
+        c.execute(f"UPDATE {table} SET {col}=%s WHERE {col}=%s", (name, u["name"]))
+    return name
 
 
 # ── 사람 ───────────────────────────────────────────────
@@ -198,17 +218,49 @@ def add_person(actor: str, name: str, role: str = "user", repos: list[str] = ())
     return {"id": u["id"], "name": name, "key": key}
 
 
-def change_person(actor: str, user_id: int, action: str, role: str | None = None, repos: list[str] | None = None) -> dict:
-    """on·off: 사용·중지, key: 접속 키 재발급, edit: 권한·저장소 변경. 본인의 중지·권한·키는 변경 불가(관리자가 없어지는 상황 방지)."""
-    u = db.row("SELECT id, name, role FROM users WHERE id=%s AND kind='human'", user_id)
+def _delete_person(u: dict, sponsor: str | None, with_ai: bool) -> dict:
+    """책임자가 없는 AI 팀원이 생기지 않도록, 맡은 AI 팀원은 새 책임자에게 넘기거나 함께 삭제."""
+    out: dict = {"ai": [], "moved": []}
+    with db.pool().connection() as c:
+        # 관리자 두 명을 동시에 삭제해도 한 명은 남도록 관리자 행을 함께 잠금
+        admins = c.execute("SELECT id FROM users WHERE kind='human' AND active AND role='admin' ORDER BY id FOR UPDATE").fetchall()
+        if [a["id"] for a in admins] == [u["id"]]:
+            raise ValueError("마지막 관리자는 삭제 불가. 다른 관리자를 먼저 등록")
+        own = c.execute("SELECT id, name FROM users WHERE kind='ai' AND sponsor_id=%s AND deleted_at IS NULL ORDER BY name FOR UPDATE", (u["id"],)).fetchall()
+        if own and sponsor:
+            s = c.execute("SELECT id FROM users WHERE name=%s AND id<>%s AND active AND kind='human' AND role IN ('user','reviewer','admin') FOR SHARE", (sponsor, u["id"])).fetchone()
+            if not s:
+                raise ValueError(f"책임자는 사용 중인 사람 계정이어야 함: {sponsor}")
+            c.execute("UPDATE users SET sponsor_id=%s WHERE id = ANY(%s)", (s["id"], [a["id"] for a in own]))
+            out["moved"] = [a["name"] for a in own]
+        elif own and with_ai:
+            for a in own:
+                _erase(c, a)
+            out["ai"] = [a["name"] for a in own]
+        elif own:
+            raise ValueError(f"이 사람이 책임자인 AI 팀원이 있음: {', '.join(a['name'] for a in own)}. 새 책임자를 정하거나 함께 삭제 선택")
+        out["kept"] = _erase(c, u)
+    return out
+
+
+def change_person(actor: str, user_id: int, action: str, role: str | None = None, repos: list[str] | None = None, sponsor: str | None = None, with_ai: bool = False) -> dict:
+    """on·off: 사용·중지, key: 접속 키 재발급, edit: 권한·저장소 변경, delete: 삭제(복구 불가). 본인의 중지·삭제·권한·키는 변경 불가(관리자가 없어지는 상황 방지).
+    sponsor, with_ai: 삭제할 때 맡은 AI 팀원의 새 책임자, 또는 함께 삭제."""
+    u = db.row("SELECT id, name, role FROM users WHERE id=%s AND kind='human' AND deleted_at IS NULL", user_id)
     if not u:
         raise LookupError("팀원 없음")
     if u["name"] == actor and (action != "edit" or role not in (None, u["role"])):
-        raise ValueError("본인 계정의 중지, 권한 변경, 접속 키 재발급은 불가. 다른 관리자에게 요청")
+        raise ValueError("본인 계정의 중지, 삭제, 권한 변경, 접속 키 재발급은 불가. 다른 관리자에게 요청")
     out = {"id": user_id, "name": u["name"]}
     if action == "off":
         db.run("UPDATE users SET active=false WHERE id=%s", user_id)
         out["ai"] = [a["name"] for a in db.rows("SELECT id, name FROM users WHERE active AND kind='ai' AND sponsor_id=%s", user_id) if change(actor, a["id"], "off")]
+    elif action == "delete":
+        out |= _delete_person(u, sponsor, with_ai)
+        for name in out["ai"]:
+            db.audit(actor, "member.delete", name, sponsor=u["name"])
+        db.audit(actor, "user.delete", u["name"], kept=out["kept"], sponsor=sponsor if out["moved"] else None, moved=out["moved"], ai=out["ai"])
+        return out
     elif action == "on":
         db.run("UPDATE users SET active=true WHERE id=%s", user_id)
     elif action == "key":
@@ -237,7 +289,7 @@ def listing(ids: list[int], everyone: bool = False) -> list[dict]:
     out = db.named(f"""SELECT {FIELDS}, u.seen_at, s.name AS sponsor, u.active AND (u.kind='human' OR s.active) AS active,
         array(SELECT r.name FROM repo_members m JOIN repos r ON r.id=m.repo_id WHERE m.user_id=u.id AND {shared} ORDER BY r.name) AS repos
         FROM users u LEFT JOIN users s ON s.id=u.sponsor_id
-        WHERE %(all)s OR u.active AND EXISTS (SELECT 1 FROM repo_members m JOIN repos r ON r.id=m.repo_id WHERE m.user_id=u.id AND {shared})
+        WHERE u.deleted_at IS NULL AND (%(all)s OR u.active AND EXISTS (SELECT 1 FROM repo_members m JOIN repos r ON r.id=m.repo_id WHERE m.user_id=u.id AND {shared}))
         ORDER BY u.kind DESC, u.active DESC, u.name""", all=everyone, ids=ids)
     ai = [u["id"] for u in out if is_ai(u)]
     stat = {r["assignee_id"]: r for r in db.named("""SELECT assignee_id, count(*) FILTER (WHERE status='queued' AND NOT submitted) AS waiting,

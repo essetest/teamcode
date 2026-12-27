@@ -354,6 +354,8 @@ def run_task(task: dict) -> None:
     agent = None
     try:
         member = members.get(task["assignee_id"]) if task.get("assignee_id") else None
+        if task.get("assignee_id") and not member:              # 다른 AI 가 대신 처리하지 않음
+            raise PermissionError("담당 AI 팀원이 삭제됨. 다른 팀원에게 다시 맡기기")
         if member and repo["id"] not in members.repo_ids(member):
             raise PermissionError(f"AI 팀원 {member['name']} 의 저장소 권한 없음")
         who = member or user                    # 외부 전송 기록과 하루 한도의 기준

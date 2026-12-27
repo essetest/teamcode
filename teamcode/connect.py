@@ -92,7 +92,7 @@ def _used(name: str) -> list[str]:
     out = ["메인 AI"] if db.row("SELECT 1 FROM model_versions WHERE provider=%s AND status IN ('active','canary')", name) else []
     out += ["노하우 AI"] if db.row("SELECT 1 FROM model_versions WHERE provider=%s AND knowhow AND status<>'retired'", name) else []
     out += [r["name"] for r in db.rows("""SELECT u.name FROM users u JOIN model_versions v ON v.name=u.model
-        WHERE u.kind='ai' AND u.runner<>'mcp' AND v.provider=%s ORDER BY u.name""", name)]
+        WHERE u.kind='ai' AND u.deleted_at IS NULL AND u.runner<>'mcp' AND v.provider=%s ORDER BY u.name""", name)]
     return out
 
 

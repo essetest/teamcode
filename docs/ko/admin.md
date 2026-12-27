@@ -9,7 +9,8 @@
 ```bash
 teamcode.sh admin user-add <이름> --role user
 teamcode.sh admin repo-grant <저장소> <이름1> <이름2>
-teamcode.sh admin user-off <이름>
+teamcode.sh admin user-off <이름>                       # 사용 중지. 되돌릴 수 있음
+teamcode.sh admin user-del <이름>                       # 삭제. 되돌릴 수 없음
 ```
 
 | 권한 | 가능 작업 |
@@ -20,6 +21,24 @@ teamcode.sh admin user-off <이름>
 | auditor | 조회 전용 |
 
 - API 키: 등록 시 1회만 표시. 분실 시 웹 화면 `팀원` → 이름 선택 → `접속 키 다시 발급`
+
+### 1.1 사용 중지와 삭제
+
+| 구분 | 사용 중지 | 삭제 |
+| --- | --- | --- |
+| 용도 | 휴직, 키 분실, 이상 동작 | 퇴사, 잘못 등록 |
+| 되돌리기 | 가능 (`다시 사용`) | 불가 |
+| 접속 | 바로 차단 | 바로 차단 |
+| 팀원 목록 | 남음 | 사라짐 |
+| 저장소 권한, 담당 구역, 메신저 연결 | 유지 | 제거 |
+| 작업 기록, 대화, 노하우 | 유지 | 유지. 이름을 `이름 #번호`로 표시 |
+| 같은 이름으로 다시 등록 | 불가 | 가능 |
+
+- 웹 화면 `팀원` → 이름 선택 → `팀원 삭제` (admin 권한). AI 팀원은 `중지` 옆의 `삭제`
+- 책임지는 AI 팀원이 있는 사람: 새 책임자에게 넘기거나 함께 삭제. 명령은 `--sponsor <새 책임자>` 또는 `--with-ai`. 새 책임자에게 권한이 없는 저장소는 AI 팀원도 사용 불가
+- 본인 계정과 마지막 관리자는 삭제 불가
+- 감사 기록에는 원래 이름 유지
+- 내장 Git 계정: TeamCode에서 만든 저장소의 권한만 30초 안에 제거. 계정 자체는 남으므로 Git 화면에서 관리자가 삭제
 
 ## 2. 저장소와 프로젝트
 
@@ -153,7 +172,7 @@ teamcode.sh admin ai-add <이름> --runner server --sponsor <책임자> --about 
 teamcode.sh admin ai-add <이름> --runner vscode --sponsor <책임자> --repos <저장소>
 teamcode.sh admin ai-add <이름> --runner mcp --provider <서비스> --model <모델 이름> --sponsor <책임자> --repos <저장소>
 teamcode.sh admin ai-list
-teamcode.sh admin ai-set <이름> off       # 중지. on 다시 사용, key 접속 키 재발급, edit 내용 변경
+teamcode.sh admin ai-set <이름> off       # 중지. on 다시 사용, key 접속 키 재발급, edit 내용 변경, delete 삭제
 ```
 
 - 책임자(사람) 1명 필수. 책임자가 권한을 가진 저장소만 지정 가능

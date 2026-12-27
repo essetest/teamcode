@@ -9,7 +9,8 @@ Open `Members` → `Add a person` in the web interface (admin role). Choose a na
 ```bash
 teamcode.sh admin user-add <name> --role user
 teamcode.sh admin repo-grant <repository> <name1> <name2>
-teamcode.sh admin user-off <name>
+teamcode.sh admin user-off <name>                       # suspend. Can be undone
+teamcode.sh admin user-del <name>                       # delete. Cannot be undone
 ```
 
 | Role | Can do |
@@ -20,6 +21,24 @@ teamcode.sh admin user-off <name>
 | auditor | Read only |
 
 An API key is shown only once, when you add the user. If it is lost, open `Members`, choose the person and reissue the key.
+
+### 1.1 Suspend or delete
+
+| | Suspend | Delete |
+| --- | --- | --- |
+| Use it for | Leave of absence, a lost key, unexpected behavior | People who left, entries added by mistake |
+| Undo | Yes (`Enable again`) | No |
+| Access | Blocked right away | Blocked right away |
+| Member list | Stays | Removed |
+| Repository access, module ownership, messenger links | Kept | Removed |
+| Task records, conversations, know-how | Kept | Kept. The name is shown as `name #number` |
+| Add the same name again | No | Yes |
+
+- In the web interface, open `Members`, choose the person and use `Delete member` (admin role). For an AI teammate, use `Delete` next to `Disable`
+- If the person is responsible for AI teammates, hand them over to someone else or delete them together. With the command, use `--sponsor <new responsible person>` or `--with-ai`. AI teammates cannot use repositories that the new responsible person cannot access
+- You cannot delete your own account or the last administrator
+- The audit log keeps the original name
+- Built-in Git account: only access to repositories created in TeamCode is removed, within 30 seconds. The account itself stays, so an administrator deletes it in the Git interface
 
 ## 2. Repositories and projects
 
@@ -153,7 +172,7 @@ teamcode.sh admin ai-add <name> --runner server --sponsor <person> --about "Owns
 teamcode.sh admin ai-add <name> --runner vscode --sponsor <person> --repos <repository>
 teamcode.sh admin ai-add <name> --runner mcp --provider <service> --model <model name> --sponsor <person> --repos <repository>
 teamcode.sh admin ai-list
-teamcode.sh admin ai-set <name> off       # stop. on: use again, key: reissue the key, edit: change details
+teamcode.sh admin ai-set <name> off       # stop. on: use again, key: reissue the key, edit: change details, delete: delete
 ```
 
 - Every AI teammate needs one responsible person (the sponsor), and can only access repositories that person can access

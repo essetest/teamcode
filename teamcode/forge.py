@@ -154,7 +154,9 @@ def account(actor: str, user: str, login: str) -> dict:
         raise ValueError("Git 계정 이름: 영문으로 시작, 영문·숫자·_- 만 사용, 2~39자")
     if u["git_login"]:
         raise ValueError(f"이미 연결된 Git 계정: {u['git_login']}")
-    if db.row("SELECT 1 FROM users WHERE lower(git_login)=lower(%s)", login):
+    if used := db.row("SELECT deleted_at FROM users WHERE lower(git_login)=lower(%s)", login):
+        if used["deleted_at"]:                  # 이전 사람이 비밀번호를 알고 있으므로 새 사람에게 연결하지 않음
+            raise ValueError(f"삭제한 팀원이 쓰던 Git 계정: {login}. 다른 이름 사용")
         raise ValueError(f"다른 팀원이 사용 중인 Git 계정: {login}")
     have = _api("GET", f"/users/{login}", ok=(404,))
     password = None

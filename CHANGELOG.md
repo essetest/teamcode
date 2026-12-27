@@ -4,6 +4,12 @@
 
 ## English
 
+### 0.3.0.5 (2026-12-28)
+
+- Added: administrators can delete people and AI teammates. Access is blocked right away, while task records, conversations and know-how are kept and shown under `name #number`. The same name can be added again
+- When you delete a person who is responsible for AI teammates, hand the AI teammates over to someone else or delete them together. You cannot delete your own account or the last administrator
+- Commands: `user-del <name>`, `ai-set <name> delete`
+
 ### 0.3.0.4 (2026-12-27)
 
 - Fixed: an instruction to the lead AI could be taken for a question and left out of the work. Every message now reaches the work, and the AI's classification only decides what is recorded in know-how
@@ -212,6 +218,12 @@ Security release. Upgrade from 0.1.1 is recommended.
 
 ## 日本語
 
+### 0.3.0.5 (2026-12-28)
+
+- 追加: 管理者が人と AI メンバーを削除できます。接続はすぐに遮断され、作業記録、会話、ノウハウは `名前 #番号` の表示で残ります。同じ名前で再登録できます
+- AI メンバーの責任者を削除するときは、AI メンバーを別の人に引き継ぐか、一緒に削除します。自分のアカウントと最後の管理者は削除できません
+- コマンド: `user-del <名前>`、`ai-set <名前> delete`
+
 ### 0.3.0.4 (2026-12-27)
 
 - 修正: 進行AIへの指示が質問と判定され、作業に渡らないことがありました。すべてのメッセージを作業に渡し、AIの判定はノウハウの記録だけに使います
@@ -419,6 +431,12 @@ Security release. Upgrade from 0.1.1 is recommended.
 - AI メンバー: サーバー、VS Code、MCP 経由
 
 ## 한국어
+
+### 0.3.0.5 (2026-12-28)
+
+- 추가: 관리자가 사람과 AI 팀원 삭제 가능. 접속은 바로 차단하고 작업 기록, 대화, 노하우는 `이름 #번호`로 유지. 같은 이름으로 다시 등록 가능
+- 책임지는 AI 팀원이 있는 사람을 삭제할 때는 AI 팀원을 다른 사람에게 넘기거나 함께 삭제. 본인 계정과 마지막 관리자는 삭제 불가
+- 명령: `user-del <이름>`, `ai-set <이름> delete`
 
 ### 0.3.0.4 (2026-12-27)
 

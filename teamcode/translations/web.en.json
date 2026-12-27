@@ -501,7 +501,6 @@
  "등록한 저장소 없음": "No repositories",
  "등록한 저장소 없음. 저장소 관리에서 먼저 등록하면 여기서 선택 가능": "No repositories. Add one in Repositories first, then choose it here",
  "묶음만 삭제. 저장소, 팀원, 노하우는 그대로 유지": "Removes only the group. Repositories, members and know-how are kept",
- "본인 계정의 권한, 중지, 접속 키는 다른 관리자가 변경": "Your own role, suspension and access key can be changed by another administrator",
  "사람 팀원 등록": "Add a person",
  "사용 중지": "Suspend",
  "사용할 저장소": "Repositories",
@@ -722,5 +721,15 @@
  "파일 목록 확인": "Listing files",
  "중단한 협업": "Stopped collaboration",
  "결정이 필요한 협업": "Collaborations to decide",
- "진행 {0} · 승인 {1} · 중단 {2}": "Active {0} · Approved {1} · Stopped {2}"
+ "진행 {0} · 승인 {1} · 중단 {2}": "Active {0} · Approved {1} · Stopped {2}",
+ "본인 계정의 권한, 중지, 삭제, 접속 키는 다른 관리자가 변경": "Another administrator must change your own role, suspension, deletion and access key",
+ "함께 삭제": "Delete together",
+ "{0} 에게 넘기기": "Hand over to {0}",
+ "팀원 삭제": "Delete member",
+ "퇴사하거나 잘못 등록한 팀원 정리. 되돌릴 수 없음. 작업 기록과 노하우는 유지되고, 기록의 이름 뒤에 번호 표시. 잠시 막으려면 사용 중지 선택": "For people who left or were added by mistake. This cannot be undone. Task records and know-how are kept, with a number after the name. To block access for a while, use Suspend",
+ "이 사람이 책임자인 AI 팀원: {0}": "AI teammates this person is responsible for: {0}",
+ "{0} 와 AI 팀원 {1} 삭제할까요? 되돌릴 수 없습니다.": "Delete {0} and the AI teammates {1}? This cannot be undone.",
+ "{0} 삭제할까요? 접속이 바로 차단되고 되돌릴 수 없습니다.": "Delete {0}? Access is blocked right away and this cannot be undone.",
+ "삭제할까요? 되돌릴 수 없습니다. 끝나지 않은 작업은 실패로 정리되고, 작업 기록과 노하우는 유지됩니다.": "Delete? This cannot be undone. Unfinished tasks are closed as failed. Task records and know-how are kept.",
+ "{0} 삭제할까요? 되돌릴 수 없습니다. 책임지던 AI 팀원 {1} 의 새 책임자: {2}": "Delete {0}? This cannot be undone. AI teammates {1} move to a new responsible person: {2}"
 }

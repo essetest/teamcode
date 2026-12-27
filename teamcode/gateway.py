@@ -941,7 +941,7 @@ class MemberIn(BaseModel):
 
 
 class MemberEdit(BaseModel):
-    action: Literal["on", "off", "key", "edit"]
+    action: Literal["on", "off", "key", "edit", "delete"]
     model: str | None = Field(None, max_length=100)
     about: str | None = Field(None, max_length=2000)
     repos: list[str] | None = None
@@ -1005,9 +1005,11 @@ class PersonIn(BaseModel):
 
 
 class PersonEdit(BaseModel):
-    action: Literal["on", "off", "key", "edit"]
+    action: Literal["on", "off", "key", "edit", "delete"]
     role: Literal["user", "reviewer", "admin", "auditor"] | None = None
     repos: list[str] | None = Field(None, max_length=200)
+    sponsor: str | None = Field(None, max_length=100)       # delete: 맡은 AI 팀원의 새 책임자
+    with_ai: bool = False                                   # delete: 맡은 AI 팀원도 함께 삭제
 
 
 @app.post("/api/people", status_code=201)
@@ -1017,7 +1019,7 @@ def add_person(b: PersonIn, u: dict = Depends(need("admin"))):
 
 @app.post("/api/people/{mid}")
 def edit_person(mid: int, b: PersonEdit, u: dict = Depends(need("admin"))):
-    return _guard(members.change_person, u["name"], mid, b.action, b.role, b.repos)
+    return _guard(members.change_person, u["name"], mid, b.action, b.role, b.repos, b.sponsor, b.with_ai)
 
 
 # ── 팀 대화 ────────────────────────────────────────────

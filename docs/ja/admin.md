@@ -9,7 +9,8 @@ Web 画面の `メンバー` → `人のメンバーを登録`（admin 権限）
 ```bash
 teamcode.sh admin user-add <名前> --role user
 teamcode.sh admin repo-grant <リポジトリ> <名前1> <名前2>
-teamcode.sh admin user-off <名前>
+teamcode.sh admin user-off <名前>                       # 利用停止。元に戻せます
+teamcode.sh admin user-del <名前>                       # 削除。元に戻せません
 ```
 
 | 権限 | できること |
@@ -20,6 +21,24 @@ teamcode.sh admin user-off <名前>
 | auditor | 閲覧のみ |
 
 API キーは登録時に 1 回だけ表示されます。紛失した場合は、Web 画面の `メンバー` で名前を選び、キーを再発行してください。
+
+### 1.1 利用停止と削除
+
+| 区分 | 利用停止 | 削除 |
+| --- | --- | --- |
+| 用途 | 休職、キーの紛失、異常な動作 | 退職、誤った登録 |
+| 元に戻す | 可能（`再開`） | 不可 |
+| 接続 | すぐに遮断 | すぐに遮断 |
+| メンバー一覧 | 残る | 消える |
+| リポジトリの権限、担当モジュール、メッセンジャー連携 | 維持 | 解除 |
+| 作業記録、会話、ノウハウ | 維持 | 維持。名前は `名前 #番号` と表示 |
+| 同じ名前での再登録 | 不可 | 可能 |
+
+- Web 画面の `メンバー` で名前を選び、`メンバーの削除` を使います（admin 権限）。AI メンバーは `停止` の横の `削除` です
+- AI メンバーの責任者を削除するときは、新しい責任者に引き継ぐか、一緒に削除します。コマンドでは `--sponsor <新しい責任者>` または `--with-ai` を指定します。新しい責任者に権限がないリポジトリは、AI メンバーも使えません
+- 自分のアカウントと最後の管理者は削除できません
+- 監査記録には元の名前が残ります
+- 内蔵 Git アカウント: TeamCode で作成したリポジトリの権限だけを 30 秒以内に解除します。アカウント自体は残るため、管理者が Git 画面で削除してください
 
 ## 2. リポジトリとプロジェクト
 
@@ -153,7 +172,7 @@ teamcode.sh admin ai-add <名前> --runner server --sponsor <責任者> --about 
 teamcode.sh admin ai-add <名前> --runner vscode --sponsor <責任者> --repos <リポジトリ>
 teamcode.sh admin ai-add <名前> --runner mcp --provider <サービス> --model <モデル名> --sponsor <責任者> --repos <リポジトリ>
 teamcode.sh admin ai-list
-teamcode.sh admin ai-set <名前> off       # 停止。on は再開、key はアクセスキーの再発行、edit は内容の変更
+teamcode.sh admin ai-set <名前> off       # 停止。on は再開、key はアクセスキーの再発行、edit は内容の変更、delete は削除
 ```
 
 - 責任者（人）が 1 人必要です。責任者が権限を持つリポジトリだけを指定できます

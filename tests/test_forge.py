@@ -210,6 +210,15 @@ def test_accounts(forge_env, capsys):
     n = len(g["calls"])
     forge.sync()                                                           # 바뀐 것이 없으면 저장소를 다시 확인하지 않음
     assert not [c for c in g["calls"][n:] if "collaborators" in c[1]]
+    call(e, "POST", f"/api/manage/repos/{name}", {"users": [adm, dev]})
+    uid = db.row("SELECT id FROM users WHERE name=%s", dev)["id"]
+    call(e, "POST", f"/api/people/{uid}", {"action": "delete", "with_ai": True})                      # 삭제한 사람의 Git 권한도 제거
+    forge.sync()
+    assert g["team"][name] == {login: "write", "outsider": "write"}
+    call(e, "POST", "/api/people", {"name": dev}, code=201)                 # 같은 이름의 새 사람에게 이전 계정이 연결되지 않음
+    forge.sync()
+    assert dev not in call(e, "GET", "/api/manage/repos")["logins"]
+    assert "삭제한 팀원" in call(e, "POST", WHO, {"user": dev, "login": dev}, code=409)["detail"]
     assert not any(r["password"] in str(x) for x in db.rows("SELECT * FROM audit_logs ORDER BY id DESC LIMIT 50"))
 
 

@@ -7,6 +7,7 @@ import subprocess
 import uuid
 from pathlib import Path
 
+import psycopg
 import pytest
 
 if os.environ.get("TEAMCODE_TEST") != "1":
@@ -513,3 +514,68 @@ def test_off_with_sponsor_and_rollback(env, capsys):
     tid = assign(env, b)
     admin.ai_off_all(None)
     assert not db.row("SELECT 1 FROM users WHERE kind='ai' AND active") and db.row("SELECT status FROM tasks WHERE id=%s", tid)["status"] == "failed"
+
+
+def test_delete(env):
+    """삭제: 접속·목록·권한에서 제거, 기록과 노하우는 유지, 같은 이름으로 다시 등록 가능."""
+    adm, tag, demo = env["h"]["adm"], env["tag"], env["demo"]
+    m = member(env, "mcp")
+    tid = assign(env, m)
+    mid = db.row("INSERT INTO memories(repo_id,title,content,author,author_kind,tsv) VALUES (%s,'t','c',%s,'ai','') RETURNING id", demo["id"], m["name"])["id"]
+    post(env["h"]["dev"], f"/api/members/{m['id']}", {"action": "delete"}, 403)                      # 책임자는 중지만 가능
+    kept = post(adm, f"/api/members/{m['id']}", {"action": "delete"})["kept"]
+    assert kept == f"{m['name']} #{m['id']}"
+    get(m["h"], "/api/me", 401)
+    assert m["name"] not in str(get(adm, "/api/members")) and kept not in str(get(adm, "/api/members"))
+    t = get(env["h"]["dev"], f"/api/tasks/{tid}")
+    assert t["status"] == "failed" and t["assignee"] == kept and "삭제" in t["error"]
+    assert db.row("SELECT author FROM memories WHERE id=%s", mid)["author"] == kept
+    for action in ("delete", "on", "key"):
+        post(adm, f"/api/members/{m['id']}", {"action": action}, 404)
+    again = post(adm, "/api/members", {"name": m["name"], "runner": "server", "sponsor": f"dev-{tag}", "repos": [demo["name"]]}, 201)
+    now = next(x for x in get(adm, "/api/members") if x["name"] == m["name"])
+    assert now["id"] == again["id"] and now["made"] == 0 and not any(now["tasks"].values())
+    with pytest.raises(psycopg.errors.CheckViolation):                                               # 이전 판으로 되돌려도 다시 켤 수 없음
+        db.run("UPDATE users SET active=true WHERE id=%s", m["id"])
+
+
+def test_delete_person(env):
+    adm, tag, demo = env["h"]["adm"], env["tag"], env["demo"]
+
+    def person(name, role="user"):
+        r = post(adm, "/api/people", {"name": f"{name}-{tag}", "role": role, "repos": [demo["name"]]}, 201)
+        return {**r, "h": key(r["key"])}
+    a, b = person("lee"), person("park", "admin")
+    me = next(x["id"] for x in get(adm, "/api/members") if x["name"] == f"adm-{tag}")
+    post(adm, f"/api/people/{me}", {"action": "delete"}, 409)                                        # 본인
+    post(a["h"], f"/api/people/{b['id']}", {"action": "delete"}, 403)
+    ai = member(env, "vscode", sponsor="lee")
+    r = http.post(f"/api/people/{a['id']}", headers=adm, json={"action": "delete"})                  # 맡은 AI 의 처리 방법 필요
+    assert r.status_code == 409 and ai["name"] in r.text
+    post(adm, f"/api/people/{a['id']}", {"action": "delete", "sponsor": a["name"]}, 409)             # 삭제할 사람에게 넘길 수 없음
+    get(a["h"], "/api/me")                                                                           # 거절되면 아무것도 바뀌지 않음
+    get(ai["h"], "/api/me")
+    out = post(adm, f"/api/people/{a['id']}", {"action": "delete", "sponsor": b["name"]})
+    assert out["moved"] == [ai["name"]] and out["ai"] == []
+    get(a["h"], "/api/me", 401)
+    assert get(ai["h"], "/api/me")["sponsor"] == b["name"]
+    assert not db.row("SELECT 1 FROM repo_members WHERE user_id=%s", a["id"])
+    post(adm, f"/api/people/{a['id']}", {"action": "on"}, 404)
+    out = post(adm, f"/api/people/{b['id']}", {"action": "delete", "with_ai": True})
+    assert out["ai"] == [ai["name"]]
+    get(ai["h"], "/api/me", 401)
+    get(b["h"], "/api/me", 401)
+    assert person("lee")["id"] != a["id"]
+    assert db.row("SELECT detail FROM audit_logs WHERE action='user.delete' AND target=%s", b["name"])["detail"]["ai"] == [ai["name"]]
+
+
+def test_delete_last_admin(env):
+    """명령으로도 마지막 관리자는 삭제 불가."""
+    admins = [r["id"] for r in db.rows("SELECT id FROM users WHERE kind='human' AND role='admin' AND active")]
+    one = next(x for x in get(env["h"]["adm"], "/api/members") if x["name"] == f"adm-{env['tag']}")
+    db.run("UPDATE users SET active=false WHERE id = ANY(%s) AND id<>%s", admins, one["id"])
+    try:
+        with pytest.raises(ValueError, match="마지막 관리자"):
+            members.change_person("admin-cli", one["id"], "delete", with_ai=True)
+    finally:
+        db.run("UPDATE users SET active=true WHERE id = ANY(%s)", admins)
