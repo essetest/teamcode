@@ -81,7 +81,7 @@ sudo deploy/teamcode.sh setup --access direct --name teamcode.example.com --allo
 | Document | Contents |
 | --- | --- |
 | [Installation](docs/en/install.md) | PC, Mac, server and offline installation, connection modes, models, upgrades, backups |
-| [Usage](docs/en/usage.md) | VS Code, web interface, assigning work, know-how, messengers |
+| [Usage](docs/en/usage.md) | VS Code, web interface, assigning work, collaboration between AIs, know-how, messengers |
 | [Administration](docs/en/admin.md) | Users, repositories, AI teammates, rules, measuring the effect, changing models, troubleshooting |
 | [Development](docs/en/development.md) | Source layout, development setup, tests, adding features |
 | [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) | |
@@ -93,6 +93,7 @@ TeamCode is an early version (0.x). Test it yourself before relying on it in pro
 - AI prompts are written in Korean. The AI answers in the language you choose
 - Automatic verification on the server supports Java with Maven only. Chat work in VS Code has no language restriction
 - The connection to Ollama was tested with a small model on a CPU
+- Collaboration was tested only on small examples with local models. Collaboration with external AIs and collaboration on a Mac are untested. Automatic verification has missed a defect, so read the code before you approve the final result
 - LM Studio, vLLM, OpenRouter, OpenAI, Anthropic, Gemini, Telegram, Slack, Mattermost, Claude Code and Codex have been tested against mock servers or the protocol only, not the real services
 - The effect of know-how has been confirmed only on a small sample repository. Use the [measurement tools](docs/en/admin.md#6-measuring-the-effect) to check it on your own work
 - Secure Coding advice only finds weaknesses that rules can detect. It does not replace an official assessment or human review

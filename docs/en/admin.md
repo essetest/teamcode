@@ -25,11 +25,11 @@ An API key is shown only once, when you add the user. If it is lost, open `Membe
 
 ### 2.1 Register in the web interface
 
-Open `Repositories` → `Add repository` in the web interface (admin role). If there is no repository yet, `New task` shows the same button.
+Open `Repositories` → `Add repository` in the web interface (admin role). If there is no repository yet, `New collaboration` and `New task` show the same button.
 
 1. Choose where the repository is, enter its address and sign-in details, and select `Check connection`
 2. Choose the name, base branch, JDK, project and the people who can use it, then select `Register`
-3. The server downloads the source, indexes it and collects Maven dependencies. After that you can choose it in `New task`
+3. The server downloads the source, indexes it and collects Maven dependencies. After that you can choose it in `New collaboration` and `New task`
 
 | Where it is | What you enter |
 | --- | --- |
@@ -214,6 +214,8 @@ Only AIs that run on the server can join a `New collaboration`: the server AI (m
 3. For an external AI, the repository's project must allow external sending
 
 - Claude Code or Codex with only a subscription, and teammates that work in VS Code, cannot join
+- Choose the most capable model as the lead AI. In our tests a small model (Gemma 4 E4B) could not finish the merge step, and Qwen4-35B could
+- Time needed: 7 to 81 minutes per collaboration in tests on small examples with local models. It depends heavily on the speed of the model
 - Describe what each teammate is good at in its role. The lead AI uses this when it assigns parts
 - Steps that run at the same time: `sandbox.concurrency` (default 4). Model calls: `agent.llm_concurrency` (default 3). With one local GPU, running in parallel may not save much time
 - To change defaults, use `collab` in `config/site.yaml`

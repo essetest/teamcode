@@ -540,6 +540,8 @@ teamcode.sh rollback --restore-db         # also restore the database from just 
 - On Windows, copy `scripts/windows` to the Windows side again. `settings.local.ps1` stays as it is
 - Right after upgrading from 0.1.5 or earlier, run `teamcode.sh up` once. It creates the encryption key for AI service keys
 - Before going back to 0.1.5 or earlier, run `teamcode.sh ai use main local`. Older versions cannot use connections registered in the menus
+- When you upgrade from 0.2.1.6 or earlier, three database tables for collaboration are added automatically. No other setting is needed
+- When you upgrade from 0.2.1.5 or earlier, the verification images must be built again. `scripts/pc-setup.sh` and bundles made with `--build` include this
 - Rolling back to a version older than 0.1.0 turns off the AI teammates' access keys automatically
 
 ## 9. Back up and restore

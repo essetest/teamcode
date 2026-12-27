@@ -122,7 +122,7 @@ You need to open a repository that is registered on the server. The members are 
 
 | Menu | Purpose |
 | --- | --- |
-| Home | Main AI status, tasks to review, know-how to check, recent tasks |
+| Home | Main AI status, tasks to review, collaborations that need a decision, know-how to check, recent tasks |
 | `New collaboration`, `Collaboration` | Several AIs build one goal in parts. Approve the plan and the final result |
 | `Tasks` | Give work to one AI with `New task`, see verification results, approve or reject |
 | `Ask` | Questions answered from the registered repositories |
@@ -250,7 +250,7 @@ People and AI teammates take on work in the same repositories and share the know
 | Assign from | How | Review in |
 | --- | --- | --- |
 | VS Code | Team list → `Assign to AI Teammate` | VS Code |
-| Web interface | `New task` → choose the assignee | Web interface |
+| Web interface | `Tasks` → `New task` → choose the assignee. To split work between several AIs, use `New collaboration` | Web interface |
 | Command line | `teamcode submit --to <name>` | Web interface |
 | Messenger | `assign <repository> @<name> <instruction>` | Web interface or VS Code |
 

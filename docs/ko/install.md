@@ -539,6 +539,8 @@ teamcode.sh rollback --restore-db       # DB도 업그레이드 직전으로 교
 - Windows: `scripts/windows`를 Windows 쪽 폴더에 다시 복사. `settings.local.ps1`은 그대로 유지
 - 0.1.5 이하에서 올린 직후: `teamcode.sh up` 1회 실행. AI 서비스 키 보관용 암호화 키 생성
 - 0.1.5 이하로 되돌리기 전: `teamcode.sh ai use main local`. 화면에서 등록한 AI 연결은 이전 버전에서 사용 불가
+- 0.2.1.6 이하에서 올린 경우: 협업용 DB 테이블 3개 자동 추가. 별도 설정 불필요
+- 0.2.1.5 이하에서 올린 경우: 검증 이미지도 다시 생성. `scripts/pc-setup.sh`와 `--build`로 만든 묶음은 자동 포함
 - 0.1.0보다 낮은 버전으로 되돌리면 AI 팀원의 접속 키 자동 중지
 
 ## 9. 백업과 복구

@@ -81,7 +81,7 @@ sudo deploy/teamcode.sh setup --access direct --name teamcode.example.com --allo
 | ドキュメント | 内容 |
 | --- | --- |
 | [インストール](docs/ja/install.md) | PC、Mac、サーバー、閉域網へのインストール、接続方式、モデル、アップグレード、バックアップ |
-| [使い方](docs/ja/usage.md) | VS Code、Web 画面、作業の依頼、ノウハウ、メッセンジャー |
+| [使い方](docs/ja/usage.md) | VS Code、Web 画面、作業の依頼、複数の AI による協業、ノウハウ、メッセンジャー |
 | [管理](docs/ja/admin.md) | ユーザー、リポジトリ、AI メンバー、ルール、効果測定、モデル交換、障害対応 |
 | [開発](docs/ja/development.md) | ソース構成、開発環境、テスト、機能追加 |
 | [変更履歴](CHANGELOG.md) · [貢献方法](CONTRIBUTING.md) · [セキュリティ](SECURITY.md) | |
@@ -93,6 +93,7 @@ sudo deploy/teamcode.sh setup --access direct --name teamcode.example.com --allo
 - AI への指示文は韓国語です。回答は選んだ言語で書かれます
 - サーバーの自動検証は Maven を使う Java のみに対応しています。VS Code のチャット作業には言語の制限がありません
 - Ollama との接続は、CPU 上の小さなモデルでテストしました
+- 協業は、小さなサンプルとローカルモデルだけでテストしました。外部 AI が参加する協業と、Mac での協業は未テストです。自動検証が不具合を見逃したことがあるため、最終承認の前にコードを確認してください
 - LM Studio、vLLM、OpenRouter、OpenAI、Anthropic、Gemini、Telegram、Slack、Mattermost、Claude Code、Codex は、モックサーバーまたは接続仕様でのみテストしています。実際のサービスでは未確認です
 - ノウハウの効果は小さなサンプルリポジトリでのみ確認しています。実際の業務での効果は[測定機能](docs/ja/admin.md#6-効果の測定)で確認してください
 - セキュアコーディングの助言は、ルールで見つけられる弱点だけを確認します。公式のセキュリティ診断や人のレビューの代わりにはなりません
