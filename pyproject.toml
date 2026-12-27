@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "teamcode"
-version = "0.3.0.3"          # 매뉴얼과 같은 번호 사용
+version = "0.3.0.4"          # 매뉴얼과 같은 번호 사용
 requires-python = ">=3.12"
 description = "Keeps a development team's know-how, even when the AI model changes"
 license = "Apache-2.0"

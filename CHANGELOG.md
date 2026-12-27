@@ -4,6 +4,12 @@
 
 ## English
 
+### 0.3.0.4 (2026-12-27)
+
+- Fixed: an instruction to the lead AI could be taken for a question and left out of the work. Every message now reaches the work, and the AI's classification only decides what is recorded in know-how
+- Fixed: questions were recorded in know-how when the model left out the classification
+- AI answers now use the list of files that are actually saved, so an AI does not claim files it has not written
+
 ### 0.3.0.3 (2026-12-27)
 
 - Fixed: messages to everyone or to one part got no visible answer. Each AI that receives a message now answers in the conversation right away, even while it is working or after its part is finished
@@ -206,6 +212,12 @@ Security release. Upgrade from 0.1.1 is recommended.
 
 ## 日本語
 
+### 0.3.0.4 (2026-12-27)
+
+- 修正: 進行AIへの指示が質問と判定され、作業に渡らないことがありました。すべてのメッセージを作業に渡し、AIの判定はノウハウの記録だけに使います
+- 修正: モデルが判定を省略すると、質問がノウハウに記録されていました
+- AIは実際に保存されたファイルの一覧をもとに答えます。作成していないファイルを作成したと答えることを防ぎます
+
 ### 0.3.0.3 (2026-12-27)
 
 - 修正: 全員または特定のパートに送ったメッセージへの返答が表示されませんでした。受け取ったAIは、作業中でもパートの完了後でも、すぐに会話で返答します
@@ -407,6 +419,12 @@ Security release. Upgrade from 0.1.1 is recommended.
 - AI メンバー: サーバー、VS Code、MCP 経由
 
 ## 한국어
+
+### 0.3.0.4 (2026-12-27)
+
+- 수정: 진행 AI에게 보낸 지시가 질문으로 분류되면 작업에서 빠지던 문제. 모든 글을 작업에 전달하고, AI의 분류는 노하우 기록에만 사용
+- 수정: 모델이 분류를 빠뜨리면 질문이 노하우에 기록되던 문제
+- AI가 실제로 저장된 파일 목록을 보고 답함. 만들지 않은 파일을 만들었다고 답하는 것을 방지
 
 ### 0.3.0.3 (2026-12-27)
 

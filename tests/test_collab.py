@@ -257,15 +257,17 @@ def test_pause_and_talk(room):
     assert c["paused"] and c["parts"][0]["diff"] and any("경계값 시험을 꼭 넣기" in m["content"] and m["role"] == "user" for m in step[-1])
     said = lambda: [(m["kind"], m["part"], m["name"], m["text"]) for m in r.get()["msgs"]]               # noqa: E731
     assert ("answer", 1, f"ai1-{r.tag}", "확인했습니다. 작업에 반영하겠습니다.") in said()                    # 부분에 보낸 글은 담당 AI 가 바로 답함
-    r.call("POST", f"/{r.id}/say", text="다들 수고했어요")                       # 모두에게: 부분마다 답함. 인사는 작업 자료에서 제외
+    r.call("POST", f"/{r.id}/say", text="다들 수고했어요")                       # 모두에게: 부분마다 답함. 인사는 작업에는 전달하고 노하우에서만 제외
     assert {(p, n) for k, p, n, x in said() if k == "answer" and "고맙습니다" in x} == {(1, f"ai1-{r.tag}"), (2, f"ai2-{r.tag}")}
-    assert ("question", None, r.get()["user"], "다들 수고했어요") in said() and "수고했어요" not in collab.brief(collab.get(r.id)) and "경계값 시험" in collab.brief(collab.get(r.id))
+    assert ("question", None, r.get()["user"], "다들 수고했어요") in said() and all(x in collab.brief(collab.get(r.id)) for x in ("수고했어요", "경계값 시험"))
+    kept = collab.overview(collab.get(r.id), True)["text"]
+    assert "수고했어요" not in kept and "경계값 시험" in kept
     r.work()                                                                  # 멈춘 동안 대기 중이던 부분 2 도 시작하지 않음
     assert all(p["status"] != "done" for p in r.get()["parts"]) and not worker.claim()
     r.call("POST", f"/{r.id}/say", text="약속을 바꿔 주세요", to=0)            # 진행 AI 의 답변
     assert r.get()["msgs"][-1]["kind"] == "decision" and r.get()["msgs"][-1]["name"] == i18n.tr("서버 AI")
     said = next(m[1]["content"] for m in reversed(r.asked) if "약속을 바꿔 주세요" in m[1]["content"])
-    assert "협업 단계: 부분별 작성 중 (잠시 멈춤)\n- 부분 1." in said and "검증 완료" not in said       # 실제 진행 상태를 함께 전달
+    assert "협업 단계: 부분별 작성 중 (잠시 멈춤)\n- 부분 1." in said and "통합 시험의 저장된 파일: 아직 없음" in said and "검증 완료" not in said       # 실제 진행 상태를 함께 전달
     r.before = None
     r.call("POST", f"/{r.id}/set", action="resume")
     c = r.work()
@@ -357,3 +359,10 @@ def test_watch_cancels_request(monkeypatch):
     with pytest.raises(collab.Halt):
         llm.chat([], {"provider": "x"}, watch=halt)
     assert closed == [1]
+
+
+def test_told():
+    """모델이 지시 여부를 빠뜨리거나 잘못된 형식으로 주면 물음표로 판단."""
+    assert collab._told({"instruction": True}, "왜?") and not collab._told({"instruction": False}, "수고했어요")
+    for got in ({}, {"instruction": None}, {"instruction": "false"}):
+        assert not collab._told(got, "잘되고 있는 건가요? ") and collab._told(got, "새 파일에만 작성")
