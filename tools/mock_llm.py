@@ -103,6 +103,191 @@ def client_reply(messages: list[dict]) -> dict:
     return {"role": "assistant", "content": f"{seen}**정리**: 할인 기준은 `{SRC}:6` 에 있습니다.\n{results}"}
 
 
+# ── 협업방 시험용: 재고 예약 기능을 두 부분으로 나눠 작성 ──
+# 목표에 '합친 뒤 실패' 가 있으면 부분 2 가 경계값을 틀리게 만들어 통합 시험에서 되돌아옴
+_M, _T = "src/main/java/com/example/stock", "src/test/java/com/example/stock"
+STOCK = """package com.example.stock;
+
+/** 재고 저장소의 공통 약속. */
+public interface StockStore {
+    /** 남은 수량. 모르는 품목은 0. */
+    int available(String sku);
+
+    /** 수량 차감. 부족하면 IllegalStateException. */
+    void take(String sku, int quantity);
+}
+"""
+MEMORY = """package com.example.stock.memory;
+
+import com.example.stock.StockStore;
+import java.util.HashMap;
+import java.util.Map;
+
+public final class MemoryStock implements StockStore {
+    private final Map<String, Integer> left = new HashMap<>();
+
+    public void add(String sku, int quantity) {
+        left.merge(sku, quantity, Integer::sum);
+    }
+
+    @Override
+    public int available(String sku) {
+        return left.getOrDefault(sku, 0);
+    }
+
+    @Override
+    public void take(String sku, int quantity) {
+        if (available(sku) < quantity) {
+            throw new IllegalStateException("재고 부족");
+        }
+        left.merge(sku, -quantity, Integer::sum);
+    }
+}
+"""
+MEMORY_TEST = """package com.example.stock.memory;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import org.junit.jupiter.api.Test;
+
+class MemoryStockTest {
+    @Test
+    void takes() {
+        MemoryStock s = new MemoryStock();
+        s.add("A", 5);
+        s.take("A", 3);
+        assertEquals(2, s.available("A"));
+        assertEquals(0, s.available("B"));
+        assertThrows(IllegalStateException.class, () -> s.take("A", 3));
+    }
+}
+"""
+RESERVE = """package com.example.stock.reserve;
+
+import com.example.stock.StockStore;
+
+public final class Reservation {
+    private final StockStore stock;
+
+    public Reservation(StockStore stock) {
+        this.stock = stock;
+    }
+
+    /** 남은 수량 안이면 차감하고 true. */
+    public boolean reserve(String sku, int quantity) {
+        if (stock.available(sku) >= quantity) {
+            stock.take(sku, quantity);
+            return true;
+        }
+        return false;
+    }
+}
+"""
+RESERVE_TEST = """package com.example.stock.reserve;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import com.example.stock.StockStore;
+import org.junit.jupiter.api.Test;
+
+class ReservationTest {
+    private int left = 5;
+    private final StockStore fake = new StockStore() {
+        @Override
+        public int available(String sku) {
+            return left;
+        }
+
+        @Override
+        public void take(String sku, int quantity) {
+            left -= quantity;
+        }
+    };
+
+    @Test
+    void reserves() {
+        assertTrue(new Reservation(fake).reserve("A", 3));
+        assertEquals(2, left);
+        assertFalse(new Reservation(fake).reserve("A", 9));
+    }
+}
+"""
+CROSS = """package com.example.stock;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import com.example.stock.memory.MemoryStock;
+import com.example.stock.reserve.Reservation;
+import org.junit.jupiter.api.Test;
+
+class ReserveWithStockTest {
+    @Test
+    void reservesEverythingLeft() {
+        MemoryStock s = new MemoryStock();
+        s.add("A", 5);
+        assertTrue(new Reservation(s).reserve("A", 5));
+        assertEquals(0, s.available("A"));
+        assertFalse(new Reservation(s).reserve("A", 1));
+    }
+}
+"""
+
+
+def collab_plan(names: list[str]) -> dict:
+    return {"summary": "재고 저장과 예약 처리를 나누고, 두 부분이 함께 쓰는 재고 인터페이스를 먼저 정합니다.",
+            "contract": {"note": "StockStore: 남은 수량 조회(available), 차감(take)", "files": [f"{_M}/StockStore.java"]},
+            "parts": [{"title": "재고 저장", "goal": "StockStore 를 메모리에 구현한 MemoryStock 작성. 부족하면 IllegalStateException", "scope": [f"{_M}/memory/", f"{_T}/memory/"], "member": names[0]},
+                      {"title": "예약 처리", "goal": "Reservation.reserve 작성. 남은 수량까지는 예약 성공, 넘으면 false", "scope": [f"{_M}/reserve/", f"{_T}/reserve/"], "member": names[-1]}],
+            "tests": ["남은 수량 전부를 예약하면 성공하고 재고가 0이 되는지"]}
+
+
+def collab_calls(messages: list[dict]) -> list[tuple[str, dict]] | None:
+    """협업 단계별로 호출할 도구. 협업이 아니면 None."""
+    text = messages[1]["content"]
+    if "작업 유형: 나눠서 만들 계획" in text:
+        names = re.findall(r"^- (\S+?) \(모델|^- (서버 AI) \(모델", text, re.M)
+        return [("list_files", {}), ("submit_plan", collab_plan([a or b for a, b in names]))]
+    if "작업 유형: 공통 약속 작성" in text:
+        pom = re.search(r"<기본구성>\n(.*?)</기본구성>", text, re.S)
+        extra = STOCK.replace("    /** 수량 차감", "    /** 예약 가능 여부. */\n    default boolean enough(String sku, int quantity) {\n        return available(sku) >= quantity;\n    }\n\n    /** 수량 차감")
+        return [*([("write_file", {"path": "pom.xml", "content": pom[1]})] if pom else []),
+                ("write_file", {"path": f"{_M}/StockStore.java", "content": extra if "아래처럼 바꿉니다" in text else STOCK}), ("run_build", {}), ("finish", {"summary": "재고 인터페이스 StockStore 작성"})]
+    if "작업 유형: 합친 코드의 통합 시험" in text:
+        return [("write_file", {"path": f"{_T}/ReserveWithStockTest.java", "content": CROSS}), ("run_tests", {}), ("finish", {"summary": "남은 수량 전부를 예약하는 통합 시험 추가"})]
+    if "작업 유형: 나눠서 만들기의 한 부분" not in text:
+        return None
+    if "당신의 담당: 부분 1." in text:
+        return [("write_file", {"path": f"{_M}/memory/MemoryStock.java", "content": MEMORY}), ("write_file", {"path": f"{_T}/memory/MemoryStockTest.java", "content": MEMORY_TEST}),
+                ("run_tests", {}), ("finish", {"summary": "메모리 재고 저장과 부족 오류 처리 작성"})]
+    code = RESERVE.replace(">= quantity", "> quantity") if "합친 뒤 실패" in text and "고쳐야 할 내용" not in text else RESERVE
+    return [("ask_lead", {"question": "남은 수량과 같은 수량의 예약은 성공인가요?"}), ("write_file", {"path": f"{_M}/StockStore.java", "content": "범위 밖"}),
+            ("write_file", {"path": f"{_M}/reserve/Reservation.java", "content": code}), ("write_file", {"path": f"{_T}/reserve/ReservationTest.java", "content": RESERVE_TEST}),
+            ("run_tests", {}), ("finish", {"summary": "예약 처리 작성. 남은 수량까지 예약 성공"})]
+
+
+def collab_reply(messages: list[dict]) -> dict | None:
+    """협업 요청이면 답변. 아니면 None."""
+    system = str(messages[0]["content"])
+    if "협업의 진행 담당. 아래 요청" in system:
+        change = "공통 약속 변경 요청]" in messages[-1]["content"] or "약속을 바꿔" in messages[-1]["content"].rsplit("[", 1)[-1]
+        got = {"verdict": "change", "text": "예약 가능 여부를 공통 약속에 추가합니다.", "change": "StockStore 에 enough(sku, quantity) 추가"} if change else \
+            {"verdict": "answer", "text": "성공입니다. 남은 수량까지 예약할 수 있고, 넘을 때만 실패로 처리하세요."}
+        return {"role": "assistant", "content": "```json\n" + json.dumps(got, ensure_ascii=False) + "\n```"}
+    if "고쳐야 할 부분 1개를 찾는" in system:
+        return {"role": "assistant", "content": json.dumps({"part": 2, "text": "남은 수량과 같은 예약이 실패함"}, ensure_ascii=False)}
+    if "여러 AI 가 함께 개발한 기록에서" in system:
+        rows = re.findall(r"^\[(\d+)\] ([^:]+): (.*)$", messages[-1]["content"], re.M)
+        out = [{"kind": "해결" if "실패" in t else "결정", "title": ("합친 뒤 실패한 원인: " if "실패해" in t else "정한 기준: ") + t[:60], "text": t[:300], "from": [int(n)]}
+               for n, w, t in rows if "남은 수량" in t and int(n) > 2 and "인가요" not in t][:3]
+        return {"role": "assistant", "content": json.dumps(out, ensure_ascii=False)}
+    if len(messages) < 2 or not (plan := collab_calls(messages)):
+        return None
+    last = max(i for i, m in enumerate(messages) if m["role"] == "user")
+    k = min(sum(m["role"] == "tool" for m in messages[last + 1:]), len(plan) - 1)
+    name, args = plan[k]
+    return {"role": "assistant", "content": "", "tool_calls": [{"id": f"c{last}-{k}", "type": "function", "function": {"name": name, "arguments": json.dumps(args, ensure_ascii=False)}}]}
+
+
 @app.get("/health")
 def health():
     return {"status": "ok"}
@@ -137,6 +322,8 @@ async def chat(req: Request):
     b = await req.json()
     if _report(b):
         msg = {"role": "assistant", "content": "", "tool_calls": [{"id": "r1", "type": "function", "function": REPORT}]}
+    elif got := collab_reply(b["messages"]):
+        msg = got
     elif any(t["function"]["name"] == "search_knowledge" for t in b.get("tools") or []):
         msg = client_reply(b["messages"])
     elif "교훈을 뽑는" in str(b["messages"][0]["content"]):

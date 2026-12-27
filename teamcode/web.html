@@ -31,6 +31,7 @@ button.item:hover{background:var(--hover)}.item[aria-current=true]{background:va
 .item[aria-current=true] small{color:inherit}small{color:var(--sub);font-size:12px}
 .item b::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8px;vertical-align:1px;background:var(--dot,transparent)}.item b:not([class])::before{display:none}
 b.ok{--dot:#1e8e3e}b.bad{--dot:#d93025}b.mid{--dot:#f29900}b.run{--dot:#1a73e8}b.idle{--dot:var(--edge)}
+@media(max-width:600px){.steps{grid-template-columns:1fr}}
 .head{padding:8px 8px 14px}.head h2{font-size:24px;line-height:1.35;font-weight:400;margin:0;overflow-wrap:anywhere}.head p{margin:6px 0 0;color:var(--sub)}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px 24px;margin-bottom:12px;overflow-x:auto}.bar{padding:0 8px 14px}.bar p:empty,.card>br:last-child,.bar br{display:none}
 .card>:first-child{margin-top:0}.card>:last-child{margin-bottom:0}h3{font-size:16px;font-weight:500;margin:0 0 12px}.card h3:not(:first-child){margin-top:24px}
@@ -50,6 +51,9 @@ pre{overflow:auto;background:var(--code);border-radius:12px;padding:14px 16px;ma
 .chip{display:inline-block;border-radius:8px;padding:1px 10px;font-size:12px;font-weight:500;line-height:22px;white-space:nowrap;background:var(--idle-bg);color:var(--idle)}.chip.ok{background:var(--ok-bg);color:var(--ok)}.chip.bad{background:var(--bad-bg);color:var(--bad)}.chip.mid{background:var(--mid-bg);color:var(--mid)}.chip.run{background:var(--tint);color:var(--tint-text)}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-bottom:12px}.tile{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 20px;cursor:pointer;min-width:0;overflow-wrap:anywhere}.tile:hover{box-shadow:var(--shadow)}
 .tile i{display:flex;align-items:center;gap:10px;font-style:normal;color:var(--sub);font-weight:500}.tile i svg{color:var(--pri)}.tile strong{font-size:28px;line-height:1.3;font-weight:400}.tile strong.text{font-size:18px;line-height:1.5;margin:4px 0}
+.steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;list-style:none;margin:0;padding:0}.steps li{margin:0;border-top:4px solid var(--line);padding-top:8px;color:var(--sub);overflow-wrap:anywhere}.steps small{display:block}.steps .done{border-color:var(--ok)}.steps .now{border-color:var(--pri);color:var(--text);font-weight:500}
+.parts{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}.ways.grid{margin:0}.parts .tile{cursor:default}.parts .tile:hover{box-shadow:none}.parts p{margin:0}.parts i{color:var(--text)}.parts details{width:100%;border:0;padding:4px 0}.tile[aria-pressed]{border:2px solid var(--pri);cursor:default}.tile:disabled{opacity:.6;cursor:default;box-shadow:none}
+.talk{max-height:420px;overflow:auto;margin-bottom:12px;scrollbar-width:thin}.msg{border-bottom:1px solid var(--line);padding:10px 0;white-space:pre-wrap;overflow-wrap:anywhere}.msg details{border:0;padding:0}.msg.me{border-left:3px solid var(--pri);padding-left:12px}.msg p{margin:0 0 4px;white-space:normal}.msg b{font-weight:500}.line{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.line h3{margin:0 auto 0 0}.check small{display:block}
 .row{cursor:pointer}.row:hover{background:var(--hover)}.empty{display:grid;place-items:center;align-content:center;gap:12px;min-height:320px;color:var(--sub);text-align:center}.empty svg{width:48px;height:48px;stroke-width:1.2;color:var(--pri)}#list>p{padding:32px 16px;text-align:center;color:var(--sub);margin:0}
 .out #side,.out #menu,.out #refresh,.out #tHelp,.out #me{display:none}.out #body{grid-column:1/-1;padding:0 16px}.out #view{display:grid;align-content:center;justify-content:center;grid-template-columns:minmax(0,480px)}.out #view>*{width:100%}.out .card{padding:28px 32px}.out .head{text-align:center}.out .btn.main{width:100%;height:40px;margin:8px 0}
 dialog{border:0;border-radius:24px;padding:24px;width:min(420px,calc(100vw - 32px));background:var(--card);color:var(--text);box-shadow:var(--shadow)}dialog::backdrop{background:#0006}dialog p{margin:0 0 16px;font-size:15px;white-space:pre-wrap}dialog div{display:flex;justify-content:flex-end;gap:4px;margin-top:8px}
@@ -61,6 +65,7 @@ dialog{border:0;border-radius:24px;padding:24px;width:min(420px,calc(100vw - 32p
 <symbol id="i-logo" viewBox="0 0 24 24"><path d="M4 5h16v11H11l-5 4v-4H4z"/><path d="M10 8.5 8 10.5l2 2M14 8.5l2 2-2 2"/></symbol>
 <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
 <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-6v-6h-4v6H4z"/></symbol>
+<symbol id="i-collab" viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="12" cy="18" r="2.500"/><path d="M8.500 6h7M7.200 8.200l3.600 7.600M16.800 8.200l-3.600 7.600"/></symbol>
 <symbol id="i-task" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12.2l2.7 2.7L16 9.5"/></symbol>
 <symbol id="i-ask" viewBox="0 0 24 24"><path d="M20 15a2 2 0 0 1-2 2H9l-5 4V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2z"/><path d="M8.5 9h7M8.5 12.5h4.5"/></symbol>
 <symbol id="i-know" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M8.5 15c-1.6-1.2-2.5-3-2.5-5a6 6 0 0 1 12 0c0 2-.9 3.800-2.500 5z"/></symbol>
@@ -77,7 +82,7 @@ dialog{border:0;border-radius:24px;padding:24px;width:min(420px,calc(100vw - 32p
 <header id="top"><button id="menu" class="icon" data-l="메뉴"><svg><use href="#i-menu"/></svg></button><div id="brand"><svg><use href="#i-logo"/></svg><span>TeamCode</span></div>
 <select id="lang" aria-label="Language"><option value="ko">한국어<option value="en">English<option value="ja">日本語</select><button id="refresh" class="icon" data-l="새로고침"><svg><use href="#i-refresh"/></svg></button><button id="tHelp" class="icon" data-l="사용법"><svg><use href="#i-help"/></svg></button><button id="me" class="icon" data-l="계정"></button></header>
 <div id="account" hidden><b></b><small></small><button id="logout" class="btn"><span>키 변경</span></button></div>
-<nav id="side"><button id="tNew"><svg><use href="#i-plus"/></svg><span>새 작업</span></button><button id="tHome"><svg><use href="#i-home"/></svg><span>홈</span></button><button id="tTasks"><svg><use href="#i-task"/></svg><span>작업</span></button><button id="tAsk"><svg><use href="#i-ask"/></svg><span>질문</span></button>
+<nav id="side"><button id="tNew"><svg><use href="#i-plus"/></svg><span>새 협업</span></button><button id="tHome"><svg><use href="#i-home"/></svg><span>홈</span></button><button id="tCollab"><svg><use href="#i-collab"/></svg><span>협업</span></button><button id="tTasks"><svg><use href="#i-task"/></svg><span>작업</span></button><button id="tAsk"><svg><use href="#i-ask"/></svg><span>질문</span></button>
 <h6>지식</h6><button id="tKnow"><svg><use href="#i-know"/></svg><span>노하우</span></button><button id="tTeam"><svg><use href="#i-team"/></svg><span>프로젝트</span></button><button id="tSkills"><svg><use href="#i-skill"/></svg><span>스킬</span></button>
 <h6>관리</h6><button id="tRepo"><svg><use href="#i-repo"/></svg><span>저장소 관리</span></button><button id="tMem"><svg><use href="#i-mem"/></svg><span>팀원</span></button><button id="tAi"><svg><use href="#i-ai"/></svg><span>AI 연결</span></button><button id="tExt"><svg><use href="#i-ext"/></svg><span>외부 전송</span></button><button id="tMsg"><svg><use href="#i-msg"/></svg><span>메신저</span></button></nav>
 <div id="body"><aside id="list"></aside><main id="view"></main></div>
@@ -90,7 +95,7 @@ const $=id=>document.getElementById(id),LANG=document.documentElement.lang,L10N=
 const T=(s,...v)=>{if(typeof s==="string")return L10N[s]??s;const k=s.reduce((a,x,i)=>a+"{"+(i-1)+"}"+x);return (L10N[k]??k).replace(/\{(\d+)\}/g,(m,i)=>+i<v.length?String(v[+i]):m)};
 const MARK={pass:T("통과"),fail:T("실패"),warn:T("확인"),skip:T("생략")};
 const STATUS={open:T("작성 중"),queued:T("대기"),running:T("수정 중"),verifying:T("검증 중"),review:T("검토 대기"),approved:T("승인됨"),rejected:T("반려됨"),failed:T("실패")};
-const TONE={open:"idle",queued:"idle",running:"run",verifying:"run",review:"mid",approved:"ok",rejected:"bad",failed:"bad"},ROLE={user:T("개발자"),reviewer:T("검토자"),admin:T("관리자"),auditor:T("감사자")},NAV={tasks:"tTasks",skills:"tSkills",know:"tKnow",team:"tTeam",mem:"tMem",ai:"tAi",repo:"tRepo"};
+const TONE={open:"idle",queued:"idle",running:"run",verifying:"run",review:"mid",approved:"ok",rejected:"bad",failed:"bad"},ROLE={user:T("개발자"),reviewer:T("검토자"),admin:T("관리자"),auditor:T("감사자")},NAV={collab:"tCollab",tasks:"tTasks",skills:"tSkills",know:"tKnow",team:"tTeam",mem:"tMem",ai:"tAi",repo:"tRepo"};
 let tab="tasks",cur=null,busy=false,at="";
 // 서버 값은 모두 textContent 로만 표시 (스크립트 삽입 차단)
 function el(tag,text,cls){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e}
@@ -131,9 +136,10 @@ function login(why){const k=el("input"),go=()=>{if(!k.value.trim())return;sessio
   $("view").replaceChildren(el("h2",T("TeamCode 접속")),el("p",T("발급받은 API 키로 접속")),...(why?[el("p",why,"fail")]:[]),field(T("API 키"),k),b,el("h3",T("API 키 확인")),u);k.focus()}
 // 접속 직후: 메인 AI 가 연결되지 않았으면 연결 화면부터 표시
 async function start(){const me=await api("/api/me");document.body.classList.remove("out");$("me").textContent=[...me.name][0].toUpperCase();$("account").querySelector("b").textContent=me.name;$("account").querySelector("small").textContent=ROLE[me.role]||me.role;const s=await api("/api/ai").catch(e=>{if(e instanceof Login)throw e});if(s&&s.main&&!s.main.ready){tab="ai";cur="ai";await list();return aiHome()}await home()}
-async function home(){page("tHome",false);cur=null;const safe=p=>api(p).catch(e=>{if(e instanceof Login)throw e;return null}),[me,ai,tasks,know,mem,prj]=await Promise.all(["/api/me","/api/ai","/api/tasks","/api/memories?flagged=true","/api/members","/api/projects"].map(safe)),rep=me&&me.role==="admin"?await safe("/api/manage/repos"):null;if(at!=="tHome")return;
+async function home(){page("tHome",false);cur=null;const safe=p=>api(p).catch(e=>{if(e instanceof Login)throw e;return null}),[me,ai,tasks,know,mem,prj,cos]=await Promise.all(["/api/me","/api/ai","/api/tasks","/api/memories?flagged=true","/api/members","/api/projects","/api/collabs"].map(safe)),rep=me&&me.role==="admin"?await safe("/api/manage/repos"):null;if(at!=="tHome")return;
   const g=el("div",null,"grid"),v=$("view"),n=(...s)=>(tasks||[]).filter(t=>s.includes(t.status)).length,tile=(name,title,value,note,go,text)=>{const b=el("button",null,"tile"),i=el("i");i.append(icon(name),title);b.append(i,el("strong",value,text?"text":""),note instanceof Node?note:el("small",note));b.onclick=go;g.append(b)};
   if(ai)tile("ai",T("메인 AI"),ai.main?ai.main.model:"-",ai.main&&ai.main.ready?chip(T("연결됨"),"ok"):chip(T("연결 안 됨"),"bad"),()=>$("tAi").click(),true);
+  if(cos)tile("collab",T("결정이 필요한 협업"),cos.filter(c=>c.waiting).length,T`진행 ${cos.filter(coBusy).length} · 승인 ${cos.filter(c=>c.status==="approved").length} · 중단 ${cos.filter(c=>c.status==="stopped").length}`,()=>$("tCollab").click());
   if(tasks)tile("task",T("검토 대기 작업"),n("review"),T`진행 ${n("queued","running","verifying")} · 승인 ${n("approved")} · 실패 ${n("failed","rejected")}`,()=>$("tTasks").click());
   if(know)tile("know",T("확인이 필요한 노하우"),know.length,T("유지하거나 제외할 노하우"),()=>{filter="flagged";word="";$("tKnow").click()});
   if(mem)tile("mem",T("팀원"),mem.filter(m=>m.active).length,T`사람 ${mem.filter(m=>m.active&&m.kind!=="ai").length} · AI ${mem.filter(m=>m.active&&m.kind==="ai").length}`,()=>$("tMem").click());
@@ -148,14 +154,15 @@ async function home(){page("tHome",false);cur=null;const safe=p=>api(p).catch(e=
 async function run(f){try{await f()}catch(e){if(!(e instanceof Login))$("view").replaceChildren(el("p",T("오류: ")+e.message,"fail"))}}
 function button(text,fn,kind){const b=el("button",text,"btn "+(kind||""));b.onclick=()=>run(fn);return b}
 async function list(){
-  page(NAV[tab],true);
+  page(NAV[tab],true);if(tab==="collab")return coList();
   if(tab==="know")return knowList();if(tab==="team")return teamList();if(tab==="mem")return memList();if(tab==="ai")return aiList();if(tab==="repo")return repoList();
   const rows=await api(tab==="tasks"?"/api/tasks":"/api/skills");
   $("list").replaceChildren(...rows.map(r=>{const b=el("button",null,"item");
     if(tab==="tasks")b.append(el("b",state(r)+(r.grade?" · "+r.grade:""),TONE[r.status]),el("span",r.instruction),el("small",[r.repo,r.user+(r.assignee?" → "+r.assignee:""),r.id].join(" · ")));
     else b.append(el("b",{draft:T("승인 대기"),active:T("적용 중"),retired:T("폐기됨")}[r.status],{draft:"mid",active:"ok",retired:"idle"}[r.status]),el("span",r.name));
     b.ariaCurrent=cur===r.id;b.onclick=()=>run(async()=>{cur=r.id;tab==="tasks"?await task(r.id):skill(r);await list()});return b}));
-  if(!rows.length)$("list").replaceChildren(el("p",T("항목 없음")))}
+  if(!rows.length)$("list").replaceChildren(el("p",T("항목 없음")));
+  if(tab==="tasks"){const d=el("div",null,"item");d.append(button(T("새 작업"),()=>newTask()));$("list").prepend(d)}}
 const withChip=(c,text)=>{const p=el("p");p.append(c," "+text);return p};
 const state=t=>t.status==="queued"&&t.submitted?T("검증 대기"):STATUS[t.status];
 async function task(id){
@@ -172,12 +179,101 @@ async function task(id){
   if(t.used.length){const ul=el("ul");for(const m of t.used)ul.append(el("li",`#${m.id} [${OUT[m.outcome]} · ${m.author_kind==="ai"?"AI":T("사람")}] ${m.title}`));v.append(el("h3",T("참고한 노하우")),ul)}
   if(t.status==="review"){const i=el("input");i.placeholder=T("사유");const send=d=>async()=>{await api(`/api/tasks/${id}/review`,{decision:d,reason:i.value});await task(id);await list()};
     v.append(el("h3",T("검토")),i," ",button(T("승인"),send("approve"),"main")," ",button(T("반려"),send("reject"),"risk"))}
-  if(t.status==="approved"&&t.source==="agent")v.append(el("h3",T("내 저장소에 적용")),button(T("변경분 파일 저장"),()=>{const a=el("a");a.href=URL.createObjectURL(new Blob([t.patch.ai_diff]));a.download=id+".patch";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)},"main"),el("pre",T`cd <내 저장소 폴더>\ngit apply --index --3way <저장한 폴더>/${id}.patch\ngit commit -m "제목" --trailer "AI-Task: ${id}"`));
-  if(t.patch){const p=el("pre");for(const s of t.patch.ai_diff.split("\n"))p.append(el("div",s||" ",s[0]==="+"?"add":s[0]==="-"?"del":s.startsWith("@@")?"hunk":""));v.append(el("h3",T("변경분")),p)}}
+  if(t.status==="approved"&&t.source==="agent")v.append(el("h3",T("내 저장소에 적용")),button(T("변경분 파일 저장"),()=>savePatch(id,t.patch.ai_diff),"main"),el("pre",T`cd <내 저장소 폴더>\ngit apply --index --3way <저장한 폴더>/${id}.patch\ngit commit -m "제목" --trailer "AI-Task: ${id}"`));
+  if(t.patch)v.append(el("h3",T("변경분")),diffView(t.patch.ai_diff))}
+// ── 협업방 ──
+const CSTATE=c=>c.paused?T("잠시 멈춤"):c.status==="stopped"?T("중단됨"):c.status==="approved"?T("승인됨"):c.status==="plan"?T("계획 확인 대기"):c.status==="review"?T("최종 승인 대기"):c.waiting||c.ask?T("결정 필요"):{planning:T("계획 만드는 중"),contract:T("공통 약속 작성 중"),working:T("각자 작성 중"),merging:T("합치고 시험하는 중"),notes:T("노하우 정리 중")}[c.status];
+const CTONE=c=>c.status==="approved"?"ok":c.status==="stopped"||c.paused?"idle":c.waiting||c.ask||["plan","review"].includes(c.status)?"mid":"run",PSTATE={waiting:T("대기"),working:T("작성 중"),done:T("검증 통과"),blocked:T("결정 필요")},PTONE={waiting:"idle",working:"run",done:"ok",blocked:"mid"};
+const coBusy=c=>!c.paused&&!["plan","review","approved","stopped"].includes(c.status),coGo=async id=>{tab="collab";cur=id;room=null;await list();await coView(id)},coApi=(id,p,b)=>api(`/api/collabs/${id}${p}`,b),num=n=>Number(n).toLocaleString(LANG);
+let room=null;
+function diffView(text){const p=el("pre");for(const s of text.split("\n"))p.append(el("div",s||" ",s[0]==="+"?"add":s[0]==="-"?"del":s.startsWith("@@")?"hunk":""));return p}
+function savePatch(id,text){const a=el("a");a.href=URL.createObjectURL(new Blob([text]));a.download=id+".patch";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+const checkTable=cs=>{const t=el("table"),tr=rowTo(t);for(const c of cs)tr(el("span",MARK[c.status],c.status),c.name,c.detail?el("pre",c.detail):"");return t};
+async function coList(){const rows=await api("/api/collabs");
+  $("list").replaceChildren(...rows.map(c=>{const b=el("button",null,"item");b.append(el("b",CSTATE(c),CTONE(c)),el("span",c.goal),el("small",[c.repo,c.user,c.parts?T`부분 ${c.done}/${c.parts}`:"",c.id].filter(Boolean).join(" · ")));b.ariaCurrent=cur===c.id;b.onclick=()=>run(()=>coGo(c.id));return b}));
+  if(!rows.length)$("list").replaceChildren(el("p",T("협업 없음")))}
+// 새 협업. 단일 작업도 여기서 선택
+async function newCollab(){page("tNew",false);cur=null;const repos=(await api("/api/repos")),v=$("view");if(!repos.length)return noRepo();
+  const goal=area(6,T("예: 출고 예약 기능 만들기. 출고 전에 재고를 미리 잡아 두고, 재고가 부족하면 예약을 거절. 예약 취소도 가능해야 함")),repo=select(repos.map(r=>[r.name,r.name+(r.ready?"":T(" · 준비 중"))])),box=el("div"),lead=select([]),cap=el("input"),mins=el("input"),most=select([]),go=button(T("계획 만들기"),async()=>{
+    const members=[...box.querySelectorAll("input:checked")].map(i=>+i.value);if(goal.value.trim().length<10)return toast(T("목표 10자 이상 입력"));if(!members.length)return toast(T("함께할 AI 선택"));go.disabled=true;
+    try{const c=await api("/api/collabs",{repo:repo.value,goal:goal.value,members,lead:+lead.value,max_parts:+most.value,max_tokens:+cap.value,max_minutes:+mins.value});await coGo(c.id)}catch(e){go.disabled=false;if(!(e instanceof Login))toast(e.message)}},"main");
+  for(const o of repo.options)o.disabled=!repos.find(r=>r.name===o.value).ready;repo.value=(repos.find(r=>r.ready)||{}).name;cap.type=mins.type="number";cap.min=1000;cap.step=100000;mins.min=5;
+  const ways=el("div",null,"ways grid"),way=(name,note,on,fn)=>{const b=el("button",null,"tile"),i=el("i",name);b.append(i,el("small",note));if(on)b.ariaPressed="true";if(fn)b.onclick=()=>run(fn);b.disabled=!fn&&!on;ways.append(b)};
+  way(T("나눠서 만들기"),T("AI마다 다른 부분을 맡아 코드를 쓰고 하나로 합침"),true);way(T("함께 풀기"),T("같은 문제를 여러 AI가 풀고 시험 결과로 비교. 다음 버전에서 제공"));way(T("AI 하나에게 맡기기"),T("작은 수정에 알맞은 단일 작업"),false,()=>newTask());
+  const load=async()=>{const at_=repo.value;box.replaceChildren(el("p",T("불러오는 중")));go.disabled=true;if(!at_)return;const o=await api("/api/collabs/options?repo="+encodeURIComponent(at_));if(repo.value!==at_)return;
+    box.replaceChildren(...o.ais.map(a=>{const l=el("label",null,"check"),i=el("input"),t=el("span",a.name+" · "+a.model+(a.about?" · "+a.about:""));i.type="checkbox";i.value=a.id;i.checked=true;l.append(i,t,chip(a.external?T("외부 전송"):T("사내 실행"),a.external?"mid":"ok"));return l}));
+    if(!o.ais.length)box.append(el("p",T("이 저장소에서 쓸 수 있는 AI 없음. AI 연결과 프로젝트의 외부 전송 허용을 확인"),"warn"));if(o.ais.length===1)box.append(el("p",T("AI가 1명이면 그 AI가 모든 부분을 맡음. 여러 AI가 함께하려면 팀원 메뉴에서 '서버 실행' AI를 추가")));
+    lead.replaceChildren(...select(o.ais.map(a=>[a.id,a.name+" · "+a.model])).childNodes);if(o.ais.length)lead.value=o.ais[0].id;if(!cap.value){cap.value=o.max_tokens;mins.value=o.max_minutes;most.replaceChildren(...select(Array.from({length:o.max_parts},(_,i)=>[i+1,i+1])).childNodes);most.value=o.max_parts}go.disabled=!o.ais.length};
+  repo.onchange=()=>run(load);
+  v.replaceChildren(el("h2",T("새 협업")),el("p",T("목표 하나를 적으면 여러 AI가 나눠 맡아 완성")),el("h3",T("진행 방식")),ways,el("h3",T("목표")),field(T("만들거나 해결할 것"),goal),field(T("저장소"),repo),
+    el("h3",T("함께할 AI")),box,field(T("진행 AI (일을 나누고 합치는 담당)"),lead),el("small",T("서버가 실행하는 AI만 참여 가능. 협업 대화와 코드는 참여하는 모든 AI에게 전달")),
+    el("h3",T("멈출 기준")),field(T("외부 AI 사용량 상한 (토큰)"),cap),field(T("시간 상한 (분)"),mins),field(T("나누는 부분의 최대 개수"),most),el("p",T("상한에 닿으면 결과를 보관한 채 멈추고 계속할지 질문")),el("p",T("계획을 승인하기 전에는 코드를 쓰지 않음")),go);
+  await load()}
+// 내용이 바뀐 구역만 다시 그려 입력 중인 글과 스크롤 위치 유지
+function put(key,data,make){const s=JSON.stringify(data);if(room.old[key]===s)return;room.old[key]=s;const b=room.box[key],got=make();b.replaceChildren(...(got||[]).filter(Boolean));b.hidden=!b.childNodes.length}
+function form(title,nodes){return new Promise(done=>{const d=$("ask"),bar=el("div"),no=el("button",T("그만두기"),"btn"),yes=el("button",T("확인"),"btn main"),end=v=>{d.onclose=null;d.close();done(v)};no.onclick=()=>end(false);yes.onclick=()=>end(true);d.onclose=()=>done(false);bar.append(no,yes);d.replaceChildren(el("p",title),...nodes,bar);d.showModal()})}
+const act=(id,path,body)=>async()=>{const b=typeof body==="function"?await body():body;if(!b)return;try{await coApi(id,path,b);await coView(id);await list()}catch(e){if(e instanceof Login)throw e;toast(e.message)}};
+async function coAis(c){return (await api("/api/collabs/options?repo="+encodeURIComponent(c.repo))).ais.map(a=>[a.id,a.name+" · "+a.model])}
+// 부분 1개를 다시 시키기: 담당, 할 일, 지시
+const coRedo=(c,p)=>act(c.id,"/parts/"+p.no,async()=>{const who=select(await coAis(c)),goal=area(5,""),note=area(4,T("고칠 내용이나 알려 줄 것"));goal.value=p.goal;if(![...who.options].some(o=>+o.value===p.member))who.prepend(new Option(p.name+T(" (사용 불가)"),p.member));who.value=p.member;
+  if(!await form(T`부분 ${p.no}. ${p.title} 다시 시키기`,[field(T("담당"),who),field(T("할 일"),goal),field(T("지시"),note)]))return null;return {member:+who.value,goal:goal.value.trim()===p.goal?null:goal.value,note:note.value}});
+async function coView(id){const c=await coApi(id,""),v=$("view");if(cur!==id||tab!=="collab")return;busy=coBusy(c);
+  if(!room||room.id!==id){const keys=["head","steps","ask","plan","result","parts","talk","side","diff"],box={};for(const k of keys)box[k]=el("section",null,k==="head"?"head":k==="parts"?"grid parts":"card");room={id,box,old:{},view:"all"};v.replaceChildren(...keys.map(k=>box[k]))}
+  const names=Object.fromEntries(c.members.map(m=>[m.id,m.name])),stuck=c.parts.some(p=>p.status==="blocked"),live=!["approved","stopped"].includes(c.status);c.waiting=stuck;
+  put("head",[c.goal,CSTATE(c),c.repo,c.user],()=>[el("h2",c.goal),withChip(chip(CSTATE(c),CTONE(c)),[c.repo,T("만든 사람 ")+c.user,T("진행 AI ")+names[c.lead],c.id].join(" · "))]);
+  const flow=[T("계획 승인"),T("공통 약속"),T("각자 작성"),T("합치기와 전체 시험"),T("최종 승인")],now={planning:0,plan:0,contract:1,working:2,merging:3,notes:3,review:4,approved:5}[c.status];
+  put("steps",c.status,()=>c.status==="stopped"?[]:[flow.reduce((o,n,i)=>{const l=el("li",null,i<now?"done":i===now?"now":"");l.append(el("small",i<now?T("완료"):i===now?T("지금"):T("대기")),n);o.append(l);return o},el("ol",null,"steps"))]);
+  // 사람이 할 일
+  put("ask",[c.ask,c.paused,c.status,c.reason,c.max_tokens,c.max_minutes,c.parts.filter(p=>p.status==="blocked").map(p=>[p.no,p.feedback])],()=>{const out=[];
+    if(c.status==="planning"&&!c.ask&&!c.paused)out.push(el("p",T("진행 AI가 저장소를 읽고 계획을 만드는 중. 끝나면 이 화면에 표시")));
+    if(c.status==="stopped")out.push(el("h3",T("중단한 협업")),el("p",c.reason||T("사유 없음")));
+    if(c.paused)out.push(el("h3",T("잠시 멈춤")),el("p",T("작성 중인 내용은 보관됨. 이어 하면 그 상태에서 계속")));
+    if(c.ask)out.push(el("h3",T("결정 필요")),el("pre",c.ask.why));
+    if((c.paused||c.ask)&&c.can&&live)out.push(button(c.ask&&c.ask.kind!=="step"?T("한도를 올리고 계속"):T("이어 하기"),act(id,"/set",async()=>{if(!c.ask||c.ask.kind==="step")return {action:"resume"};const a=el("input"),b=el("input");a.type=b.type="number";a.value=c.ask.kind==="tokens"?c.max_tokens*2:c.max_tokens;b.value=c.ask.kind==="minutes"?c.max_minutes*2:c.max_minutes;
+      return await form(T("새 한도"),[field(T("외부 AI 사용량 상한 (토큰)"),a),field(T("시간 상한 (분)"),b)])?{action:"resume",max_tokens:+a.value,max_minutes:+b.value}:null}),"main"));
+    for(const p of c.parts.filter(p=>p.status==="blocked")){out.push(el("h3",T`부분 ${p.no}. ${p.title}: 결정 필요`),el("pre",p.feedback||""));if(c.can)out.push(button(T("담당이나 할 일을 바꿔 다시 시키기"),coRedo(c,p),"main"))}
+    return out});
+  put("plan",c.status==="plan"&&[c.plan,c.can],()=>c.status==="plan"?coPlan(c):[]);
+  put("result",["review","approved"].includes(c.status)&&[c.status,c.checks,c.notes,c.can],()=>["review","approved"].includes(c.status)?coResult(c):[]);
+  put("parts",[c.parts,c.status,c.can],()=>c.parts.map(p=>coPart(c,p)));
+  put("talk",[c.msgs,c.status,c.parts.map(p=>[p.no,p.title,p.status]),room.view],()=>c.status==="plan"||!c.msgs.length&&!live?[]:coTalk(c,live));
+  put("side",[c.tokens,Math.floor(c.seconds/60),c.max_tokens,c.max_minutes,c.status,c.paused,c.lead,c.contract_no],()=>{const t=el("table"),tr=rowTo(t);tr(T("외부 AI 토큰"),`${num(c.tokens)} / ${num(c.max_tokens)}`);tr(T("작업 시간"),T`${Math.floor(c.seconds/60)}분 / ${c.max_minutes}분`);tr(T("진행 AI"),names[c.lead]);if(c.contract_no)tr(T("공통 약속"),T`${c.contract_no}판`);
+    const out=[el("h3",T("진행 상황")),t];if(c.can&&live){if(coBusy(c)&&!c.ask)out.push(button(T("잠시 멈추기"),act(id,"/set",{action:"pause"})));
+      out.push(button(T("진행 AI 바꾸기"),act(id,"/set",async()=>{const s=select(await coAis(c));s.value=c.lead;return await form(T("진행 AI 바꾸기"),[field(T("진행 AI"),s)])?{action:"lead",lead:+s.value}:null})),
+        button(T("중단"),act(id,"/end",async()=>{const why=await dialog(T("협업을 중단할까요? 되돌릴 수 없음. 작성한 코드가 있으면 실패 사례로 노하우에 저장. 이유 입력"),"");return why==null?null:{action:"stop",reason:why}}),"risk"))}return out});
+  put("diff",[c.contract_diff,c.diff&&c.status],()=>{const out=[],add=(name,d)=>{if(!d)return;const x=el("details");x.append(el("summary",name),diffView(d));out.push(x)};add(T("공통 약속"),c.contract_diff);add(T("합친 변경분"),c.diff);return out.length?[el("h3",T("코드")),...out]:[]})}
+// 계획 확인: 담당, 범위, 할 일을 고친 뒤 승인
+function coPlan(c){const rows=[],out=[el("h3",T("진행 AI가 제안한 계획")),el("p",c.plan.summary)],note=area(4,"");note.value=c.plan.contract.note;const files=area(3,"");files.value=c.plan.contract.files.join("\n");
+  out.push(el("h3",T("먼저 정하는 공통 약속")),el("p",T("서로 다른 AI가 쓴 코드가 맞물리도록 진행 AI가 먼저 작성. pom.xml과 공통 약속은 진행 AI만 수정")),field(T("약속 내용"),note),field(T("파일 (한 줄에 1개)"),files),el("h3",T("나눠 맡을 부분")),el("p",T("담당 AI는 범위 밖의 파일을 저장할 수 없음. 범위가 겹치면 시작할 수 없음")));
+  for(const p of c.plan.parts){const d=el("div",null,"inner"),title=el("input"),goal=area(4,""),scope=area(2,""),who=select(c.members.map(m=>[m.name,m.name]));title.value=p.title;goal.value=p.goal;scope.value=p.scope.join("\n");who.value=p.member;d.append(field(T`부분 ${p.no}`,title),field(T("담당"),who),field(T("할 일"),goal),field(T("고칠 수 있는 범위 (한 줄에 1개, 폴더는 끝에 /)"),scope));
+    const x={title,goal,scope,who};if(c.can&&c.plan.parts.length>1)d.append(button(T("이 부분 빼기"),()=>{rows.splice(rows.indexOf(x),1);d.remove()},"risk"));rows.push(x);out.push(d)}
+  const tests=area(3,"");tests.value=c.plan.tests.join("\n");out.push(el("h3",T("합친 뒤 확인할 시험")),field(T("한 줄에 1개"),tests));
+  const lines=t=>t.value.split("\n").map(s=>s.trim()).filter(Boolean);if(!c.can){for(const e of out)for(const i of e.querySelectorAll?e.querySelectorAll("input,textarea,select"):[])i.disabled=true;return [...out,el("p",T("승인은 협업을 만든 사람, 검토자, 관리자만 가능"))]}
+  return [...out,button(T("이 계획으로 시작"),act(c.id,"/plan",()=>({plan:{summary:c.plan.summary,contract:{note:note.value,files:lines(files)},parts:rows.map(r=>({title:r.title.value,goal:r.goal.value,scope:lines(r.scope),member:r.who.value})),tests:lines(tests)}})),"main"),
+    button(T("고쳐서 다시 제안받기"),act(c.id,"/plan",async()=>{const t=await dialog(T("계획에서 바꿀 점"),"");return t?{note:t}:null})),button(T("그만두기"),act(c.id,"/end",async()=>await sure(T("이 협업을 그만둘까요?"))?{action:"stop",reason:""}:null),"risk")]}
+const TOOLN={list_files:T("파일 목록 확인"),read_file:T("파일 읽기"),search_code:T("코드 검색"),edit_file:T("코드 수정"),write_file:T("코드 작성"),run_build:T("빌드 확인"),run_tests:T("테스트 실행"),show_diff:T("변경분 확인"),ask_lead:T("진행 AI에게 질문"),request_change:T("공통 약속 변경 요청"),finish:T("작성 마침")};
+function coPart(c,p){const d=el("article",null,"tile"),i=el("i",`${p.no}. ${p.title}`),r=p.run,now=p.status==="working"&&r?(r.status==="verifying"?T("검증 중"):TOOLN[r.tool]||T("준비 중")):p.status==="done"?T("합치기 대기"):"",files=(p.diff.match(/^diff --git /gm)||[]).length;
+  d.append(i,withChip(chip(PSTATE[p.status],PTONE[p.status]),p.name),el("small",[T`범위 ${p.scope.join(", ")}`,files&&T`파일 ${files}개`,p.tries&&T`검증 ${p.tries}회`,p.returns&&T("전체 시험에서 되돌아옴")].filter(Boolean).join(" · ")));
+  if(now&&!["review","approved"].includes(c.status))d.append(el("small",T("지금: ")+now));if(p.summary&&p.status==="done")d.append(el("p",p.summary));
+  if(p.diff){const x=el("details");x.append(el("summary",T("코드 보기")),diffView(p.diff));d.append(x)}
+  if(c.can&&["contract","working","merging","review"].includes(c.status)&&p.status!=="blocked")d.append(button(p.status==="done"?T("고칠 점 전달"):T("담당 바꾸기"),coRedo(c,p)));return d}
+const KINDS={question:[T("질문"),"mid"],answer:[T("답변"),"run"],request:[T("변경 요청"),"mid"],decision:[T("결정"),"ok"],done:[T("완료"),"ok"],problem:[T("문제"),"bad"],info:[T("안내"),"idle"],say:[T("지시"),"run"]};
+function coTalk(c,live){const pick=select([["all",T("전체")],["decision",T("결정")],["problem",T("문제")]]),box=el("div",null,"talk"),show={all:()=>true,decision:m=>["decision","answer","say"].includes(m.kind),problem:m=>m.kind==="problem"}[room.view];pick.value=room.view;pick.ariaLabel=T("대화 거르기");pick.onchange=()=>{room.view=pick.value;run(()=>coView(c.id))};
+  const to=m=>m.to_part===0?T(" → 진행 AI"):m.to_part?T` → 부분 ${m.to_part}`:m.part?T` · 부분 ${m.part}`:"";
+  for(const m of c.msgs.filter(show)){const d=el("div",null,"msg"+(m.human?" me":"")),h=el("p");h.append(chip(...KINDS[m.kind])," ",el("b",m.system?"TeamCode":m.name),el("small",to(m)+" · "+new Date(m.created_at).toLocaleTimeString(LANG,{hour:"2-digit",minute:"2-digit"})));d.append(h);if(m.text.length>400){const x=el("details");x.append(el("summary",m.text.slice(0,160).split("\n")[0]+" …"),el("div",m.text));d.append(x)}else d.append(el("div",m.text));box.append(d)}
+  if(!box.childNodes.length)box.append(el("p",T("해당하는 글 없음")));setTimeout(()=>box.scrollTop=box.scrollHeight);const head=el("div",null,"line");head.append(el("h3",T("협업 대화")),pick);const out=[head,box];
+  if(c.can&&live){if(!room.say){room.say=area(2,T("AI에게 할 말. 사람의 말은 진행 AI의 결정보다 우선"));room.to=select([])}const old=room.to.value;room.to.replaceChildren(...select([...(coBusy(c)?[["",T("모두에게")]]:[]),["0",T("진행 AI에게 (답변 받기)")],...c.parts.filter(p=>["waiting","working"].includes(p.status)).map(p=>[p.no,T`부분 ${p.no}. ${p.title}`])]).childNodes);if([...room.to.options].some(o=>o.value===old))room.to.value=old;room.to.ariaLabel=T("받는 쪽");
+    const line=el("div",null,"line");line.append(room.to,button(T("보내기"),async()=>{const t=room.say.value.trim();if(!t)return;try{await coApi(c.id,"/say",{text:t,to:room.to.value===""?null:+room.to.value});room.say.value="";await coView(c.id);setTimeout(()=>run(()=>cur===c.id?coView(c.id):null),2500)}catch(e){if(e instanceof Login)throw e;toast(e.message)}},"main"));out.push(room.say,line)}return out}
+// 결과 확인과 최종 승인
+function coResult(c){const ok=c.status==="approved",out=[el("h3",ok?T("승인 완료"):T("최종 승인")),el("p",ok?T("합친 변경분 1개와 선택한 노하우를 저장. 다음 작업부터 모든 AI가 이 노하우를 참고"):T("모든 부분을 하나로 합치고 전체 시험까지 완료. 코드와 노하우를 확인한 뒤 승인"))];
+  if(c.checks)out.push(el("h3",T("전체 시험 결과")),checkTable(c.checks));
+  if(ok)return [...out,el("h3",T("내 저장소에 적용")),button(T("변경분 파일 저장"),()=>savePatch(c.result_task,c.diff),"main"),el("pre",T`cd <내 저장소 폴더>\ngit apply --index --3way <저장한 폴더>/${c.result_task}.patch\ngit commit -m "제목" --trailer "AI-Task: ${c.result_task}"`)];
+  out.push(el("h3",T("저장할 노하우")),el("p",T("협업 전체에서 자동으로 뽑은 내용. 필요 없는 것만 선택 해제")));const picks=c.notes.map((n,k)=>{const l=el("label",null,"check"),i=el("input"),d=el("div");i.type="checkbox";i.checked=true;i.value=k;i.disabled=!c.can;d.append(chip({전체:T("전체 기록"),결정:T("결정"),해결:T("해결"),주의:T("주의")}[n.kind],n.outcome==="failure"?"bad":"ok")," "+n.title);if(n.kind!=="전체")d.append(el("small",n.text));l.append(i,d);out.push(l);return i});
+  if(c.can)out.push(button(T("코드와 노하우 승인"),act(c.id,"/end",()=>({action:"approve",notes:picks.filter(i=>i.checked).map(i=>+i.value)})),"main"),el("small",T("고칠 점이 있으면 아래에서 그 부분의 '고칠 점 전달' 사용")));return out}
 function field(name,e){const l=el("label",name);l.append(e);return l}
 function select(items){const s=el("select");for(const [v,t] of items){const o=el("option",t);o.value=v;s.append(o)}return s}
 async function newTask(old){
-  page("tNew",false);cur=null;const repos=await api("/api/repos"),mem=(await api("/api/members")).filter(m=>m.kind==="ai"&&m.active),v=$("view");
+  page("tTasks",false);cur=null;const repos=await api("/api/repos"),mem=(await api("/api/members")).filter(m=>m.kind==="ai"&&m.active),v=$("view");
   if(!repos.length)return noRepo();
   const repo=select(repos.map(r=>[r.name,r.name+(r.ready?"":T(" · 준비 중"))])),rn=el("p",null,"warn"),kind=select([["fix",T("결함 수정")],["feature",T("기능 추가")],["testgen",T("단위 테스트 생성")]]);
   const text=el("textarea");text.rows=6;text.placeholder=T("예: 주문 금액이 정확히 100,000원일 때 10% 할인 미적용. README 규칙에 맞게 수정");
@@ -524,12 +620,12 @@ async function msgView(){page("tMsg",false);cur=null;const m=await api("/api/mes
   v.append(el("p",T("사용 가능: ")+m.platforms.join(", ")+T(". 봇과의 1:1 대화에 아래 문구를 보내면 연결")),button(T("연결 코드 발급"),async()=>{const c=await api("/api/messenger/code",{});out.textContent=T`연결 ${c.code}   (${c.minutes}분 유효, 1회용)`},"main"),out,
     ...m.links.map(l=>{const p=el("p",T`${l.platform} · ${new Date(l.created_at).toLocaleString(LANG)} 연결 `);p.append(button(T("해제"),async()=>{await fetch("/api/messenger/"+l.id,{method:"DELETE",headers:{Authorization:"Bearer "+sessionStorage.getItem("key_")}});await msgView()},"risk"));return p}))}
 const help=()=>{page("",false);cur=null;$("view").replaceChildren($("help").content.cloneNode(true))};$("tHelp").onclick=help;
-$("tNew").onclick=()=>run(()=>newTask());$("tAsk").onclick=()=>run(askView);
-const open_=(b,t)=>$(b).onclick=()=>{tab=t;cur=null;$("list").replaceChildren();nothing(T("왼쪽 목록에서 선택"),{tSkills:"skill",tKnow:"know",tTeam:"team",tMem:"mem"}[b]);run(list)};open_("tTasks","tasks");open_("tSkills","skills");open_("tKnow","know");open_("tTeam","team");open_("tMem","mem");$("tRepo").onclick=()=>{tab="repo";cur="repo";$("list").replaceChildren();run(async()=>{await list();await repoHome()})};$("tAi").onclick=()=>{tab="ai";cur="ai";$("list").replaceChildren();run(async()=>{await list();await aiHome(true)})};
+$("tNew").onclick=()=>run(newCollab);$("tAsk").onclick=()=>run(askView);
+const open_=(b,t)=>$(b).onclick=()=>{tab=t;cur=null;$("list").replaceChildren();nothing(T("왼쪽 목록에서 선택"),{tCollab:"collab",tSkills:"skill",tKnow:"know",tTeam:"team",tMem:"mem"}[b]);run(list)};open_("tCollab","collab");open_("tTasks","tasks");open_("tSkills","skills");open_("tKnow","know");open_("tTeam","team");open_("tMem","mem");$("tRepo").onclick=()=>{tab="repo";cur="repo";$("list").replaceChildren();run(async()=>{await list();await repoHome()})};$("tAi").onclick=()=>{tab="ai";cur="ai";$("list").replaceChildren();run(async()=>{await list();await aiHome(true)})};
 $("tExt").onclick=()=>run(extView);$("tMsg").onclick=()=>run(msgView);
 $("tHome").onclick=()=>run(home);
 // 입력 중인 화면(새 작업, 질문)은 새로고침하지 않음
-$("refresh").onclick=()=>run(async()=>{if(at==="tHome")return home();if(at==="tExt")return extView();if(at==="tMsg")return msgView();if(!Object.values(NAV).includes(at))return;await list();if(cur&&tab==="tasks")await task(cur)});
+$("refresh").onclick=()=>run(async()=>{if(at==="tHome")return home();if(at==="tExt")return extView();if(at==="tMsg")return msgView();if(!Object.values(NAV).includes(at))return;if(document.body.classList.contains("wide"))return;await list();if(cur&&tab==="tasks")await task(cur);if(cur&&tab==="collab")await coView(cur)});
 $("logout").onclick=()=>{sessionStorage.removeItem("key_");login()};
 for(const e of document.querySelectorAll("#side span,#side h6,#logout span"))e.textContent=T(e.textContent);
 for(const b of document.querySelectorAll("#side button"))b.title=b.textContent;for(const b of document.querySelectorAll("[data-l]"))b.title=b.ariaLabel=T(b.dataset.l);
@@ -540,6 +636,7 @@ $("lang").value=LANG;$("lang").onchange=()=>{document.cookie="teamcode_lang="+$(
 run(start);
 // 진행 중인 작업을 보고 있을 때만 3초마다 갱신
 setInterval(()=>{if(cur&&tab==="tasks"&&busy)run(async()=>{const id=cur;await task(id);if(!busy)await list()})},3000);
+setInterval(()=>{if(cur&&tab==="collab"&&at==="tCollab"&&busy&&!$("ask").open)run(async()=>{const id=cur;await coView(id);await list()})},3000);
 // 준비 중인 저장소가 있을 때만 상태 갱신. 입력 중인 내용은 유지
 setInterval(async()=>{if(at!=="tRepo"||!wait||$("ask").open)return;try{const s=await list();if(!s)return;if(live)live(s.repos);else if(cur==="repo")await repoHome()}catch{}},3000);
 </script></html>

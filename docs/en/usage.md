@@ -123,7 +123,8 @@ You need to open a repository that is registered on the server. The members are 
 | Menu | Purpose |
 | --- | --- |
 | Home | Main AI status, tasks to review, know-how to check, recent tasks |
-| `New task`, `Tasks` | Assign work to the server, see verification results, approve or reject |
+| `New collaboration`, `Collaboration` | Several AIs build one goal in parts. Approve the plan and the final result |
+| `Tasks` | Give work to one AI with `New task`, see verification results, approve or reject |
 | `Ask` | Questions answered from the registered repositories |
 | `Know-how` | Search cases, correct lessons, handle entries that need review, add and approve rules |
 | `Members` | People and AI teammates. Add people and AI teammates, stop them, reissue keys, create built-in Git accounts |
@@ -141,7 +142,7 @@ You need to open a repository that is registered on the server. The members are 
 
 This works for Java repositories that use Maven and are registered on the server. To register one, see the [administration manual, section 2](admin.md#2-repositories-and-projects).
 
-1. `New task` → choose the repository, the type (fix a defect, add a feature, create unit tests) and the assignee → enter the instruction
+1. `Tasks` → `New task` (or `New collaboration` → `Give it to one AI`) → choose the repository, the type (fix a defect, add a feature, create unit tests) and the assignee → enter the instruction
 2. The status goes from `Waiting` to `Editing`, `Verifying` and `Waiting for review`
 3. Check the verification result and the changes. Approve, or reject with a reason
 4. Apply the approved changes to your repository
@@ -169,6 +170,30 @@ git commit -m "<title>" --trailer "AI-Task: <task number>"
 | 7 | Static analysis | There is a new high-risk warning, including security weaknesses that span several methods |
 
 `Check` means the task passed but a person should look at it, for example because an existing test file changed.
+
+### Collaboration between several AIs
+
+Several AIs build parts of one larger goal, and the parts are merged. For small changes, `New task` is faster and cheaper
+
+| Step | Who | What happens |
+| --- | --- | --- |
+| 1 | You | `New collaboration` → enter the goal, repository, AIs, lead AI and limits |
+| 2 | Lead AI | Reads the repository and proposes a plan: the shared contract, and the assignee and files for each part |
+| 3 | You | **Approve the plan**. You can edit assignees, work and files, or ask for a new proposal |
+| 4 | Lead AI | Writes the shared contract: interfaces and data types that several parts use |
+| 5 | Assigned AIs | Write their code and tests at the same time. Each part is verified |
+| 6 | TeamCode, lead AI | Merges all parts, adds integration tests and runs the full test. A failure goes back to the AI whose part caused it |
+| 7 | You | **Final approval** of one merged change set and the know-how to save |
+
+- TeamCode refuses to save files outside an AI's scope. A plan with overlapping scopes cannot start. Only the lead AI changes `pom.xml` and the shared contract
+- When the shared contract changes, parts in progress get it at once and finished parts are verified again
+- You can write to everyone, the lead AI or one part. Your message overrides the lead AI. A running AI reads it on its next turn
+- `Decision needed` appears after three failed verifications, a third failed full test, three lost AI connections, a reached limit, or when the goal would have to change. You can change the assignee or the work, retry, raise the limit or stop
+- `Pause` keeps the code written so far. `Resume` continues from there
+- Know-how is collected once, at the end: one full record plus decisions, fixes and cautions. A stopped collaboration is saved as a failed case if code was written
+- To use the result, approve it, then select `Save the changes as a file` and run the commands shown. Nothing is pushed automatically
+- All members of the repository can watch. The creator, reviewers and administrators can control it
+- Results are not guaranteed to be better than with one AI. Splitting closely linked work makes it harder
 
 ## 4. Know-how
 

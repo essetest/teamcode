@@ -88,7 +88,7 @@ def _texts(tree: ast.AST) -> list[str]:
             n = iter(range(99))
             return "".join(v.value if isinstance(v, ast.Constant) else f"{{{next(n)}}}" for v in x.values)
         return None
-    names = {"say", "tr", "ask", "SystemExit", "HTTPException", "RuntimeError", "ValueError", "LookupError", "PermissionError", "ProviderError"}
+    names = {"say", "tr", "ask", "post", "Ask", "SystemExit", "HTTPException", "RuntimeError", "ValueError", "LookupError", "PermissionError", "ProviderError"}
     for x in ast.walk(tree):
         if isinstance(x, ast.Call) and (getattr(x.func, "id", None) or getattr(x.func, "attr", None)) in names:
             out += [t for a in x.args if (t := text(a))]

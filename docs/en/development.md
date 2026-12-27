@@ -76,6 +76,7 @@ TEAMCODE_TEST_ENGINE=builtin node test/run.mjs <VS Code program> chat
 | --- | --- | --- |
 | VS Code chat prompt and tools | `SYSTEM` and `TOOLS` in `client.py`. New tools also need `tools.ts` in the extension | `test_sessions.py` |
 | Assigned task prompt and tools | `agent.py` | `test_flow.py` |
+| Collaboration: steps, prompts and scope limits | `collab.py`. Each step runs as one row in `tasks`, and `kick` decides what runs next | `test_collab.py` |
 | Team chat and AI replies | `talk.py`. The screen is `talk.ts` and `media/chat.js` in the extension | `test_talk.py`, extension `talk` |
 | Know-how chat, automatic key points from chats | `knowhow.py`, `harvest.py` | `test_knowhow.py`, extension `chat` and `talk` |
 | Work modes, attachments and past chats in the extension | `agent.ts`, `attach.ts`, `history.ts` | Extension `chat` |

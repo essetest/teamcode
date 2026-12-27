@@ -79,7 +79,7 @@ def stale(repo: dict) -> int:
 _USES = """SELECT s.repo_id, s.created_at, s.memory_ids, false AS ai, s.user_id AS person, s.outcome IN ('success','failure') AS done, coalesce(s.outcome='success', false) AS ok
       FROM sessions s WHERE s.task_id IS NULL AND s.memory_ids <> '{}'
     UNION ALL SELECT t.repo_id, t.created_at, t.memory_ids, true, NULL, t.status IN ('approved','rejected') OR t.status='failed' AND t.learn, t.status='approved'
-      FROM tasks t WHERE t.source='agent' AND t.memory_ids <> '{}'"""
+      FROM tasks t WHERE t.source='agent' AND t.collab_id IS NULL AND t.memory_ids <> '{}'"""
 # 사례별 참고 결과. 판정 없는 질문은 제외. people: 도움을 받은 사람 수(AI 제외)
 HELP = f"""SELECT x.id, count(*) FILTER (WHERE w.ok) AS ok, count(*) AS n, count(DISTINCT w.person) FILTER (WHERE w.ok) AS people
     FROM ({_USES}) w CROSS JOIN LATERAL unnest(w.memory_ids) AS x(id) WHERE w.done AND x.id = ANY(%s) GROUP BY x.id"""

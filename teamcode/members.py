@@ -241,8 +241,8 @@ def listing(ids: list[int], everyone: bool = False) -> list[dict]:
         ORDER BY u.kind DESC, u.active DESC, u.name""", all=everyone, ids=ids)
     ai = [u["id"] for u in out if is_ai(u)]
     stat = {r["assignee_id"]: r for r in db.named("""SELECT assignee_id, count(*) FILTER (WHERE status='queued' AND NOT submitted) AS waiting,
-        count(*) FILTER (WHERE status IN ('running','verifying') OR status='queued' AND submitted) AS working, count(*) FILTER (WHERE status='review') AS review,
-        count(*) FILTER (WHERE status='approved') AS approved, count(*) FILTER (WHERE status IN ('rejected','failed')) AS failed
+        count(*) FILTER (WHERE status IN ('running','verifying') OR status='queued' AND submitted) AS working, count(*) FILTER (WHERE status='review' AND collab_id IS NULL) AS review,
+        count(*) FILTER (WHERE status='approved' AND collab_id IS NULL) AS approved, count(*) FILTER (WHERE status IN ('rejected','failed') AND collab_id IS NULL) AS failed
         FROM tasks WHERE assignee_id = ANY(%(ai)s) AND (%(all)s OR repo_id = ANY(%(ids)s)) GROUP BY 1""", ai=ai, all=everyone, ids=ids)}
     made = {r["author"]: r["n"] for r in db.named("""SELECT author, count(*) AS n FROM memories WHERE author_kind='ai' AND NOT retired
         AND (%(all)s OR repo_id = ANY(%(ids)s)) GROUP BY 1""", all=everyone, ids=ids)}

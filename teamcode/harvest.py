@@ -47,8 +47,8 @@ def parse(text: str) -> list | None:
     return None
 
 
-def pick(items: list, lines: dict[int, dict]) -> list[dict]:
-    """형식, 근거 글, 근거와 겹치는 말 확인. lines: 번호 → {who, human, text}."""
+def pick(items: list, lines: dict[int, dict], human: bool = True) -> list[dict]:
+    """형식, 근거 글, 근거와 겹치는 말 확인. human: 사람의 글이 근거에 있어야 함. lines: 번호 → {who, human, text}."""
     out, talked = [], index.words(" ".join(x["text"] for x in lines.values()))
     for x in items[:ITEMS * 2]:
         kind, title, text, src = x.get("kind"), x.get("title"), x.get("text"), x.get("from")
@@ -56,7 +56,7 @@ def pick(items: list, lines: dict[int, dict]) -> list[dict]:
             continue
         title, text = " ".join(title.split())[:120], text.strip()[:1500]
         src = sorted({int(n) for n in src if str(n).isdigit() and int(n) in lines})
-        if len(title) < 4 or len(text) < 8 or not any(lines[n]["human"] for n in src):
+        if len(title) < 4 or len(text) < 8 or not src or human and not any(lines[n]["human"] for n in src):
             continue
         said, want = index.words(" ".join(lines[n]["text"] for n in src)), index.words(f"{title} {text}")
         if len(want & said) < 2 or len(want & talked) < 0.25 * len(want):      # 대화에 없는 말이 대부분이면 지어낸 내용으로 판단

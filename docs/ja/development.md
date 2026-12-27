@@ -76,6 +76,7 @@ TEAMCODE_TEST_ENGINE=builtin node test/run.mjs <VS Code の実行ファイル> c
 | --- | --- | --- |
 | VS Code チャットの指示文とツール | `client.py` の `SYSTEM` と `TOOLS`。新しいツールは拡張機能の `tools.ts` にも追加 | `test_sessions.py` |
 | 依頼された作業の指示文とツール | `agent.py` | `test_flow.py` |
+| 協業: 段階の順序、指示文、範囲の制限 | `collab.py`。各段階は `tasks` の 1 行として実行し、順序は `kick` が決定 | `test_collab.py` |
 | チームチャットと AI の返信 | `talk.py`。画面は拡張機能の `talk.ts`、`media/chat.js` | `test_talk.py`、拡張機能の `talk` |
 | ノウハウとの会話、会話の自動整理 | `knowhow.py`、`harvest.py` | `test_knowhow.py`、拡張機能の `chat` と `talk` |
 | 拡張機能の作業モード、添付、過去のチャット | `agent.ts`、`attach.ts`、`history.ts` | 拡張機能の `chat` |

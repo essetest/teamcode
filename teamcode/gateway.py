@@ -24,7 +24,7 @@ from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import client, connect, curate, db, duty, forge, gitauth, gitops, harvest, i18n, index, knowhow, llm, mcp, members, projects, providers, repos, secure, sessions, talk, team
+from . import client, collab, connect, curate, db, duty, forge, gitauth, gitops, harvest, i18n, index, knowhow, llm, mcp, members, projects, providers, repos, secure, sessions, talk, team
 from . import __version__
 from .config import data_path, load, vpn_first
 from .i18n import record, tr, tr_keys
@@ -406,7 +406,7 @@ def list_tasks(u: dict = Depends(user_of)):
     return db.rows("""SELECT t.id, r.name AS repo, u.name AS "user", t.kind, t.status, t.grade, left(t.instruction,120) AS instruction, t.submitted, t.rounds,
         CASE WHEN t.source='manual' THEN NULL ELSE coalesce(a.name, %s) END AS assignee, t.created_at
         FROM tasks t JOIN repos r ON r.id=t.repo_id JOIN users u ON u.id=t.user_id LEFT JOIN users a ON a.id=t.assignee_id
-        WHERE t.repo_id = ANY(%s) AND t.source <> 'eval' ORDER BY t.created_at DESC LIMIT 100""", tr(members.SERVER_AI), repo_ids(u))
+        WHERE t.repo_id = ANY(%s) AND t.source <> 'eval' AND t.collab_id IS NULL ORDER BY t.created_at DESC LIMIT 100""", tr(members.SERVER_AI), repo_ids(u))
 
 
 @app.get("/api/tasks/{tid}")
@@ -480,6 +480,138 @@ def review_task(tid: str, b: ReviewIn, bg: BackgroundTasks, u: dict = Depends(ne
     db.audit(u["name"], f"task.{b.decision}", tid, reason=b.reason)
     bg.add_task(duty.learn, tid)                # 응답 후 노하우 저장
     return {"id": tid, "status": "approved" if ok else "rejected"}
+
+
+# ── 협업방 ─────────────────────────────────────────────
+class CollabIn(BaseModel):
+    repo: str
+    goal: str = Field(min_length=10, max_length=20000)
+    members: list[int] = Field(min_length=1, max_length=20)      # AI 팀원 번호. 0: 서버 AI
+    lead: int = 0
+    max_parts: int | None = Field(None, ge=1, le=20)
+    max_tokens: int | None = Field(None, ge=1000, le=1_000_000_000)
+    max_minutes: int | None = Field(None, ge=5, le=10_000)
+
+
+class CollabPlanIn(BaseModel):
+    plan: dict | None = None                    # 승인할 계획. 화면에서 고친 내용 포함
+    note: str | None = Field(None, max_length=5000)     # 다시 만들 때의 요청
+
+
+class CollabSayIn(BaseModel):
+    text: str = Field(min_length=1, max_length=5000)
+    to: int | None = Field(None, ge=0)          # 없음: 모두에게, 0: 진행 AI, 1 이상: 부분 번호
+
+
+class CollabPartIn(BaseModel):
+    member: int | None = None
+    goal: str | None = Field(None, max_length=6000)
+    note: str | None = Field(None, max_length=5000)
+
+
+class CollabEndIn(BaseModel):
+    action: Literal["approve", "stop"]
+    notes: list[int] = []                       # 저장할 노하우 번호
+    reason: str = Field("", max_length=5000)
+
+
+class CollabSetIn(BaseModel):
+    action: Literal["pause", "resume", "lead"]
+    lead: int | None = None
+    max_tokens: int | None = Field(None, ge=1000, le=1_000_000_000)
+    max_minutes: int | None = Field(None, ge=5, le=10_000)
+
+
+def collab_for(u: dict, cid: str, act: bool = True) -> dict:
+    c = db.row("SELECT * FROM collabs WHERE id=%s", cid)
+    if not c or c["repo_id"] not in repo_ids(u):
+        raise HTTPException(404, "협업 없음 또는 접근 권한 없음")
+    if act and not collab.can(u, c):
+        raise HTTPException(403, "협업을 만든 사람, 검토자, 관리자만 가능")
+    return c
+
+
+@app.get("/api/collabs")
+def list_collabs(u: dict = Depends(user_of)):
+    return collab.listing(repo_ids(u))
+
+
+@app.get("/api/collabs/options")
+def collab_options(repo: str, u: dict = Depends(user_of)):
+    """새 협업에서 고르는 AI 와 한도 기본값."""
+    return {"ais": collab.candidates(u, repo_for(u, repo)["id"]), "max_parts": collab.cfg("max_parts", 4), "max_tokens": collab.cfg("max_tokens", 2_000_000), "max_minutes": collab.cfg("max_minutes", 120)}
+
+
+@app.post("/api/collabs", status_code=201)
+def create_collab(b: CollabIn, u: dict = Depends(need("user", "reviewer", "admin"))):
+    return {"id": _guard(collab.create, u, repo_for(u, b.repo), b.goal, b.members, b.lead, b.max_parts, b.max_tokens, b.max_minutes)}
+
+
+@app.get("/api/collabs/{cid}")
+def get_collab(cid: str, u: dict = Depends(user_of)):
+    collab_for(u, cid, False)
+    c = collab.view(u, cid)
+    for m in c["msgs"]:
+        if m["system"] or not m["human"] and m["kind"] in ("decision", "done"):      # 프로그램이 쓴 부분만 번역. 사람과 AI 의 글은 그대로
+            m["text"] = tr(m["text"])
+    for p in c["parts"]:
+        p["feedback"] = tr(p["feedback"])
+    if c["ask"]:
+        c["ask"] = {**c["ask"], "why": tr(c["ask"]["why"])}
+    if c["checks"]:
+        c["checks"] = tr_keys(c["checks"], "name", "detail")
+    return c
+
+
+@app.post("/api/collabs/{cid}/plan")
+def collab_plan(cid: str, b: CollabPlanIn, u: dict = Depends(need("user", "reviewer", "admin"))):
+    """plan: 승인하고 시작, note: 진행 AI 에게 다시 만들게 함."""
+    collab_for(u, cid)
+    if b.plan is not None:
+        _guard(collab.approve_plan, u, cid, b.plan)
+    elif b.note and b.note.strip():
+        _guard(collab.replan, u, cid, b.note)
+    else:
+        raise HTTPException(422, "고칠 내용 입력 필요")
+    return {"ok": True}
+
+
+@app.post("/api/collabs/{cid}/say")
+def collab_say(cid: str, b: CollabSayIn, bg: BackgroundTasks, u: dict = Depends(need("user", "reviewer", "admin"))):
+    collab_for(u, cid)
+    if mid := _guard(collab.say, u, cid, b.text, b.to):
+        bg.add_task(collab.reply, cid, mid)
+    return {"ok": True}
+
+
+@app.post("/api/collabs/{cid}/parts/{no}")
+def collab_part(cid: str, no: int, b: CollabPartIn, u: dict = Depends(need("user", "reviewer", "admin"))):
+    collab_for(u, cid)
+    _guard(collab.part_action, u, cid, no, b.member, b.goal, b.note)
+    return {"ok": True}
+
+
+@app.post("/api/collabs/{cid}/set")
+def collab_set(cid: str, b: CollabSetIn, u: dict = Depends(need("user", "reviewer", "admin"))):
+    collab_for(u, cid)
+    if b.action == "pause":
+        _guard(collab.pause, u, cid)
+    elif b.action == "resume":
+        _guard(collab.resume, u, cid, b.max_tokens, b.max_minutes)
+    else:
+        _guard(collab.set_lead, u, cid, b.lead or 0)
+    return {"ok": True}
+
+
+@app.post("/api/collabs/{cid}/end")
+def collab_end(cid: str, b: CollabEndIn, bg: BackgroundTasks, u: dict = Depends(need("user", "reviewer", "admin"))):
+    """최종 승인 또는 중단. 중단은 작성한 코드가 있을 때만 실패 노하우로 저장."""
+    collab_for(u, cid)
+    if b.action == "approve":
+        return {"notes": _guard(collab.approve, u, cid, b.notes, b.reason)}
+    if _guard(collab.stop, u, cid, b.reason):
+        bg.add_task(collab.learn_stopped, cid)
+    return {"ok": True}
 
 
 # ── 검색·로그 ──────────────────────────────────────────

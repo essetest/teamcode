@@ -18,6 +18,7 @@ An AI development environment that keeps your team's know-how, even when you cha
 | Team Code extension for VS Code | Analyzes the open folder and proposes edits, and lets you chat with the connected AI, your team's know-how, people and AI teammates in one place. By default files stay untouched until you accept. Uses the OpenCode engine or a built-in engine |
 | Know-how | Created automatically from accepts, rejections, reverts, test results and key points in chats. Past failures in a file are supplied just before the AI edits it |
 | Team rules | Rules approved by their owner are supplied to all work in that module, repository or project |
+| Collaboration | Several AIs each write part of one goal and can change only their own files. TeamCode merges the parts and tests the whole. You approve the plan and the final result |
 | AI teammates | The server, a VS Code window or an external AI program (Claude Code, Codex, OpenCode) can work as a team member. Verification and human approval are required |
 | Secure Coding advice | Points out security weaknesses and how to fix them while people and AI write code. Works without the internet or a model. High-level weaknesses from AI are stopped at submission |
 | Isolated verification | Build, tests, mutation testing and static analysis in containers without network access (Java with Maven) |

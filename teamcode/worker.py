@@ -5,7 +5,7 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 
-from . import agent, db, duty, verifier
+from . import agent, collab, db, duty, verifier
 from .config import load
 from .mask import mask
 
@@ -17,7 +17,7 @@ def claim() -> dict | None:
     """대기 작업 1건 확보. SKIP LOCKED 로 중복 처리 방지. VS Code·외부 AI 팀원의 작업은 제출한 뒤의 검증만 담당."""
     # 소스나 Maven 부품을 받는 중인 저장소의 작업은 끝날 때까지 대기
     return db.row("""UPDATE tasks SET status = CASE WHEN source='manual' OR submitted THEN 'verifying' ELSE 'running' END, started_at=coalesce(CASE WHEN submitted THEN started_at END, now())
-        WHERE id = (SELECT id FROM tasks t WHERE status='queued'
+        WHERE id = (SELECT id FROM tasks t WHERE status='queued' AND (not_before IS NULL OR not_before <= now())
           AND NOT EXISTS (SELECT 1 FROM repos r WHERE r.id=t.repo_id AND r.sync IN ('queued','running') AND r.folder_key IS NULL AND NOT r.archived)
           AND (submitted OR assignee_id IS NULL OR EXISTS
             (SELECT 1 FROM users a JOIN users s ON s.id=a.sponsor_id WHERE a.id=t.assignee_id AND a.runner='server' AND a.active AND s.active))
@@ -26,6 +26,9 @@ def claim() -> dict | None:
 
 def process(task: dict) -> None:
     """작업 1건 처리. 실패로 끝나면 바로 실패 노하우로 저장(통과한 작업은 사람이 검토한 뒤 저장)."""
+    if task["collab_id"]:                       # 노하우는 협업이 끝날 때 한 번만 정리
+        collab.process(task)
+        return
     if task["submitted"]:
         _verify(task, duty.verify)
     elif task["source"] == "manual":
@@ -68,11 +71,15 @@ def main() -> None:
     size = load().sandbox.concurrency
     log.info("시작: 동시 작업 %d, 재대기 %d건", size, recover())
     free = threading.Semaphore(size)
+    seen = 0.0
     with ThreadPoolExecutor(size) as pool:
         while not _stop.is_set():
             if not free.acquire(timeout=1):
                 continue
             try:
+                if time.monotonic() - seen > 10:
+                    seen = time.monotonic()
+                    collab.sweep()
                 task = claim()
             except Exception as e:              # DB 중단 시 재시도
                 log.warning("DB 접속 실패, 5초 후 재시도: %s", e)

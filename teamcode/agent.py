@@ -75,19 +75,24 @@ class Stop(Exception):
 
 
 class Agent:
+    """tools, system, intro 를 바꿔 다른 단계에 사용(collab)."""
+    tools, system, intro = TOOLS, SYSTEM, ""
+
     def __init__(self, repo: dict, commit: str, task_id: str, kind: str, instruction: str, target: str | None,
                  version: dict, context: str = "", skills: list[dict] | None = None, on_step=None, rules: str = "", user_id: int | None = None,
-                 before_edit=None, about: str = "", tips: str = ""):
+                 before_edit=None, about: str = "", tips: str = "", base: str = ""):
+        """base: 시작 전에 적용할 변경분(협업의 공통 약속 등)."""
         self.cfg = load().agent
         self.repo, self.kind, self.version = repo, kind, version
         self.ws = Workspace(repo, commit, task_id)
+        self.ws.apply(base)
         self.ctx = {"user_id": user_id, "repo_id": repo["id"], "purpose": "위임 작업", "ref": task_id}
         self.before_edit, self.checked, self.refused = before_edit or (lambda *a: ""), set(), set()
         self.on_step = on_step or (lambda *a: None)
         self.deadline = time.monotonic() + self.cfg.max_minutes * 60
-        self.steps, self.summary, self.errors = 0, "", {}
-        user = [KIND[kind], f"지시: {instruction}"]
-        self.starter = "" if gitops.has_pom(repo, commit) else verifier.starter_pom(repo["jdk"])
+        self.steps, self.summary, self.errors, self.ended = 0, "", {}, False
+        user = [self.intro or KIND[kind], f"지시: {instruction}"]
+        self.starter = "" if (self.ws.dir / "pom.xml").is_file() or gitops.has_pom(repo, commit) else verifier.starter_pom(repo["jdk"])
         if self.starter:
             user.append("이 저장소에는 pom.xml 이 없습니다. Java 코드를 만들 때는 아래 내용으로 pom.xml 을 먼저 만드세요. groupId, artifactId, version 만 바꿀 수 있고, "
                         "다른 의존성·플러그인·버전은 서버에 없어 빌드가 실패합니다. JUnit 4 가 필요하면 junit:junit:4.13.2 만 사용할 수 있습니다.\n"
@@ -103,7 +108,7 @@ class Agent:
         if context:
             user.append(f"<참고자료>\n{context}\n</참고자료>")
         self.messages: list[dict] = []
-        self._add({"role": "system", "content": SYSTEM + (f"\n맡은 역할: {about}" if about else "")})
+        self._add({"role": "system", "content": self.system + (f"\n맡은 역할: {about}" if about else "")})
         self._add({"role": "user", "content": "\n\n".join(user)})
 
     def _add(self, msg: dict, tool: str | None = None, ms: int = 0) -> None:
@@ -125,10 +130,22 @@ class Agent:
         re.compile(pattern)
         return search.run(self.ws.dir, self.ws.files(), pattern)
 
+    def allow(self, path: str, exists: bool) -> None:
+        """쓰기를 막을 파일이면 ValueError. 협업의 파일 범위 제한에 사용."""
+
+    def before_turn(self) -> None:
+        """모델을 부르기 직전마다 실행. 협업의 중지·새 지시 확인에 사용."""
+
+    def finish(self, summary: str) -> None:
+        if not self.ws.diff().strip():
+            raise ValueError("변경분 없음. 수정 후 finish 호출")
+        self.summary, self.ended = summary, True
+
     def _write(self, path: str, text: str) -> None:
         if self.kind == "testgen" and not verifier.is_test(path):
             raise ValueError("테스트 생성 작업은 src/test 아래 파일만 수정 가능")
         p = self.ws.path(path)
+        self.allow(p.relative_to(self.ws.dir.resolve()).as_posix(), p.exists())
         if ".git" in (x.lower() for x in p.relative_to(self.ws.dir.resolve()).parts):
             raise ValueError("Git 설정 폴더는 수정 불가")
         if p.exists() and not p.is_file():
@@ -224,15 +241,17 @@ class Agent:
 
     def run(self) -> str:
         """finish 호출 시까지 반복 후 변경분(diff) 반환."""
+        self.ended = False
         while True:
             self.steps += 1
             if self.steps > self.cfg.max_steps:
                 raise Stop(f"최대 단계 {self.cfg.max_steps}회 초과")
             if time.monotonic() > self.deadline:
                 raise Stop(f"제한 시간 {self.cfg.max_minutes}분 초과")
+            self.before_turn()
             t0 = time.monotonic()
             with _slots():
-                reply = llm.chat(self.messages, self.version, tools=TOOLS, ctx=self.ctx, max_tokens=8192)
+                reply = llm.chat(self.messages, self.version, tools=self.tools, ctx=self.ctx, max_tokens=8192)
             used = reply.get("_tokens", 0)
             calls = reply.get("tool_calls") or []
             msg = {"role": "assistant", "content": reply.get("content") or ""}
@@ -244,17 +263,15 @@ class Agent:
             if not calls:
                 self._add({"role": "user", "content": "도구를 호출해 작업을 계속하세요. 완료했다면 finish 를 호출하세요."})
                 continue
-            finished = False
             for c in calls:
                 name, t0 = c["function"]["name"], time.monotonic()
                 try:
                     args = json.loads(c["function"]["arguments"] or "{}")
                     if name == "finish":
-                        if not self.ws.diff().strip():
-                            raise ValueError("변경분 없음. 수정 후 finish 호출")
-                        self.summary, finished, result = str(args.get("summary", "")), True, "종료"
+                        self.finish(str(args.get("summary", "")))
+                        result = "종료"
                     else:
-                        fn = getattr(self, f"t_{name}", None)
+                        fn = getattr(self, f"t_{name}", None) if any(t["function"]["name"] == name for t in self.tools) else None
                         if fn is None:
                             raise ValueError(f"없는 도구: {name}")
                         result = fn(**args)
@@ -262,7 +279,7 @@ class Agent:
                     result = f"오류: {type(e).__name__}: {e}"
                 self._add({"role": "tool", "tool_call_id": c.get("id", ""), "content": result}, name,
                           int((time.monotonic() - t0) * 1000))
-            if finished:
+            if self.ended:
                 return self.ws.diff()
             self._compact(used)
 
@@ -298,19 +315,39 @@ def pick_skills(kind: str, instruction: str, user_id: int, limit: int = 2, provi
         ORDER BY embedding <=> %s::vector LIMIT %s""", kind, db.vec(v), repos, db.vec(v), limit)
 
 
+def recorder(tid: str):
+    """단계 기록 함수."""
+    def on_step(seq, msg, tool, ms):
+        db.run("INSERT INTO steps(task_id,seq,message,tool,duration_ms) VALUES (%s,%s,%s,%s,%s)",
+               tid, seq, db.j(mask_obj(msg)), tool, ms)
+    return on_step
+
+
+def materials(tid: str, repo: dict, instruction: str, version: dict) -> dict:
+    """지시와 관련된 노하우·승인 규칙·보안 주의. Agent 에 그대로 전달. 제공한 노하우 번호는 작업에 기록."""
+    from . import duty
+    used = []
+    context = index.context_block(instruction, [repo["id"]], load().gateway.knowledge_tokens, used)
+    rules, _ = team.applicable(repo["id"], instruction)
+    duty.use(tid, used, [r["id"] for r in rules])
+
+    def before_edit(path: str, change: str) -> str:
+        if repo["id"] not in providers.shareable([repo["id"]], version["provider"]):
+            return ""
+        past = sessions.past_failures(repo["id"], [path], f"{instruction}\n{change}")
+        duty.use(tid, [m["id"] for m in past])
+        return sessions.caution_text(path, past)
+    return {"context": context, "rules": team.rules_text(rules), "before_edit": before_edit, "tips": secure.brief(repo["id"], instruction)}
+
+
 def run_task(task: dict) -> None:
     """작업 1건 처리. worker 가 호출."""
     tid = task["id"]
     repo = db.row("SELECT * FROM repos WHERE id=%s", task["repo_id"])
     user = db.row("SELECT * FROM users WHERE id=%s", task["user_id"])
 
-    def on_step(seq, msg, tool, ms):
-        db.run("INSERT INTO steps(task_id,seq,message,tool,duration_ms) VALUES (%s,%s,%s,%s,%s)",
-               tid, seq, db.j(mask_obj(msg)), tool, ms)
-
     agent = None
     try:
-        from . import duty
         member = members.get(task["assignee_id"]) if task.get("assignee_id") else None
         if member and repo["id"] not in members.repo_ids(member):
             raise PermissionError(f"AI 팀원 {member['name']} 의 저장소 권한 없음")
@@ -319,21 +356,11 @@ def run_task(task: dict) -> None:
         commit = gitops.rev(repo, task["base_commit"]) if task["base_commit"] else head
         version = members.choose(member, repo["id"]) if member else llm.choose(user["name"], [repo["id"]])
         skills = pick_skills(task["kind"], task["instruction"], who["id"], provider=version["provider"])
-        used = []
-        context = index.context_block(task["instruction"], [repo["id"]], load().gateway.knowledge_tokens, used)
-        rules, _ = team.applicable(repo["id"], task["instruction"])
-        duty.use(tid, used, [r["id"] for r in rules])
+        given = materials(tid, repo, task["instruction"], version)
         db.run("UPDATE tasks SET base_commit=%s, model_version=%s, skill_ids=%s WHERE id=%s",
                commit, version["name"], [s["id"] for s in skills], tid)
-        def before_edit(path: str, change: str) -> str:
-            if repo["id"] not in providers.shareable([repo["id"]], version["provider"]):
-                return ""
-            past = sessions.past_failures(repo["id"], [path], f"{task['instruction']}\n{change}")
-            duty.use(tid, [m["id"] for m in past])
-            return sessions.caution_text(path, past)
-
-        agent = Agent(repo, commit, tid, task["kind"], task["instruction"], task["target"], version, context, skills, on_step,
-                      team.rules_text(rules), who["id"], before_edit, member["about"] if member else "", secure.brief(repo["id"], task["instruction"]))
+        agent = Agent(repo, commit, tid, task["kind"], task["instruction"], task["target"], version, skills=skills, on_step=recorder(tid),
+                      user_id=who["id"], about=member["about"] if member else "", **given)
         diff, result = solve(agent, commit, task["target"],
                              lambda s: db.run("UPDATE tasks SET status=%s WHERE id=%s", s, tid))
         record_result(tid, diff, result, agent.summary)

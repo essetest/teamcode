@@ -286,8 +286,9 @@ java -cp "/opt/tools/pitest/*:$launcher:target/classes:target/test-classes:$(cat
     return killed, total, alive
 
 
-def verify(repo: dict, commit: str, diff: str, kind: str = "fix", target: str | None = None, strict: bool = True) -> dict:
-    """strict: AI 가 만든 변경분. 새로 생긴 높음 수준의 보안약점이 있으면 실패. 사람의 직접 작업은 확인 표시만."""
+def verify(repo: dict, commit: str, diff: str, kind: str = "fix", target: str | None = None, strict: bool = True, focus: set[str] | None = None) -> dict:
+    """strict: AI 가 만든 변경분. 새로 생긴 높음 수준의 보안약점이 있으면 실패. 사람의 직접 작업은 확인 표시만.
+    focus: 테스트가 실행해야 하는 파일. 협업의 부분은 담당 파일만, 공통 약속은 빈 값(구현 전이라 테스트 없음)."""
     cfg = load().verify
     checks: list[dict] = []
 
@@ -339,7 +340,7 @@ def verify(repo: dict, commit: str, diff: str, kind: str = "fix", target: str | 
 
         new = {t: ok for t, ok in res.items() if t not in base["all"]}
         failed = [t for t, ok in new.items() if not ok]
-        hit, total, missed = coverage(ws, repo, files)
+        hit, total, missed = coverage(ws, repo, files if focus is None else {p: f for p, f in files.items() if p in focus})
         if failed:
             checks.append(_r("신규 테스트", "fail", failed[:20] + [error_lines(log, 40)]))
             return done(False)

@@ -6,8 +6,11 @@
 <tr><td>Cloud AI<td>Claude, OpenAI, Gemini<td>API key, permission to send outside
 <tr><td>OpenRouter, OpenAI-compatible API<td>Any service that gives you an address and a key<td>API key, permission to send outside</table>
 <ul><li>To allow sending outside: run teamcode.sh external on on the server → choose the allowed projects for each connection<li>To set this up on the server itself: teamcode.sh ai</ul>
+<h3>Collaborate with several AIs</h3>
+<ol><li><b>New collaboration</b> → goal, repository and AIs → <b>Create plan</b><li>Review the plan from the lead AI → <b>Start with this plan</b><li>Each AI writes its part at the same time → TeamCode merges the parts and tests everything (updates by itself)<li>Review the result and know-how → <b>Approve code and know-how</b></ol>
+<ul><li>If you see <b>Decision needed</b>, change the assignee, retry or change the limit<li>For small changes, use New task below</ul>
 <h3>Give a task to AI</h3>
-<ol><li><b>New task</b> → choose a repository and a type → write the instruction → <b>Give to AI</b><li>Progress: Waiting → Editing → Verifying → Waiting for review (updates by itself)<li>Check the verification results and the changes → <b>Approve</b>, or write a reason and <b>Return</b><li>After approval, apply it in your own repository folder → check → commit. The commands are shown on the approved task</ol>
+<ol><li><b>Tasks</b> → <b>New task</b> → choose a repository and a type → write the instruction → <b>Give to AI</b><li>Progress: Waiting → Editing → Verifying → Waiting for review (updates by itself)<li>Check the verification results and the changes → <b>Approve</b>, or write a reason and <b>Return</b><li>After approval, apply it in your own repository folder → check → commit. The commands are shown on the approved task</ol>
 <table><tr><th>Type<th>Example instruction
 <tr><td>Fix a defect<td>The 10% discount is not applied when the order total is exactly 100,000. Fix it to follow the README
 <tr><td>Add a feature<td>Add a method to OrderPeriod that checks whether two periods overlap. Include the boundary days

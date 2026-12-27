@@ -4,6 +4,18 @@
 
 ## English
 
+### 0.3.0 (2026-12-27)
+
+- New: collaboration. Several AIs build one goal in parts and the parts are merged. See `New collaboration` and `Collaboration` in the web interface
+- A lead AI proposes the plan and you approve it. You can edit the assignee, work and files of each part
+- Each AI can save only its own files. The lead AI first writes the interfaces that parts share
+- All parts are merged and tested together. A failure goes back to the AI whose part caused it
+- You can give instructions, pause, change assignees, and limit usage and time
+- Know-how is collected once at the end. You choose what to save when you approve the result
+- The server AI and AI teammates that run on the server can take part. VS Code and external AI program teammates will follow in the next version
+- `New task` moved to the top of the `Tasks` list, and to `New collaboration` → `Give it to one AI`
+- The database gets three new tables, added automatically. The VS Code extension (0.2.3) is unchanged
+
 ### 0.2.1.6 (2026-12-27)
 
 - A task no longer fails with `InvalidTextRepresentation: invalid input syntax for type json` when the AI writes code that contains `\u0000`
@@ -177,6 +189,18 @@ Security release. Upgrade from 0.1.1 is recommended.
 
 ## 日本語
 
+### 0.3.0 (2026-12-27)
+
+- 協業を追加: 1 つの目標を複数の AI が分担して作り、1 つに統合します。Web 画面の `新しい協業` と `協業` から使えます
+- 進行 AI が計画を提案し、人が承認します。パートごとの担当、作業内容、変更できる範囲を直接修正できます
+- 各 AI は決められたファイルだけを保存できます。共通で使うインターフェースは進行 AI が先に作成します
+- 全パートを統合してテストし、失敗すると原因のパートの担当 AI に差し戻します
+- 協業中の指示、一時停止、担当の変更、使用量と時間の上限に対応しています
+- ノウハウは協業の終了時に 1 回だけ整理し、最終承認の画面で保存する項目を選びます
+- 参加できるのはサーバー AI と `サーバー実行` の AI メンバーです。VS Code と外部 AI プログラムのメンバーは次のバージョンで対応予定です
+- `新しいタスク` は `タスク` の一覧の上、または `新しい協業` → `1つのAIに任せる` に移動しました
+- データベースに表が 3 つ追加されます（自動適用）。VS Code 拡張機能（0.2.3）に変更はありません
+
 ### 0.2.1.6 (2026-12-27)
 
 - AI が `\u0000` を含むコードを書くと、タスクが `InvalidTextRepresentation: invalid input syntax for type json` で失敗する問題を修正しました
@@ -349,6 +373,18 @@ Security release. Upgrade from 0.1.1 is recommended.
 - AI メンバー: サーバー、VS Code、MCP 経由
 
 ## 한국어
+
+### 0.3.0 (2026-12-27)
+
+- 협업 추가: 목표 하나를 여러 AI가 나눠 만들고 하나로 합침. 웹 화면의 `새 협업`, `협업`
+- 진행 AI가 계획을 제안하고 사람이 승인. 부분별 담당, 할 일, 고칠 수 있는 범위를 직접 수정 가능
+- AI마다 정해진 파일만 저장 가능. 함께 쓰는 인터페이스는 진행 AI가 먼저 작성
+- 모든 부분을 합쳐 전체 시험하고, 실패하면 원인이 된 부분의 담당 AI에게 되돌림
+- 협업 중 지시, 잠시 멈춤, 담당 변경, 사용량과 시간 한도 지원
+- 노하우는 협업이 끝날 때 한 번 정리하고, 최종 승인 화면에서 저장할 항목 선택
+- 참여 가능한 AI: 서버 AI, `서버 실행` AI 팀원. VS Code와 외부 AI 프로그램 팀원은 다음 버전
+- `새 작업` 위치 변경: `작업` 목록 위, 또는 `새 협업` → `AI 하나에게 맡기기`
+- DB에 표 3개 추가(자동 적용). VS Code 확장(0.2.3)은 그대로
 
 ### 0.2.1.6 (2026-12-27)
 

@@ -115,7 +115,7 @@ def _command(u: dict, link: dict, head: str, rest: str, text: str, detail: bool)
     ids = repo_ids(u)
     if head == "상태":
         ts = db.rows("""SELECT t.id, t.status, t.instruction, r.name AS repo FROM tasks t JOIN repos r ON r.id=t.repo_id
-                        WHERE t.user_id=%s AND t.source='agent' ORDER BY t.created_at DESC LIMIT 5""", u["id"])
+                        WHERE t.user_id=%s AND t.source='agent' AND t.collab_id IS NULL ORDER BY t.created_at DESC LIMIT 5""", u["id"])
         return "\n".join(_line(t, detail) for t in ts) or tr("맡긴 작업 없음")
     if head == "작업" and rest:
         t = db.row("""SELECT t.id, t.status, t.grade, t.instruction, r.name AS repo FROM tasks t JOIN repos r ON r.id=t.repo_id WHERE t.id=%s AND t.repo_id = ANY(%s)""", rest, ids)
@@ -178,7 +178,7 @@ def notices(platform: str, detail: bool) -> list[tuple[int, str, str, str]]:
                         WHERE l.platform=%s AND l.notify AND u.active""", platform):
         u, items = {"id": l["user_id"], "name": l["name"], "role": l["role"]}, []
         for t in db.rows("""SELECT t.id, t.status, t.instruction, r.name AS repo FROM tasks t JOIN repos r ON r.id=t.repo_id
-                            WHERE t.user_id=%s AND t.source='agent' AND t.status IN ('review','failed') AND t.created_at > %s""", u["id"], l["created_at"]):
+                            WHERE t.user_id=%s AND t.source='agent' AND t.collab_id IS NULL AND t.status IN ('review','failed') AND t.created_at > %s""", u["id"], l["created_at"]):
             items.append((f"task:{t['id']}:{t['status']}", _line(t, detail) + (tr(f"\n{vpn_first()}변경 내용 확인과 승인") if t["status"] == "review" else "")))
         for r in _drafts(u, repo_ids(u)):
             if r["created_at"] > l["created_at"] and r["created_by"] != u["name"]:

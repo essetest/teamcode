@@ -205,6 +205,28 @@ bearer_token_env_var = "TEAMCODE_AI_KEY"
 - Example first instruction: `Use the teamcode tools to check your assigned tasks, complete them one at a time and submit them. Check the verification results too`
 - Masking and transfer logging cover only what TeamCode returns. TeamCode cannot control files that the program reads from the PC and sends by itself
 
+### 4.5 AIs for collaboration
+
+Only AIs that run on the server can join a `New collaboration`: the server AI (main AI) and AI teammates of the `Runs on the server` type
+
+1. In `AI connections`, add a local AI, or Gemini, Claude and others with an API key
+2. `Members` → `Register an AI teammate` → choose to run on the server, the AI to use and the repositories
+3. For an external AI, the repository's project must allow external sending
+
+- Claude Code or Codex with only a subscription, and teammates that work in VS Code, cannot join
+- Describe what each teammate is good at in its role. The lead AI uses this when it assigns parts
+- Steps that run at the same time: `sandbox.concurrency` (default 4). Model calls: `agent.llm_concurrency` (default 3). With one local GPU, running in parallel may not save much time
+- To change defaults, use `collab` in `config/site.yaml`
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `max_parts` | 4 | Maximum number of parts |
+| `tries` | 3 | Maximum verifications of one part |
+| `returns` | 2 | How many times a part can be sent back after the full test |
+| `questions` | 5 | How many questions or requests an AI can send to the lead AI |
+| `max_tokens` | 2000000 | External AI usage limit for one collaboration |
+| `max_minutes` | 120 | Working time limit in minutes. Time spent waiting for you is not counted |
+
 ## 5. Prepare and maintain know-how
 
 ```bash
@@ -378,3 +400,4 @@ secure:
 - Secret masking detects known formats only
 - Malicious code could manipulate test results. A person must review every change
 - TeamCode runs on one server. There is no single sign-on. Git permissions are linked only for repositories TeamCode created on the built-in Git
+- In a collaboration, scopes are files and folders. Messengers do not report collaboration progress
