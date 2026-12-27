@@ -193,6 +193,7 @@ Several AIs build parts of one larger goal, and the parts are merged. For small 
 - Know-how is collected once, at the end: one full record plus decisions, fixes and cautions. A stopped collaboration is saved as a failed case if code was written
 - To use the result, approve it, then select `Save the changes as a file` and run the commands shown. Nothing is pushed automatically
 - All members of the repository can watch. The creator, reviewers and administrators can control it
+- Passing the full test does not prove the code is correct. Before the final approval, check cases the AIs may have missed, such as zero, minimum values and rounding
 - Results are not guaranteed to be better than with one AI. Splitting closely linked work makes it harder
 
 ## 4. Know-how

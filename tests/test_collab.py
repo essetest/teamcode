@@ -158,6 +158,7 @@ def test_whole_flow(room):
                                             "src/test/java/com/example/stock/memory/MemoryStockTest.java", "src/test/java/com/example/stock/reserve/ReservationTest.java",
                                             "src/test/java/com/example/stock/ReserveWithStockTest.java"}
     assert ">= quantity" in c["diff"] and [x["kind"] for x in c["msgs"] if x["kind"] in ("question", "answer")] == ["question", "answer"] * 2      # 되돌아온 뒤 한 번 더
+    assert "진행 중 사람의 지시" in c["notes"][0]["text"] and "- 메서드 이름은 영어로" in c["notes"][0]["text"]      # 처음 목표 뒤에 바뀐 기준도 기록
     assert c["notes"][0]["kind"] == "전체" and any(x["kind"] == "해결" for x in c["notes"])
     # 부분은 작업 목록에 나오지 않고, 부분별 노하우도 없음
     assert not [t for t in http.get("/api/tasks", headers=r.h["dev"]).json() if t["repo"] == r.repo["name"]]

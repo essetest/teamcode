@@ -4,6 +4,11 @@
 
 ## English
 
+### 0.3.0.1 (2026-12-27)
+
+- Fixed: the full record of a collaboration kept only the original goal. Instructions you gave along the way are now recorded too
+- Clearer instructions for the AIs: test doubles must follow the shared contract exactly, and conflicts between the goal and the contract must be reported. Boundary values are checked in the plan and in the integration tests
+
 ### 0.3.0 (2026-12-27)
 
 - New: collaboration. Several AIs build one goal in parts and the parts are merged. See `New collaboration` and `Collaboration` in the web interface
@@ -189,6 +194,11 @@ Security release. Upgrade from 0.1.1 is recommended.
 
 ## 日本語
 
+### 0.3.0.1 (2026-12-27)
+
+- 修正: 協業の全体の記録に最初の目標だけが残り、途中で変わった人の指示が抜けていました
+- AI への指示を補強: テスト用の代役は共通の取り決めの条件と例外を同じように守り、目標と取り決めが合わないときは報告します。計画と統合テストで境界値も確認します
+
 ### 0.3.0 (2026-12-27)
 
 - 協業を追加: 1 つの目標を複数の AI が分担して作り、1 つに統合します。Web 画面の `新しい協業` と `協業` から使えます
@@ -373,6 +383,11 @@ Security release. Upgrade from 0.1.1 is recommended.
 - AI メンバー: サーバー、VS Code、MCP 経由
 
 ## 한국어
+
+### 0.3.0.1 (2026-12-27)
+
+- 수정: 협업의 전체 기록 노하우에 처음 목표만 남고, 진행 중에 바뀐 사람의 지시가 빠지던 문제
+- AI 지시문 보강: 테스트용 대역도 공통 약속의 조건과 예외를 그대로 지키고, 목표와 공통 약속이 어긋나면 알림. 계획과 통합 시험에서 경계값 확인
 
 ### 0.3.0 (2026-12-27)
 
