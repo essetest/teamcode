@@ -94,7 +94,7 @@ scripts/pc-setup.sh --embed
 | Enter | Decide later. Use the option if you do not want to be asked again | `--git later` |
 
 - The question appears once. It also appears once when you update from 0.2.1.1 or earlier
-- If you choose 1, the installer asks for a Git account name after the server starts. Then a menu appears where you can create a repository, upload a folder of source code, or connect to an external Git
+- If you choose 1, the installer asks for the administrator's Git account name after the server starts. Then a menu appears where you can create a repository, upload a folder of source code, or connect to an external Git
 - If you choose 2 or 3, a menu for registering repositories appears after the server starts. In every case you can press Enter and do it later under `Repositories` in the web interface
 - To change it later: `~/teamcode/teamcode.sh git builtin`, `git external` or `git local <folder>`. `teamcode.sh git` shows the current state
 - You can use all three together. To register repositories, see the [administration manual, section 2](admin.md#2-repositories-and-projects)
@@ -112,6 +112,7 @@ This is separate from the built-in Git server. It is the program developers use 
 
 - If you enter `n`, you are not asked again. To install it later: `~/teamcode/teamcode.sh git install`
 - To install without being asked: `scripts/pc-setup.sh --install-git`
+- Before your first commit, set these once: `git config --global user.name "Your name"` and `git config --global user.email "name@example.com"`
 - If Git cannot be installed, the TeamCode installation still continues. On a machine without internet access, install Git beforehand
 
 ### 2.2 Start with the model server: Windows

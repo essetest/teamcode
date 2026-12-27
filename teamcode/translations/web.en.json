@@ -578,5 +578,6 @@
  "저장소가 아직 없으면 새 저장소 만들기. 소스 폴더만 있으면 저장소 등록에서 소스만 있는 폴더 선택": "No repository yet? Create a new one. If you only have a folder of source code, choose Add repository, then the folder option",
  "저장소를 만들고 등록함. 색인은 서버가 계속 진행하며, 이 화면을 닫아도 됨": "Repository created and added. The server keeps indexing it, so you can close this page",
  "찾은 폴더 없음": "No folders found",
- "처음 한 번은 {0}/git/ 에 로그인해 임시 비밀번호 변경. 그다음부터 clone, push 할 때 Git 계정과 비밀번호 입력": "First sign in once at {0}/git/ and change the temporary password. After that, enter your Git account and password when you clone or push"
+ "처음 한 번은 {0}/git/ 에 로그인해 임시 비밀번호 변경. 그다음부터 clone, push 할 때 Git 계정과 비밀번호 입력": "First sign in once at {0}/git/ and change the temporary password. After that, enter your Git account and password when you clone or push",
+ "이 PC 에서 처음 커밋하는 경우 이름과 메일 주소를 한 번 설정": "Before your first commit on this PC, set your name and email address once"
 }

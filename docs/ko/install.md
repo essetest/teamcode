@@ -93,7 +93,7 @@ scripts/pc-setup.sh --embed
 | Enter | 나중에 결정. 다시 묻지 않게 하려면 옵션 사용 | `--git later` |
 
 - 질문은 한 번만 표시. 0.2.1.1 이하에서 업데이트한 경우에도 한 번 표시
-- 1을 고르면 서버를 켠 뒤 Git 계정 이름을 묻고 이어서 저장소 메뉴 표시: 새 저장소 만들기, 소스만 있는 폴더 올리기, 외부 Git 연결
+- 1을 고르면 서버를 켠 뒤 관리자의 Git 계정 이름을 묻고 이어서 저장소 메뉴 표시: 새 저장소 만들기, 소스만 있는 폴더 올리기, 외부 Git 연결
 - 2, 3을 고르면 서버를 켠 뒤 저장소 등록 메뉴 표시. 모두 Enter로 넘기고 웹 화면의 `저장소 관리`에서 등록 가능
 - 나중에 변경: `~/teamcode/teamcode.sh git builtin`, `git external`, `git local <폴더>`. 현재 상태는 `teamcode.sh git`
 - 세 방식을 함께 사용 가능. 등록 방법은 [관리 매뉴얼 2장](admin.md#2-저장소와-프로젝트)
@@ -111,6 +111,7 @@ scripts/pc-setup.sh --embed
 
 - `n`을 입력하면 다시 묻지 않음. 나중에 설치: `~/teamcode/teamcode.sh git install`
 - 묻지 않고 설치: `scripts/pc-setup.sh --install-git`
+- 처음 커밋하기 전에 한 번 설정: `git config --global user.name "이름"`, `git config --global user.email "name@example.com"`
 - 설치하지 못해도 TeamCode 설치는 계속 진행. 인터넷이 없는 장비는 git을 미리 설치
 
 ### 2.2 모델 서버와 함께 켜기: Windows

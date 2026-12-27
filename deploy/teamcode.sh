@@ -132,7 +132,7 @@ get_git() {      # 운영체제의 공식 설치 방법 사용
     else xcode-select --install 2>/dev/null || true
       say "  화면에 뜬 Apple 개발자 도구 설치 창에서 '설치' 선택. 몇 분 걸림" "  Choose Install in the Apple developer tools window on your screen. It takes a few minutes" "  画面に表示された Apple デベロッパツールのウィンドウで「インストール」を選択してください。数分かかります"
       [[ ! -t 0 ]] || read -rp "$(say "  설치가 끝나면 Enter" "  Press Enter when it has finished" "  完了したら Enter"): " _ || true; fi
-  elif command -v apt-get >/dev/null 2>&1; then root_run apt-get update -q && root_run env DEBIAN_FRONTEND=noninteractive apt-get install -y -q git
+  elif command -v apt-get >/dev/null 2>&1; then root_run apt-get update -q || true; root_run env DEBIAN_FRONTEND=noninteractive apt-get install -y -q git
   elif command -v dnf >/dev/null 2>&1; then root_run dnf install -y -q git
   else return 1; fi
 }
@@ -217,7 +217,7 @@ git_next() {   # 서버를 켠 뒤: 고른 방식에 맞춰 저장소 만들기�
   if [[ $way == builtin ]]; then
     say "내장 Git 주소: $(url)/git/" "Built-in Git address: $(url)/git/" "内蔵Gitのアドレス: $(url)/git/"
     if [[ -t 0 && -t 1 ]]; then
-      read -rp "$(say "clone·push 에 쓸 본인의 Git 계정 이름 (영문, 예: kim. Enter: 나중에)" "Your Git account name for clone and push (letters, e.g. kim. Enter: later)" "clone・push に使う自分のGitアカウント名 (英字、例: kim。Enter: 後で)"): " n || n=""
+      read -rp "$(say "관리자($(user))가 clone·push 에 쓸 Git 계정 이름 (영문, 예: $(user). 다른 팀원의 계정은 나중에 웹에서. Enter: 나중에)" "Git account name for the administrator ($(user)) to clone and push (letters, e.g. $(user). Create accounts for others later in the web UI. Enter: later)" "管理者($(user))が clone・push に使うGitアカウント名 (英字、例: $(user)。ほかのメンバーのアカウントは後でWeb画面で作成。Enter: 後で)"): " n || n=""
       [[ -z $n ]] || admin git-link "$(user)" "$n" || true
       repo || true
     fi
