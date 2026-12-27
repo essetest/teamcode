@@ -696,14 +696,19 @@ def list_memories(store_id: int | None = None, q: str = "", flagged: bool = Fals
         store_check(u, store_id)
         ids = [store_id]
     words = " & ".join(index.tokens(q)[:10]) if q.strip() else None
+    # 의미 검색을 켠 경우 표현이 다른 사례도 포함. 직접 찾는 검색이므로 기준은 search_memories 의 weak 와 같음. 낱말이 모두 있는 사례, 비슷한 순서로 표시
+    low = load().search.min_similarity - 0.1
+    hits = [m for m in index.memory_candidates(q, ids, 20) if (m["similarity"] or 0) >= low] if words and not retired else []
+    near = [m["id"] for m in sorted(hits, key=lambda m: -m["similarity"])]
     out = db.rows(f"""SELECT m.id, m.repo_id, coalesce(r.label, r.name) AS store, m.title, m.outcome, m.lesson, m.lesson_by, m.content, m.source_model, m.used,
         m.kind, m.ref, m.paths, CASE WHEN m.{harvest.AUTO} THEN m.flags || '{{chat}}'::text[] ELSE m.flags END AS flags, m.retired, m.merged_into, m.reviewed_by, m.created_at, m.author_kind, coalesce(coalesce(s.user_id, t.user_id) = %s OR m.author = %s, false) AS mine,
         -- 사람의 실패 사례는 이름을 표시하지 않음
         CASE WHEN m.author_kind='ai' OR m.outcome='success' OR m.author=%s THEN m.author END AS author
         FROM memories m JOIN repos r ON r.id=m.repo_id LEFT JOIN sessions s ON s.id=m.session_id LEFT JOIN tasks t ON t.id=m.task_id
         WHERE m.repo_id = ANY(%s) AND CASE WHEN 'ai_note' = ANY(m.flags) THEN %s ELSE m.retired=%s END AND (NOT %s OR m.flags <> '{{}}' OR m.{harvest.AUTO})
-          AND (%s::text IS NULL OR m.tsv @@ to_tsquery('simple', %s))
-        ORDER BY m.id DESC LIMIT 200""", u["id"], u["name"], u["name"], ids, flagged, retired, flagged, words, words)
+          AND (%s::text IS NULL OR m.tsv @@ to_tsquery('simple', %s) OR m.id = ANY(%s))
+        ORDER BY CASE WHEN %s::text IS NULL OR m.tsv @@ to_tsquery('simple', %s) THEN 0 ELSE array_position(%s::bigint[], m.id::bigint) END, m.id DESC LIMIT 200""",
+        u["id"], u["name"], u["name"], ids, flagged, retired, flagged, words, words, near, words, words, near)
     help_ = {r["id"]: r for r in db.rows(curate.HELP, [m["id"] for m in out if m["used"]])}
     return [{**m, "helped": help_[m["id"]]["ok"] if m["id"] in help_ else 0, "judged": help_[m["id"]]["n"] if m["id"] in help_ else 0,
              "flag_names": [tr(curate.FLAG[f]) for f in m["flags"]], "content": record(m["content"]), "lesson": record(m["lesson"])} for m in out]

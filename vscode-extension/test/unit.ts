@@ -10,7 +10,15 @@ import ja from "../i18n/ja.json";
 import { Guard } from "../src/guard";
 import { langOf, setLang, T } from "../src/i18n";
 import { program } from "../src/program";
-import { allowedCommand, Collector, commandFile, compact, countLines, estimate, fillCommand, fuzzy, hidden, ignoreComment, Msg, needsCheck, numbered, pathMark, pathMarks, replaceOnce, safeUrl, summarizeFiles, transcript, unified } from "../src/text";
+import { allowedCommand, Collector, commandFile, commitMessage, compact, countLines, estimate, fillCommand, fuzzy, hidden, ignoreComment, Msg, needsCheck, numbered, pathMark, pathMarks, replaceOnce, safeUrl, summarizeFiles, transcript, unified } from "../src/text";
+
+test("커밋 메시지: 제목은 첫 문장, 길면 낱말 사이에서 줄임", () => {
+  assert.equal(commitMessage("오류 문구 수정.", "T1"), "오류 문구 수정\n\nAI-Task: T1");
+  const long = "재고가 0개면 품절을 돌려주도록 변경. 1개 이상이고 최소 수량보다 적으면 그대로 부족";
+  assert.equal(commitMessage(long, "T1"), `재고가 0개면 품절을 돌려주도록 변경\n\n${long}\n\nAI-Task: T1`);
+  const title = commitMessage("word ".repeat(30), "T1").split("\n")[0];
+  assert.ok(title.length <= 71 && title.endsWith("word…"));
+});
 
 test("열린 폴더 밖·비밀 파일 차단", () => {
   const base = fs.mkdtempSync(path.join(os.tmpdir(), "teamcode-")), dir = path.join(base, "app");

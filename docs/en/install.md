@@ -140,7 +140,7 @@ TEAMCODE_LLM_URL=http://<address>:<port> TEAMCODE_LLM_KEY=<key> scripts/pc-setup
 
 ### 2.5 Connect VS Code
 
-1. Extensions view → `...` → Install from VSIX → `vscode-extension/team-code-0.2.2.vsix`
+1. Extensions view → `...` → Install from VSIX → `vscode-extension/team-code-0.2.3.vsix`
 2. F1 → `Team Code: Connect to server` → `http://127.0.0.1:18000` → enter the API key
 3. Show the API key with `~/teamcode/teamcode.sh key`. This is the key for TeamCode, not for an AI service
 4. If a message says that the main AI is not connected, choose `AI Connection Settings`

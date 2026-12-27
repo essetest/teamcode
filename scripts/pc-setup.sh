@@ -65,7 +65,10 @@ if ((embed)); then
   source deploy/versions.env; f=$H/models/$EMBED_FILE
   command -v sha256sum >/dev/null || sha256sum() { shasum -a 256 "$@"; }
   if [[ ! -f $f ]]; then
-    say "  의미 검색 모델 내려받기: $EMBED_FILE" "  Downloading the semantic search model: $EMBED_FILE" "  意味検索モデルのダウンロード: $EMBED_FILE"; curl -fL --retry 3 -C - --progress-bar -o "$f.part" "https://huggingface.co/$EMBED_REPO/resolve/main/$EMBED_FILE"
+    say "  의미 검색 모델 내려받기: $EMBED_FILE" "  Downloading the semantic search model: $EMBED_FILE" "  意味検索モデルのダウンロード: $EMBED_FILE"
+    # 주소 이동 응답까지 진행 막대로 표시되어 끝난 것처럼 보이므로 실제 주소를 먼저 확인
+    src=https://huggingface.co/$EMBED_REPO/resolve/main/$EMBED_FILE; to=$(curl -fsIL --retry 3 -o /dev/null -w '%{url_effective}' "$src") || to=$src
+    curl -fL --retry 3 -C - --progress-bar -o "$f.part" "$to"
     [[ $(sha256sum "$f.part" | cut -d' ' -f1) == "$EMBED_SHA256" ]] || { rm -f "$f.part"; say "해시 불일치: $EMBED_FILE. 다시 실행" "Hash mismatch: $EMBED_FILE. Run again" "ハッシュ不一致: ${EMBED_FILE}。再実行してください"; exit 1; }
     mv "$f.part" "$f"
   fi

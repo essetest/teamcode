@@ -4,6 +4,15 @@
 
 ## English
 
+### 0.2.1.4 (2026-12-27)
+
+- The know-how list in the web interface also finds entries with a similar meaning when semantic search is on. Before, it only matched the same words
+- Searching from "To check" in the know-how list now searches all entries
+- The commit message filled in after applying a task no longer cuts the title in the middle of a word. A long instruction goes into the body
+- `pc-setup.sh --embed` shows one progress bar. Before, a second bar at 100% appeared first
+- A first installation no longer suggests `search-eval`
+- The VS Code extension is 0.2.3. No database change
+
 ### 0.2.1.3 (2026-12-27)
 
 - You can add people, create projects, choose their team and set areas with owners in the web interface. Before, this needed commands on the server
@@ -148,6 +157,15 @@ Security release. Upgrade from 0.1.1 is recommended.
 
 ## 日本語
 
+### 0.2.1.4 (2026-12-27)
+
+- 意味検索が有効な場合、Web 画面のノウハウ一覧でも意味の近い事例を表示します。これまでは同じ単語を含む事例だけでした
+- ノウハウ一覧の「要確認」で検索すると、すべての事例から検索します
+- 作業の適用後に自動入力されるコミットタイトルが単語の途中で切れないようにしました。長い指示は本文に記録します
+- `pc-setup.sh --embed` の進行バーを 1 本にしました。これまでは 100% のバーが先に表示されていました
+- 初回インストールで不要な `search-eval` の案内を表示しません
+- VS Code 拡張機能は 0.2.3 です。データベースの変更はありません
+
 ### 0.2.1.3 (2026-12-27)
 
 - 人のメンバーの登録、プロジェクトの作成、チームと担当範囲の指定が Web 画面でできます。これまではサーバーでのコマンドが必要でした
@@ -291,6 +309,15 @@ Security release. Upgrade from 0.1.1 is recommended.
 - AI メンバー: サーバー、VS Code、MCP 経由
 
 ## 한국어
+
+### 0.2.1.4 (2026-12-27)
+
+- 의미 검색을 켠 경우 웹 노하우 목록에서도 뜻이 비슷한 사례 표시. 이전에는 같은 낱말이 있는 사례만 표시
+- 노하우 목록의 "확인 필요"에서 검색하면 사례 전체에서 검색
+- 작업 적용 뒤 자동 입력되는 커밋 제목이 낱말 중간에서 잘리지 않음. 긴 지시는 본문에 기록
+- `pc-setup.sh --embed`의 진행 막대를 하나만 표시. 이전에는 100% 막대가 먼저 표시
+- 첫 설치에 필요 없는 `search-eval` 안내 삭제
+- VS Code 확장은 0.2.3. DB 변경 없음
 
 ### 0.2.1.3 (2026-12-27)
 

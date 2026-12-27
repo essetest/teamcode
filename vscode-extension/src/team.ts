@@ -5,6 +5,7 @@ import { Gateway, Member, Task, TaskDetail } from "./gateway";
 import { gitRun } from "./git";
 import { lang, T } from "./i18n";
 import { here, why } from "./panel";
+import { commitMessage } from "./text";
 
 export const TASK = "teamcode-task";
 const STATUS: Record<string, [string, string]> = { queued: [T("대기"), "clock"], running: [T("진행 중"), "sync"], verifying: [T("검증 중"), "beaker"], review: [T("검토 필요"), "eye"], approved: [T("승인"), "pass"], rejected: [T("반려"), "circle-slash"], failed: [T("실패"), "error"], open: [T("직접 작업 중"), "edit"] };
@@ -141,7 +142,7 @@ async function commitDraft(t: TaskDetail): Promise<void> {
   try {
     const git = (await vscode.extensions.getExtension("vscode.git")?.activate())?.getAPI(1);
     const box = git?.getRepository(vscode.workspace.workspaceFolders![0].uri)?.inputBox;
-    if (box && !box.value.trim()) box.value = `${t.instruction.split("\n")[0].slice(0, 70)}\n\nAI-Task: ${t.id}`;
+    if (box && !box.value.trim()) box.value = commitMessage(t.instruction, t.id);
   } catch { /* Git 확장을 끈 경우 직접 입력 */ }
 }
 

@@ -206,3 +206,14 @@ export function transcript(ms: Msg[], limit: number): string {
   }
   return out.reverse().join("\n\n");
 }
+
+/** 작업 지시로 만드는 커밋 메시지. 첫 문장이 길면 낱말 사이에서 줄이고, 줄인 경우 지시 전체를 본문에 기록. */
+export function commitMessage(instruction: string, id: string, max = 70): string {
+  const full = instruction.trim(), first = full.split("\n")[0].split(/(?<=[^\d][.!?])\s/)[0].trim().replace(/\.$/, "");
+  let title = first;
+  if (title.length > max) {
+    const cut = first.slice(0, max), at = cut.lastIndexOf(" ");
+    title = `${(at > max / 2 ? cut.slice(0, at) : cut).trimEnd()}…`;
+  }
+  return [title, ...(full.replace(/\.$/, "") === title ? [] : [full]), `AI-Task: ${id}`].join("\n\n");
+}

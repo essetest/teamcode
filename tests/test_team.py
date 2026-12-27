@@ -166,6 +166,17 @@ def test_curation(env):
     assert "환율" in http.get("/api/memories?q=환율", headers=a).json()[0]["title"]
 
 
+def test_list_finds_similar_meaning(env, monkeypatch):
+    """목록 검색: 낱말이 달라도 의미가 비슷한 사례 표시. 낱말이 모두 있는 사례가 먼저, 기준 미달은 제외."""
+    ids = [db.row("INSERT INTO memories(repo_id,title,content,outcome,tsv) VALUES (%s,%s,'-','success',to_tsvector('simple',%s)) RETURNING id",
+                  env["order"], t, " ".join(index.tokens(t)))["id"] for t in (f"minus{env['tag']}", "negative", "other")]
+    monkeypatch.setattr(index, "memory_candidates", lambda q, repos, limit: [{"id": i, "similarity": x} for i, x in zip(ids, (0.9, 0.7, 0.2))])
+    get = lambda q: [m["id"] for m in http.get(f"/api/memories?store_id={env['order']}&q={q}", headers=env["h"]["a"]).json()]
+    assert get(f"minus{env['tag']}") == ids[:2]
+    monkeypatch.setattr(index, "memory_candidates", lambda q, repos, limit: [{"id": i, "similarity": None} for i in ids])      # 의미 검색을 끈 경우
+    assert get(f"minus{env['tag']}") == ids[:1]
+
+
 def test_effect_measurement(env, monkeypatch):
     monkeypatch.setitem(load(), "knowledge", {**load()["knowledge"], "measure_percent": 100})
     sid, got = start(env, "b", "order", "쿠폰 유효기간 검사 수정")

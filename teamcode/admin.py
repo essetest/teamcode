@@ -336,8 +336,10 @@ def handover(a):
 def reembed(a):
     from . import index
     from .config import load
-    say(f"벡터 재계산 {index.reembed(load().embed.dim)}건")
-    say("다음 순서: search-eval --compare <교체 전 결과 파일> 로 검색 품질 확인")
+    n = index.reembed(load().embed.dim)
+    say(f"벡터 재계산 {n}건")
+    if n:
+        say("다음 순서: search-eval --compare <교체 전 결과 파일> 로 검색 품질 확인")
 
 
 def search_eval(a):
