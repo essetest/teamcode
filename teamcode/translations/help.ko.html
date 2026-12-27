@@ -17,7 +17,7 @@
 <tr><td>서버 실행<td>서버가 맡은 작업을 바로 처리. 작업마다 다른 모델과 역할 지정 가능
 <tr><td>VS Code 근무<td>VS Code 를 켜 둔 PC에서 AI 가 대기 작업을 가져와 처리
 <tr><td>외부 AI 프로그램<td>Claude Code, Codex, OpenCode 등이 MCP 주소(이 서버 주소 뒤에 /mcp)로 접속해 처리</table>
-<ul><li>맡기기: <b>새 작업</b> → 담당 선택. 생략하면 서버 AI<li>등록: <b>팀원</b> → AI 팀원 등록 (관리자). 책임자 1명 필수<li>AI 는 코드 승인, 규칙 승인, 노하우 확정 불가. 모든 결과는 격리 검증 후 사람이 검토<li>이상 동작 시: <b>팀원</b> → 해당 AI → 중지. 책임자와 관리자가 가능</ul>
+<ul><li>맡기기: <b>새 작업</b> → 담당 선택. 생략하면 서버 AI<li>등록: <b>팀원</b> → AI 팀원 등록 (관리자). 책임자 1명 필수. <b>사용할 AI</b>에서 팀원마다 다른 AI 선택, 새 AI 는 주소와 키를 그 자리에서 입력<li>AI 는 코드 승인, 규칙 승인, 노하우 확정 불가. 모든 결과는 격리 검증 후 사람이 검토<li>이상 동작 시: <b>팀원</b> → 해당 AI → 중지. 책임자와 관리자가 가능</ul>
 <h3>지시 요령</h3>
 <ul><li>좋은 지시: 현재 동작 + 기대 동작 + 근거. 한 작업에 한 가지<li>AI는 저장소를 직접 변경하지 않음. 적용과 커밋은 개발자 담당<li>커밋의 AI-Task 표시 생략 금지 (노하우 기록 연결)</ul>
 <h3>노하우</h3>
@@ -39,6 +39,9 @@
 <h3>저장소 등록 (관리자)</h3>
 <ol><li><b>저장소 관리</b> → <b>저장소 등록</b> → 위치와 주소, 인증 입력 → <b>연결 확인</b> → <b>등록</b><li>소스 받기와 색인이 끝나면 새 작업에서 선택 가능. 여러 저장소 등록 가능</ol>
 <ul><li>연결 가능: GitHub, GitLab, Bitbucket, 사내 Git, 내장 Git, 서버의 폴더<li>새 작업의 자동 검증 대상: Maven 기반 Java 저장소. 그 밖의 저장소는 질문과 VS Code 작업에 사용<li>새 커밋은 10분마다 자동 반영<li>터미널에서 등록: {home}/teamcode.sh repo</ul>
+<h3>새 저장소 만들기 (관리자)</h3>
+<ol><li><b>저장소 관리</b> → <b>새 저장소 만들기</b> → 이름 입력 → <b>만들고 등록</b>. 소스만 있는 폴더는 <b>저장소 등록</b> → 소스만 있는 폴더 선택<li>저장소 화면에서 팀원 옆의 <b>Git 계정 만들기</b> → 임시 비밀번호를 본인에게 전달<li>본인이 이 서버 주소 뒤에 /git/ 을 붙인 화면에서 로그인해 비밀번호 변경 → 저장소 화면의 주소로 git clone</ol>
+<ul><li>사용할 팀원으로 지정한 사람은 Git 권한이 자동으로 적용됨<li>내장 Git 이 없으면 서버에서 실행: {home}/teamcode.sh git builtin</ul>
 <h3>켜기·끄기</h3>
 <ul><li>서버: teamcode.sh up / down / status<li>Windows PC: start-teamcode.cmd / stop-teamcode.cmd 더블클릭<li>Mac: ~/teamcode/mac 폴더의 start-teamcode.command / stop-teamcode.command 더블클릭</ul>
 <h3>언어</h3>

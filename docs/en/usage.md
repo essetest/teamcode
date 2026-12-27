@@ -126,8 +126,8 @@ You need to open a repository that is registered on the server. The members are 
 | `New task`, `Tasks` | Assign work to the server, see verification results, approve or reject |
 | `Ask` | Questions answered from the registered repositories |
 | `Know-how` | Search cases, correct lessons, handle entries that need review, add and approve rules |
-| `Members` | People and AI teammates. Add people and AI teammates, stop them, reissue keys |
-| `Repositories` | Add, change and remove repositories, see their update status, manage Git sign-in details |
+| `Members` | People and AI teammates. Add people and AI teammates, stop them, reissue keys, create built-in Git accounts |
+| `Repositories` | Create, add, change and remove repositories, find the clone address, see their update status, manage Git sign-in details |
 | `AI connections` | Register local AI, cloud AI, OpenRouter or an OpenAI-compatible API, choose the AI for the main AI, the know-how AI and each teammate, and set allowed transfers |
 | `Projects` | Create a project, choose its team and areas, know-how flow, effect of know-how, Secure Coding results |
 | `Skills` | Approve automatically drafted procedures |

@@ -21,7 +21,8 @@ An AI development environment that keeps your team's know-how, even when you cha
 | AI teammates | The server, a VS Code window or an external AI program (Claude Code, Codex, OpenCode) can work as a team member. Verification and human approval are required |
 | Secure Coding advice | Points out security weaknesses and how to fix them while people and AI write code. Works without the internet or a model. High-level weaknesses from AI are stopped at submission |
 | Isolated verification | Build, tests, mutation testing and static analysis in containers without network access (Java with Maven) |
-| AI connections | Choose local AI (llama.cpp, Ollama, LM Studio, vLLM), cloud AI (Claude, OpenAI, Gemini), OpenRouter or any OpenAI-compatible API. The main AI, the know-how AI and each AI teammate can use different ones. Sending data outside is off by default |
+| AI connections | Choose local AI (llama.cpp, Ollama, LM Studio, vLLM), cloud AI (Claude, OpenAI, Gemini), OpenRouter or any OpenAI-compatible API. The main AI, the know-how AI and each AI teammate can use different ones, including several local AI servers. Sending data outside is off by default |
+| Repositories | Connect GitHub, GitLab, Bitbucket or any other Git, create a repository on the built-in Git server, or upload a folder of source code, all in the web interface |
 | Connection modes | VPN only (default) or direct access over HTTPS |
 | Messengers | Assign work and get notifications in Telegram, Slack or Mattermost. Code is never sent |
 
@@ -36,7 +37,8 @@ Minimum requirements when you use an external AI or a model on another machine, 
 | Free disk space | 40 GB | 40 GB | 40 GB |
 | Model on the same machine | NVIDIA GPU with 24 GB, 32 GB of memory, 80 GB of disk | NVIDIA GPU with 24 GB, 32 GB of memory, 80 GB of disk | 48 GB of memory, 80 GB of disk |
 
-- All: Docker, Git, internet access for the first installation, and at least one AI to connect (a local AI, or an API key for an external service)
+- All: Docker, internet access for the first installation, and at least one AI to connect (a local AI, or an API key for an external service)
+- Git is needed to download the source. The installer checks for Git on the PC and offers to install it if it is missing
 - Some of these numbers are estimates. For the details and where they come from, see [Minimum requirements](docs/en/install.md#minimum-requirements)
 
 ```bash
@@ -46,6 +48,7 @@ scripts/pc-setup.sh
 ```
 
 - Run it in a WSL terminal on Windows, or in Terminal on a Mac. It installs to `~/teamcode`
+- The installer checks for Git, asks where your source code will be kept, and can create your first repository on the built-in Git server
 - The last step asks which AI to use. To change it later: `~/teamcode/teamcode.sh ai`
 - Open `http://127.0.0.1:18000`. Show your API key with `~/teamcode/teamcode.sh key`
 - Install `vscode-extension/team-code-<version>.vsix` in VS Code, press F1 and run `Team Code: Connect to server`

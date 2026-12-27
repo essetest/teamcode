@@ -2,9 +2,10 @@
 import logging
 import signal
 import threading
+import time
 from datetime import datetime, timedelta
 
-from . import db, duty, harvest, index, nightly, repos
+from . import db, duty, forge, harvest, index, nightly, repos
 from .config import data_path, load
 
 log = logging.getLogger("teamcode.scheduler")
@@ -20,7 +21,14 @@ def due(last: datetime | None, now: datetime, hour: int) -> bool:
 
 def _prepare() -> None:
     """등록·갱신을 요청한 저장소를 바로 처리. 10분 색인이나 야간 작업이 길어져도 기다리지 않음."""
+    at = 0.0
     while not _stop.is_set():
+        if time.monotonic() >= at:              # 저장소 권한이나 Git 계정이 바뀌면 내장 Git 에도 30초 안에 적용
+            try:
+                forge.sync()
+            except Exception as e:              # Git 서버가 아직 시작 중이거나 꺼진 경우 재시도
+                log.warning("내장 Git 권한 맞추기 실패: %s", e)
+            at = time.monotonic() + 30
         try:
             busy = repos.next_one()
         except Exception as e:                  # DB 중단 시 재시도

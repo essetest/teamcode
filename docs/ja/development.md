@@ -82,6 +82,7 @@ TEAMCODE_TEST_ENGINE=builtin node test/run.mjs <VS Code の実行ファイル> c
 | 成功と失敗の判定 | `sessions.py` の `judge` | `test_sessions.py` |
 | ルールの承認権限 | `team.py` の `can_approve` | `test_team.py` |
 | リポジトリの登録、Git サーバーごとの案内と認証 | `repos.py`、`gitauth.py` の `SERVICES`。ターミナルのメニューは `admin.py` の `repo_menu` | `test_repos.py` |
+| 内蔵 Git のリポジトリとアカウントの作成、権限の同期 | `forge.py`。定期実行は `scheduler.py` | `test_forge.py` |
 | AI の接続: 選べるサービス | `connect.py` の `SERVICES`。サーバーのメニューは `deploy/teamcode.sh` の `ai_menu` | `test_connect.py` |
 | AI サービスごとの通信形式 | `providers.py` | `test_team.py` |
 | メッセンジャー | `messenger.py` の `KINDS` | `test_messenger.py` |

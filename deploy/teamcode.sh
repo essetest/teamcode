@@ -5,12 +5,13 @@
 #   setup --pc                                                                   최초 설정: 이 PC 안에서만 접속
 #   access [vpn|direct|local] [옵션은 setup 과 동일]                               접속 방식 확인·변경
 #   setup 의 추가 옵션 --git builtin | external | local:<폴더> | later                소스 저장소를 묻지 않고 지정
+#   setup 의 추가 옵션 --install-git                                              이 장비에 git 이 없으면 묻지 않고 설치
 #   up | down | status | logs [서비스] | key                                      시작·중지·상태·기록·관리자 키
 #   url | web                                                                    접속 주소 | 웹 화면 주소·포트와 관리자 키 확인 방법
 #   ai [명령...]                                                                 AI 연결: 로컬·클라우드·OpenRouter·OpenAI 호환 API 중 선택하는 메뉴. 명령 목록: ai --help
 #   lang [ko|en|ja]                                                             기본 언어 확인·변경 (명령 출력, 알림, 자동 교훈). 설치 때 지정: setup --lang
-#   git [builtin | external | local <폴더>]                                       소스 저장소: 내장 Git 설치, 외부 Git 연결, 이 장비의 폴더 연결. 옵션이 없으면 현재 상태
-#   repo                                                                         저장소 등록 메뉴 (웹 화면의 저장소 관리와 같은 기능)
+#   git [install | builtin | external | local <폴더>]                             install: 이 장비에 git 프로그램 설치. 나머지는 소스 저장소: 내장 Git 서버 설치, 외부 Git 연결, 이 장비의 폴더 연결. 옵션이 없으면 현재 상태
+#   repo                                                                         저장소 만들기·등록 메뉴 (웹 화면의 저장소 관리와 같은 기능)
 #   external [on|off]                                                            외부 AI 서비스로의 전송 허용 여부 (기본값 off)
 #   admin <명령...>                                                              관리 명령 (user-add, repo-add 등). 목록: admin --help
 #   add-repo <이름> <Git 주소 또는 이 서버의 폴더> [JDK] [브랜치]                  저장소 등록·갱신 + 색인 + 의존성 수집 (자동화용)
@@ -118,6 +119,48 @@ access() {
 }
 set_env() { if grep -q "^$1=" "$H/.env"; then edit "s|^$1=.*|$1=$2|" "$H/.env"; else echo "$1=$2" >> "$H/.env"; fi; }
 
+# ── 이 장비의 git 프로그램 확인과 설치. 서버는 컨테이너 안의 git 을 쓰므로 없어도 동작. 저장소를 내려받고 커밋·push 하는 데 필요 ──
+yes_no() { local a; [[ ${INSTALL_GIT:-} != 1 ]] || return 0; [[ -t 0 && -t 1 ]] || return 1; read -rp "$(say "$1 (y/n)" "$2 (y/n)" "$3 (y/n)"): " a || a=""; [[ $a == [yY]* ]]; }
+root_run() { if [[ $(id -u) == 0 ]]; then "$@"; else sudo "$@"; fi; }
+mac_git() { [[ -x $(command -v brew 2>/dev/null || true) && -x $(brew --prefix 2>/dev/null)/bin/git ]] || xcode-select -p >/dev/null 2>&1; }      # /usr/bin/git 은 개발자 도구가 없으면 설치 창만 띄우는 껍데기
+here_git() { command -v git >/dev/null 2>&1 && { [[ $(uname) != Darwin ]] || mac_git; }; }
+win_run() { (cd /mnt/c 2>/dev/null && timeout "${WIN_WAIT:-20}" cmd.exe /d /c "$@" 2>/dev/null </dev/null | tr -d '\r'); }      # WSL 에서 Windows 명령 실행
+win_git() { local p; win_run git --version | grep '^git version' && return; for p in "/mnt/c/Program Files/Git/cmd/git.exe" /mnt/c/Users/*/AppData/Local/Programs/Git/cmd/git.exe; do [[ ! -f $p ]] || { "$p" --version | tr -d '\r'; return; }; done; return 1; }      # 방금 설치하면 PATH 에는 아직 없음
+get_git() {      # 운영체제의 공식 설치 방법 사용
+  if [[ $(uname) == Darwin ]]; then
+    if command -v brew >/dev/null 2>&1; then brew install git
+    else xcode-select --install 2>/dev/null || true
+      say "  화면에 뜬 Apple 개발자 도구 설치 창에서 '설치' 선택. 몇 분 걸림" "  Choose Install in the Apple developer tools window on your screen. It takes a few minutes" "  画面に表示された Apple デベロッパツールのウィンドウで「インストール」を選択してください。数分かかります"
+      [[ ! -t 0 ]] || read -rp "$(say "  설치가 끝나면 Enter" "  Press Enter when it has finished" "  完了したら Enter"): " _ || true; fi
+  elif command -v apt-get >/dev/null 2>&1; then root_run apt-get update -q && root_run env DEBIAN_FRONTEND=noninteractive apt-get install -y -q git
+  elif command -v dnf >/dev/null 2>&1; then root_run dnf install -y -q git
+  else return 1; fi
+}
+host_git() {      # 1번째 값 force: 이전에 설치하지 않기로 했어도 다시 질문
+  local v skip; skip=$(env_of TEAMCODE_HOST_GIT); [[ ${1:-} != force ]] || skip=""
+  if here_git; then say "이 장비의 git: $(git --version) ($(command -v git))" "Git on this machine: $(git --version) ($(command -v git))" "このマシンの git: $(git --version) ($(command -v git))"
+  elif [[ $skip != skip ]]; then
+    say "이 장비에 git 없음. 저장소를 내려받고 커밋·push 하는 데 필요" "Git is not installed on this machine. You need it to clone, commit and push" "このマシンに git がありません。clone、commit、push に必要です"
+    if yes_no "git 을 지금 설치할까요?" "Install Git now?" "git を今インストールしますか?"; then
+      if get_git && here_git; then say "git 설치 완료: $(git --version)" "Git installed: $(git --version)" "git をインストールしました: $(git --version)"
+      else say "git 을 설치하지 못함. 인터넷 연결과 관리자 권한 확인 후 다시 실행: $H/teamcode.sh git install. 나머지 설치는 계속 진행" "Git could not be installed. Check the internet connection and administrator rights, then run $H/teamcode.sh git install. The rest of the installation continues" "git をインストールできませんでした。インターネット接続と管理者権限を確認し、$H/teamcode.sh git install を実行してください。残りのインストールは続行します"; fi
+    elif [[ -t 0 && -t 1 ]]; then skip=skip; fi
+    [[ $skip == skip ]] || skip=""; fi
+  # Windows 의 VS Code 는 WSL 이 아니라 Windows 에 설치된 git 을 사용
+  if command -v cmd.exe >/dev/null 2>&1 && [[ -d /mnt/c ]]; then
+    if v=$(win_git); then say "Windows 의 git: $v" "Git on Windows: $v" "Windows の git: $v"
+    elif [[ $skip != skip ]]; then
+      say "Windows 에 git 없음. Windows 에서 연 VS Code 로 커밋·push 하는 데 필요 (WSL 의 git 과 별개)" "Git is not installed on Windows. VS Code opened on Windows needs it to commit and push (it does not use the Git in WSL)" "Windows に git がありません。Windows で開いた VS Code で commit、push するのに必要です (WSL の git とは別です)"
+      if yes_no "Windows 용 git 을 지금 설치할까요? 권한 확인 창이 뜨면 '예' 선택" "Install Git for Windows now? Choose Yes if a permission window appears" "Windows 用の git を今インストールしますか? 許可の確認が表示されたら「はい」を選択してください"; then
+        WIN_WAIT=900 win_run winget install --id Git.Git -e --source winget --accept-package-agreements --accept-source-agreements | tail -3 || true
+        if v=$(win_git); then say "Windows 용 git 설치 완료: $v. 열려 있는 VS Code 는 다시 시작" "Git for Windows installed: $v. Restart VS Code if it is open" "Windows 用の git をインストールしました: $v。開いている VS Code は再起動してください"
+        else say "Windows 용 git 을 설치하지 못함. 직접 설치: https://git-scm.com/download/win" "Git for Windows could not be installed. Install it yourself: https://git-scm.com/download/win" "Windows 用の git をインストールできませんでした。手動でインストールしてください: https://git-scm.com/download/win"; fi
+      elif [[ -t 0 && -t 1 ]]; then skip=skip; fi
+    fi
+  fi
+  if [[ $skip == skip ]]; then set_env TEAMCODE_HOST_GIT skip; say "git 설치 생략. 나중에 설치: $H/teamcode.sh git install" "Git installation skipped. To install later: $H/teamcode.sh git install" "git のインストールを省略しました。後でインストール: $H/teamcode.sh git install"; fi
+}
+
 # ── 소스 저장소: 내장 Git 설치 / 외부 Git 연결 / 이 장비의 폴더 ──
 GITWAY="" GITDIR=""      # ask_git, git_way 의 결과
 git_folder() {   # 등록할 수 있는 폴더인지 확인. 결과: GITDIR
@@ -163,42 +206,55 @@ EOF
   done
 }
 git_save() {   # 선택 내용을 .env 에 기록
-  local p; p=$(env_of COMPOSE_PROFILES)
   set_env TEAMCODE_GIT "$GITWAY"
   [[ $GITWAY != local ]] || set_env TEAMCODE_LOCAL_GIT "$GITDIR"
-  if [[ $GITWAY == builtin && ,$p, != *,git,* ]]; then set_env COMPOSE_PROFILES "${p:+$p,}git"; fi
+  [[ $GITWAY != builtin ]] || git_on
 }
-git_next() {   # 서버를 켠 뒤: 고른 방식에 맞춰 저장소 등록까지 안내. 화면이 없으면 안내만 출력
+has_git() { [[ ,$(env_of COMPOSE_PROFILES), == *,git,* ]]; }
+git_on() { local p; p=$(env_of COMPOSE_PROFILES); has_git || set_env COMPOSE_PROFILES "${p:+$p,}git"; }      # 내장 Git 서버도 함께 실행
+git_next() {   # 서버를 켠 뒤: 고른 방식에 맞춰 저장소 만들기·등록까지 진행. 화면이 없으면 안내만 출력
   local way n; way=$(env_of TEAMCODE_GIT)
   if [[ $way == builtin ]]; then
     say "내장 Git 주소: $(url)/git/" "Built-in Git address: $(url)/git/" "内蔵Gitのアドレス: $(url)/git/"
     if [[ -t 0 && -t 1 ]]; then
-      read -rp "$(say "Git 계정을 만들 이름 (영문, 예: kim. Enter: 나중에)" "Name for a Git account (letters, e.g. kim. Enter: later)" "作成するGitアカウント名 (英字、例: kim。Enter: 後で)"): " n || n=""
-      if [[ $n =~ ^[A-Za-z][A-Za-z0-9_-]{1,38}$ ]]; then git_account "$n" || say "계정 생성 실패. 이미 있거나 사용할 수 없는 이름(예: admin)" "Could not create the account. The name exists or is reserved (e.g. admin)" "アカウントを作成できません。既にあるか、使用できない名前です (例: admin)"
-      elif [[ -n $n ]]; then say "사용할 수 없는 이름: $n" "This name cannot be used: $n" "使用できない名前です: $n"; fi
+      read -rp "$(say "clone·push 에 쓸 본인의 Git 계정 이름 (영문, 예: kim. Enter: 나중에)" "Your Git account name for clone and push (letters, e.g. kim. Enter: later)" "clone・push に使う自分のGitアカウント名 (英字、例: kim。Enter: 後で)"): " n || n=""
+      [[ -z $n ]] || admin git-link "$(user)" "$n" || true
+      repo || true
     fi
-    say "다음: 위 주소에서 로그인 → 저장소 만들기 → push → 웹 화면의 저장소 관리에서 등록. 계정 추가: $H/teamcode.sh git-user <이름>" "Next: sign in at the address above → create a repository → push → register it under Repositories in the web UI. More accounts: $H/teamcode.sh git-user <name>" "次: 上のアドレスでログイン → リポジトリ作成 → push → Web画面の「リポジトリ管理」で登録。アカウント追加: $H/teamcode.sh git-user <名前>"
-  elif [[ $way == external || $way == local ]]; then
+  elif [[ $way == external ]]; then
+    if [[ -t 0 && -t 1 ]]; then repo connect || true; fi
+  elif [[ $way == local ]]; then
     if [[ -t 0 && -t 1 ]]; then repo || true; fi
-    say "저장소 추가: 웹 화면 → 저장소 관리, 또는 $H/teamcode.sh repo" "To add repositories: Repositories in the web UI, or $H/teamcode.sh repo" "リポジトリの追加: Web画面の「リポジトリ管理」、または $H/teamcode.sh repo"
-  fi
+  else return 0; fi
+  say "저장소 추가: 웹 화면 → 저장소 관리, 또는 $H/teamcode.sh repo" "To add repositories: Repositories in the web UI, or $H/teamcode.sh repo" "リポジトリの追加: Web画面の「リポジトリ管理」、または $H/teamcode.sh repo"
 }
 git_way() {
   case ${1:-} in
     "") say "소스 저장소: 내장 Git $([[ ,$(env_of COMPOSE_PROFILES), == *,git,* ]] && echo "설치됨 $(url)/git/" || echo "없음"), 연결한 폴더 $(local_dir)" "Source repositories: built-in Git $([[ ,$(env_of COMPOSE_PROFILES), == *,git,* ]] && echo "installed $(url)/git/" || echo "not installed"), connected folder $(local_dir)" "ソースのリポジトリ: 内蔵Git $([[ ,$(env_of COMPOSE_PROFILES), == *,git,* ]] && echo "インストール済み $(url)/git/" || echo "なし")、接続したフォルダー $(local_dir)"
-      say "변경: teamcode.sh git builtin | external | local <폴더>" "To change: teamcode.sh git builtin | external | local <folder>" "変更: teamcode.sh git builtin | external | local <フォルダー>"; return ;;
+      say "변경: teamcode.sh git install | builtin | external | local <폴더>" "To change: teamcode.sh git install | builtin | external | local <folder>" "変更: teamcode.sh git install | builtin | external | local <フォルダー>"; return ;;
+    install) INSTALL_GIT=1 host_git force; return ;;
     builtin|external) GITWAY=$1 ;;
     local) git_folder "${2:-}" || die "폴더 없음 또는 사용할 수 없는 이름: ${2:-}. 사용: teamcode.sh git local <폴더>" "No such folder, or the name cannot be used: ${2:-}. Usage: teamcode.sh git local <folder>" "フォルダーがないか、使用できない名前です: ${2:-}。使い方: teamcode.sh git local <フォルダー>"; GITWAY=local ;;
-    *) die "사용: teamcode.sh git [builtin | external | local <폴더>]" "Usage: teamcode.sh git [builtin | external | local <folder>]" "使い方: teamcode.sh git [builtin | external | local <フォルダー>]" ;;
+    *) die "사용: teamcode.sh git [install | builtin | external | local <폴더>]" "Usage: teamcode.sh git [install | builtin | external | local <folder>]" "使い方: teamcode.sh git [install | builtin | external | local <フォルダー>]" ;;
   esac
   git_save; up; git_next
 }
 local_dir() { local d; d=$(env_of TEAMCODE_LOCAL_GIT); echo "${d:-$H/repos}"; }
-repo() { [[ -t 0 && -t 1 ]] || die "터미널에서 직접 실행 필요" "Run this in a terminal" "ターミナルで直接実行してください"; compose exec -e TEAMCODE_LANG="${L:-ko}" gateway teamcode-admin repo-menu --user "$(user)"; }
+repo() {   # 저장소 만들기·등록 메뉴. 1번째 값 connect: 이미 있는 저장소만 연결
+  local a; [[ -t 0 && -t 1 ]] || die "터미널에서 직접 실행 필요" "Run this in a terminal" "ターミナルで直接実行してください"
+  if ! has_git && [[ ${1:-} != connect ]]; then
+    case $L in en) printf '\nWhat do you want to do?\n  1) Connect a Git repository that already exists\n  2) Create a new repository, or upload a folder that only has source code (also installs the built-in Git server)\n' ;;
+      ja) printf '\n何をしますか?\n  1) 既にあるGitリポジトリに接続\n  2) 新しいリポジトリを作成、またはソースだけのフォルダーをアップロード (内蔵Gitサーバーもインストール)\n' ;;
+      *) printf '\n무엇을 할까요?\n  1) 이미 있는 Git 저장소 연결\n  2) 새 저장소 만들기, 또는 소스만 있는 폴더 올리기 (내장 Git 서버도 함께 설치)\n' ;; esac
+    read -rp "$(say "번호 (Enter: 그만두기)" "Number (Enter: cancel)" "番号 (Enter: やめる)"): " a || a=""
+    case $a in 1) ;; 2) say "내장 Git 서버 설치 중" "Installing the built-in Git server" "内蔵Gitサーバーをインストール中"; git_on; up ;; *) return 0 ;; esac
+  fi
+  compose exec -e TEAMCODE_LANG="${L:-ko}" gateway teamcode-admin repo-menu --user "$(user)"
+}
 
 setup() {
   local mode="" lang="" pc=0 nets="" bind="" name="" prof="" netopt="" gitopt="" tls pub
-  while (($#)); do case $1 in --pc) pc=1; shift; continue;; esac
+  while (($#)); do case $1 in --pc) pc=1; shift; continue;; --install-git) INSTALL_GIT=1; shift; continue;; esac
     [[ $# -ge 2 ]] || die "값 없음: $1" "Missing value: $1" "値なし: $1"
     case $1 in --access) mode=$2;; --vpn|--allow) [[ -z $netopt ]] || die "--vpn 과 --allow 는 하나만 사용" "Use only one of --vpn and --allow" "--vpn と --allow はどちらか1つだけ使用してください"; netopt=$1 nets=$2;; --bind) bind=$2;; --name) name=$2;; --profiles) prof=$2;; --lang) lang=$2;; --git) gitopt=$2;; *) die "옵션 오류: $1" "Unknown option: $1" "オプションのエラー: $1";; esac; shift 2; done
   case $gitopt in ""|builtin|external|later) GITWAY=$gitopt ;; local:*) git_folder "${gitopt#local:}" || die "폴더 없음 또는 사용할 수 없는 이름: ${gitopt#local:}" "No such folder, or the name cannot be used: ${gitopt#local:}" "フォルダーがないか、使用できない名前です: ${gitopt#local:}"; GITWAY=local ;;
@@ -265,6 +321,7 @@ EOF
     if [[ $(id -u) == 0 ]]; then chown -R "$uid:$gid" "$H"; fi
   else say "기존 설정 유지: $H/.env. 접속 방식 변경은 teamcode.sh access 사용" "Existing settings kept: $H/.env. To change how clients connect, use teamcode.sh access" "既存の設定を維持: $H/.env。接続方式の変更は teamcode.sh access を使用してください"
     [[ -z $lang ]] || set_env TEAMCODE_LANG "$lang"; fi
+  host_git
   # 소스 저장소 선택: 처음 한 번만 질문. 이전 판에서 설치한 경우에도 질문
   if [[ -z $GITWAY && -z $(env_of TEAMCODE_GIT) ]]; then
     if [[ ,$(env_of COMPOSE_PROFILES), == *,git,* ]]; then GITWAY=builtin; elif [[ -t 0 && -t 1 ]]; then ask_git; fi
@@ -595,12 +652,13 @@ usage() {
   setup --pc                                                                    First setup: this PC only
   access [vpn|direct|local] [same options as setup]                             Show or change how clients connect
   setup also takes --git builtin | external | local:<folder> | later            Choose where the source code is, without being asked
+  setup also takes --install-git                                               Install Git on this machine without asking, if it is missing
   up | down | status | logs [service] | key                                     Start, stop, status, logs, administrator key
   url | web                                                                     Address | web UI address, port and how to see the administrator key
   ai [command...]                                                               AI connections: menu for local, cloud, OpenRouter and OpenAI-compatible APIs. Commands: ai --help
   lang [ko|en|ja]                                                               Show or change the default language (command output, notifications, lessons). During setup: setup --lang
-  git [builtin | external | local <folder>]                                     Source repositories: install the built-in Git, connect to your Git, or use a folder here. No option: show
-  repo                                                                          Menu to register a repository (same as Repositories in the web UI)
+  git [install | builtin | external | local <folder>]                           install: install the Git program on this machine. Others: Source repositories: install the built-in Git, connect to your Git, or use a folder here. No option: show
+  repo                                                                          Menu to create or register a repository (same as Repositories in the web UI)
   external [on|off]                                                             Whether sending to external AI services is allowed (default off)
   admin <command...>                                                            Administration (user-add, repo-add and so on). List: admin --help
   add-repo <name> <Git address or folder on this server> [JDK] [branch]         Register or update a repository, index it, collect dependencies
@@ -617,12 +675,13 @@ EOF
   setup --pc                                                                    初期設定: このPC内からのみ接続
   access [vpn|direct|local] [オプションは setup と同じ]                            接続方式の確認・変更
   setup の追加オプション --git builtin | external | local:<フォルダー> | later      ソースのGitを質問なしで指定
+  setup の追加オプション --install-git                                          このマシンに git がない場合、質問せずにインストール
   up | down | status | logs [サービス] | key                                      起動・停止・状態・ログ・管理者キー
   url | web                                                                     接続アドレス | Web画面のアドレス・ポートと管理者キーの確認方法
   ai [コマンド...]                                                               AI接続: ローカル・クラウド・OpenRouter・OpenAI互換APIのメニュー。一覧: ai --help
   lang [ko|en|ja]                                                               既定の言語の確認・変更 (コマンド出力、通知、教訓)。初期設定時: setup --lang
-  git [builtin | external | local <フォルダー>]                                  ソースのリポジトリ: 内蔵Gitのインストール、外部Gitへの接続、このマシンのフォルダー。省略時は現在の状態
-  repo                                                                          リポジトリ登録メニュー (Web画面の「リポジトリ管理」と同じ機能)
+  git [install | builtin | external | local <フォルダー>]                        install: このマシンに git プログラムをインストール。その他: ソースのリポジトリ: 内蔵Gitのインストール、外部Gitへの接続、このマシンのフォルダー。省略時は現在の状態
+  repo                                                                          リポジトリの作成・登録メニュー (Web画面の「リポジトリ管理」と同じ機能)
   external [on|off]                                                             外部AIサービスへの送信を許可するか (既定 off)
   admin <コマンド...>                                                            管理コマンド (user-add, repo-add など)。一覧: admin --help
   add-repo <名前> <Gitアドレスまたはこのサーバーのフォルダー> [JDK] [ブランチ]        リポジトリの登録・更新 + 索引 + 依存関係の収集

@@ -80,6 +80,7 @@ TEAMCODE_TEST_ENGINE=builtin node test/run.mjs <VS Code 실행 파일> chat
 | 성공·실패 판정 | `sessions.py`의 `judge` | `test_sessions.py` |
 | 규칙 승인 권한 | `team.py`의 `can_approve` | `test_team.py` |
 | 저장소 등록, Git 서버별 안내와 인증 | `repos.py`, `gitauth.py`의 `SERVICES`. 서버 메뉴는 `admin.py`의 `repo_menu` | `test_repos.py` |
+| 내장 Git에 저장소·계정 만들기, 권한 맞춤 | `forge.py`. 주기 실행은 `scheduler.py` | `test_forge.py` |
 | AI 연결: 선택 가능한 서비스 | `connect.py`의 `SERVICES`. 서버 메뉴는 `deploy/teamcode.sh`의 `ai_menu` | `test_connect.py` |
 | AI 서비스별 통신 형식 | `providers.py` | `test_team.py` |
 | 메신저 | `messenger.py`의 `KINDS` | `test_messenger.py` |

@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # 개발 PC(Windows WSL, Mac) 설치: 이미지 생성 → 설정 → 이전 버전(aidev) 노하우 가져오기 → 시작 → 접속 확인. 여러 번 실행해도 안전
-# 사용: scripts/pc-setup.sh [--lang ko|en|ja] [--rebuild] [--embed] [--git builtin|external|local:<폴더>|later]
+# 사용: scripts/pc-setup.sh [--lang ko|en|ja] [--rebuild] [--embed] [--git builtin|external|local:<폴더>|later] [--install-git]
 # 삭제: scripts/pc-setup.sh --uninstall [--all] [--backup <폴더>]      기본은 프로그램만 삭제, --all 은 노하우와 설정까지 모두 삭제
 # --git: 소스 저장소. builtin 내장 Git 설치, external 외부 Git 연결, local 이 PC 의 폴더, later 나중에. 생략하면 처음 한 번 질문
+# --install-git: 이 PC 에 git 이 없으면 묻지 않고 설치. 생략하면 질문
 # --embed: 의미 검색용 모델 내려받기(635MB)와 사용 설정
 # 설치 폴더: ~/teamcode (TEAMCODE_HOME 으로 변경 가능)
 set -euo pipefail
@@ -11,8 +12,8 @@ mac=0; [[ $(uname) != Darwin ]] || mac=1
 L=$(sed -n 's/^TEAMCODE_LANG=//p' "$H/.env" 2>/dev/null | tail -1 || true)
 say() { case $L in en) echo "${2:-$1}" ;; ja) echo "${3:-$1}" ;; *) echo "$1" ;; esac; }      # 한국어, 영어, 일본어 순서. 화면 언어 1개만 출력
 if [[ ${1:-} == --uninstall ]]; then shift; [[ -f $H/.env ]] || { say "설치되어 있지 않음: $H" "Not installed: $H" "インストールされていません: $H"; exit 1; }; cd "$OLDPWD"; exec "$root/deploy/teamcode.sh" uninstall "$@"; fi      # 0.2.1 이하로 설치한 경우에도 사용 가능
-rebuild=0 embed=0 git=""
-while (($#)); do case $1 in --rebuild) rebuild=1;; --embed) embed=1;; --git) git=${2:-}; shift; [[ -n $git ]] || { echo "--git builtin | external | local:<folder> | later"; exit 1; };; --lang) L=${2:-}; shift; case $L in ko|en|ja) ;; *) echo "--lang ko | en | ja"; exit 1;; esac;; *) say "옵션 오류: $1" "Unknown option: $1" "オプションのエラー: $1"; exit 1;; esac; shift; done
+rebuild=0 embed=0 git="" tool=""
+while (($#)); do case $1 in --rebuild) rebuild=1;; --embed) embed=1;; --install-git) tool=1;; --git) git=${2:-}; shift; [[ -n $git ]] || { echo "--git builtin | external | local:<folder> | later"; exit 1; };; --lang) L=${2:-}; shift; case $L in ko|en|ja) ;; *) echo "--lang ko | en | ja"; exit 1;; esac;; *) say "옵션 오류: $1" "Unknown option: $1" "オプションのエラー: $1"; exit 1;; esac; shift; done
 if [[ -z $L && ! -f $H/.env && -t 0 && -t 1 ]]; then      # 처음 설치: 언어 선택
   read -rp "Language / 언어 / 言語   1) 한국어  2) English  3) 日本語 [1]: " a; case $a in 2|en) L=en ;; 3|ja) L=ja ;; *) L=ko ;; esac
 fi
@@ -33,7 +34,7 @@ missing=0; for i in teamcode-server:$v teamcode-proxy:$v teamcode-ide:$v teamcod
 if ((missing || rebuild)); then say "[1/4] 이미지 생성 (최초 1회, 인터넷 필요)" "[1/4] Building images (first time only, internet needed)" "[1/4] イメージの作成 (初回のみ、インターネットが必要)"; scripts/build-images.sh; else say "[1/4] 이미지 있음. 소스 변경 후에는 --rebuild" "[1/4] Images found. After changing the source, use --rebuild" "[1/4] イメージあり。ソース変更後は --rebuild"; fi
 
 say "[2/4] 설정" "[2/4] Settings" "[2/4] 設定"
-TEAMCODE_LLM_URL=${TEAMCODE_LLM_URL:-http://host.docker.internal:18080} deploy/teamcode.sh setup --pc ${L:+--lang "$L"} ${git:+--git "$git"}
+TEAMCODE_LLM_URL=${TEAMCODE_LLM_URL:-http://host.docker.internal:18080} deploy/teamcode.sh setup --pc ${L:+--lang "$L"} ${git:+--git "$git"} ${tool:+--install-git}
 if ! grep -q '^model:' "$H/config/site.yaml"; then
   if ((mac)); then . scripts/mac/settings.sh; printf 'model:                               # MODEL_PATH: mac/settings.sh\n  name: %s\n' "$(basename "$MODEL_PATH")" >> "$H/config/site.yaml"
   else echo 'model:' >> "$H/config/site.yaml"; fi

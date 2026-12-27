@@ -41,6 +41,7 @@ input:not([type=checkbox]),select,textarea{border:1px solid var(--edge);border-r
 input:not([type=checkbox]):focus,select:focus,textarea:focus{outline:2px solid var(--pri);outline-offset:-1px;border-color:var(--pri)}#lang:focus{outline-offset:2px}select[size],select[multiple]{padding:4px;border-radius:12px}select[size] option,select[multiple] option{padding:6px 10px;border-radius:8px}::placeholder{color:var(--sub);opacity:.8}
 .check{display:flex;gap:10px;align-items:center;font-weight:400;font-size:14px;color:var(--text);margin:8px 0}input[type=checkbox]{width:18px;height:18px;accent-color:var(--pri);flex:none;margin:0}
 .pick{display:grid;gap:8px;max-width:640px;margin:14px 0}.pick input,.pick select{width:100%}
+.inner{border:1px solid var(--line);border-radius:12px;padding:2px 16px 12px;max-width:640px;margin:14px 0}
 details{border-bottom:1px solid var(--line);padding:10px 0}details:last-child{border:0}summary{cursor:pointer;font-weight:500}
 table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:10px 16px 10px 0;vertical-align:top;border-bottom:1px solid var(--line);word-break:keep-all;overflow-wrap:break-word}th{font-weight:500;font-size:12px;color:var(--sub);white-space:nowrap}tr:last-child td{border-bottom:0}td .btn{margin:-6px 0}td pre{margin:0}
 pre{overflow:auto;background:var(--code);border-radius:12px;padding:14px 16px;margin:12px 0;font:12.5px/1.55 ui-monospace,Consolas,Menlo,monospace;white-space:pre-wrap;overflow-wrap:anywhere}ul,ol{padding-left:22px}li{margin:6px 0}
@@ -293,33 +294,42 @@ async function aiHome(first){const s=await api("/api/ai"),v=$("view"),t=el("tabl
   if(s.can_edit)v.append(button(T("+ AI 서비스 연결"),()=>aiAdd(),"main"));
   v.append(el("h3",T("누가 어떤 AI 를 쓰는지")),t,el("h3",T("외부 AI 전송")),el("p",s.external_enabled?T("허용. 연결마다 전송 가능한 프로젝트를 따로 지정"):aiOff));if(!s.external_enabled)v.append(command(aiCmd))}
 function aiKey(need){const k=el("input");k.type="password";k.autocomplete="off";k.placeholder=need?T("API 키"):T("없으면 비워 둠");return k}
-async function aiAdd(target){const s=await api("/api/ai"),v=$("view"),sv=el("select"),name=el("input"),url=el("input"),uf=field(T("AI 서버 주소"),url),out=el("div"),note=el("p"),key=aiKey(true),used=new Set(s.connections.map(c=>c.name));
+// 새 AI 연결 입력: 서비스, 주소, 키. 연결하면 done(연결 이름) 호출. AI 연결 화면과 AI 선택에서 함께 사용
+function connForm(s,done){const sv=el("select"),name=el("input"),url=el("input"),uf=field(T("AI 서버 주소"),url),out=el("div"),note=el("p"),key=aiKey(true),used=new Set(s.connections.map(c=>c.name));
   for(const g of new Set(s.services.map(x=>x.group))){const o=el("optgroup");o.label=g;for(const x of s.services.filter(x=>x.group===g)){const p=el("option",x.title);p.value=x.id;o.append(p)}sv.append(o)}
   const save=button(T("연결하고 모델 선택"),async()=>{const x=s.services.find(x=>x.id===sv.value);out.replaceChildren(el("p",T("연결 중…")));
-    try{const r=await api("/api/ai/connections",{service:x.id,name:name.value.trim(),base_url:x.preset?null:url.value.trim(),api_key:key.value});key.value="";cur="ai:"+r.name;await list();await aiAssign(target||null,null,r.name)}catch(e){out.replaceChildren(el("p",e.message,"fail"))}},"main");
+    try{const r=await api("/api/ai/connections",{service:x.id,name:name.value.trim(),base_url:x.preset?null:url.value.trim(),api_key:key.value});key.value="";await done(r.name)}catch(e){out.replaceChildren(el("p",e.message,"fail"))}},"main");
   const sw=()=>{const x=s.services.find(x=>x.id===sv.value),ext=!!(x.preset||x.external),off=ext&&!s.external_enabled;let n=x.id;for(let i=2;used.has(n);i++)n=x.id+"-"+i;
     name.value=n;url.value=x.url||"";url.placeholder=ext?"https://…/v1":"http://10.0.0.5:8000/v1";uf.hidden=!!x.preset;key.placeholder=ext?T("API 키"):T("없으면 비워 둠");save.disabled=off;
     note.textContent=x.note+(ext?"":T(". localhost 는 이 PC 가 아니라 TeamCode 서버를 설치한 장비"));out.replaceChildren(...(off?[el("p",aiOff,"warn"),command(aiCmd)]:[]))};
-  sv.onchange=sw;sw();v.replaceChildren(el("h2",T("AI 서비스 연결")),el("p",T("이 서버에 이미 설치된 로컬 AI(기본 모델 서버)는 등록 없이 바로 선택 가능: 한눈에 보기 → 변경")),field(T("서비스"),sv),note,uf,field(T("API 키 (서버에 암호화해 저장)"),key),field(T("연결 이름"),name),el("br"),save,out)}
-// 사용할 AI 지정. target 이 없으면 메인 AI·AI 팀원 중 선택
-async function aiAssign(target,title,conn){const s=await api("/api/ai"),v=$("view"),who=select([["main",T("메인 AI")],["knowhow",T("노하우 AI")],...s.members.filter(m=>m.runner!=="mcp").map(m=>[m.name,T("AI 팀원 · ")+m.name])]),c=select([]),q=el("input"),ms=el("select"),direct=el("input"),ctx=el("input"),eff=select([["",T("서비스 기본값")],["low",T("낮음")],["medium",T("보통")],["high",T("높음")],["xhigh",T("매우 높음")],["max",T("최대")]]),offer=el("input"),out=el("div"),box=el("div"),info=el("p");
-  if(target)who.value=target;offer.type="checkbox";ctx.type="number";ctx.min=4096;ctx.placeholder=T("비우면 서버 기본값");q.placeholder=T("모델 이름 찾기");ms.size=12;direct.placeholder=T("목록에 없으면 직접 입력");let found=[],seq=0;
-  const now=()=>{const x=who.value==="main"?s.main:who.value==="knowhow"?s.knowhow.inherits?null:s.knowhow:s.members.find(m=>m.name===who.value).ai;return x&&x.connection},model=()=>direct.value.trim()||ms.value;
-  const conns=()=>{c.replaceChildren(...select([...(who.value==="main"?[]:[["",T("메인 AI 와 동일")]]),...s.connections.map(x=>[x.name,x.title+(x.title===x.name?"":" ("+x.name+")")+(x.external?T(" · 외부"):"")])]).childNodes);c.value=conn||now()||(who.value==="knowhow"?"":"local")};
+  sv.onchange=sw;sw();return [field(T("서비스"),sv),note,uf,field(T("API 키 (서버에 암호화해 저장)"),key),field(T("연결 이름"),name),save,out]}
+async function aiAdd(target){const s=await api("/api/ai");
+  $("view").replaceChildren(el("h2",T("AI 서비스 연결")),el("p",T("이 서버에 이미 설치된 로컬 AI(기본 모델 서버)는 등록 없이 바로 선택 가능: 한눈에 보기 → 변경")),...connForm(s,async n=>{cur="ai:"+n;await list();await aiAssign(target||null,null,n)}))}
+// AI 연결과 모델 선택. now(): {same: '메인 AI 와 동일' 선택 가능, value: 지금 연결}. AI 지정과 AI 팀원 등록에서 함께 사용
+function aiPicker(s,now){const c=select([]),q=el("input"),ms=el("select"),direct=el("input"),ctx=el("input"),eff=select([["",T("서비스 기본값")],["low",T("낮음")],["medium",T("보통")],["high",T("높음")],["xhigh",T("매우 높음")],["max",T("최대")]]),offer=el("input"),out=el("div"),box=el("div"),add=el("div",null,"inner"),info=el("p");
+  offer.type="checkbox";ctx.type="number";ctx.min=4096;ctx.placeholder=T("비우면 서버 기본값");q.placeholder=T("모델 이름 찾기");ms.size=12;direct.placeholder=T("목록에 없으면 직접 입력");let found=[],seq=0;
+  const model=()=>direct.value.trim()||ms.value;
+  const conns=want=>{const n=now();c.replaceChildren(...select([...(n.same?[["",T("메인 AI 와 동일")]]:[]),...s.connections.map(x=>[x.name,x.title+(x.title===x.name?"":" ("+x.name+")")+(x.external?T(" · 외부"):"")]),["+",T("+ 새 AI 연결 (서비스·주소·키 입력)")]]).childNodes);c.value=want??n.value};
   const show=()=>{const w=q.value.toLowerCase(),r=found.filter(m=>m.id.toLowerCase().includes(w));ms.replaceChildren(...select(r.map(m=>[m.id,(m.title||m.id)+(m.context?T` · 입력 ${m.context.toLocaleString(LANG)} 토큰`:"")+(m.tools===false?T(" · 도구 호출 안 됨"):"")])).childNodes);if(r.length)ms.value=r[0].id;info.textContent=found.length?r.length===found.length?T`모델 ${r.length}개`:T`모델 ${found.length}개 중 ${r.length}개`:"";pickd()};
   const pickd=()=>{const m=found.find(m=>m.id===ms.value);ctx.value=m&&m.context&&c.value!=="local"?m.context:""};
-  const load=async()=>{const n=++seq,x=s.connections.find(x=>x.name===c.value);box.hidden=!c.value;out.replaceChildren();found=[];show();direct.value="";adv.hidden=c.value==="local";if(!c.value)return;
+  const load=async()=>{const n=++seq,x=s.connections.find(x=>x.name===c.value);box.hidden=!x;add.hidden=c.value!=="+";out.replaceChildren();add.replaceChildren();found=[];show();direct.value="";adv.hidden=c.value==="local";
+    if(c.value==="+")return add.replaceChildren(...connForm(s,async name=>{s=await api("/api/ai");conns(name);await load()}));if(!x)return;
     if(x.external&&!s.external_enabled){info.textContent="";return out.replaceChildren(el("p",aiOff,"warn"),command(aiCmd))}
     info.textContent=T("모델 목록 확인 중…");try{const r=await api(aiBase(c.value)+"/models");if(n!==seq)return;found=r;show()}catch(e){if(n===seq)info.textContent=T("모델 목록을 가져오지 못함. 이름을 직접 입력하거나 주소·키 확인: ")+e.message}};
-  const body=()=>{const m=found.find(m=>m.id===model())||{};return {target:who.value,connection:c.value||null,model:model(),context:ctx.value?+ctx.value:null,effort:eff.value||null,offer:offer.checked||null,price_in:m.price_in,price_out:m.price_out}};
-  const need=()=>{if(c.value&&!model()){out.replaceChildren(el("p",T("모델 선택 필요"),"fail"));return true}};
+  const body=target=>{const m=found.find(m=>m.id===model())||{};return {target,connection:c.value||null,model:model(),context:ctx.value?+ctx.value:null,effort:eff.value||null,offer:offer.checked||null,price_in:m.price_in,price_out:m.price_out}};
+  const need=()=>{const t=c.value==="+"?T("새 AI 연결을 먼저 마치거나 다른 AI 선택"):c.value&&!model()?T("모델 선택 필요"):"";if(t)out.replaceChildren(el("p",t,"fail"));return !!t};
   const probe=async()=>{out.replaceChildren(el("p",T("시험 중… 모델을 처음 올리는 경우 몇 분 걸릴 수 있음")));try{const r=await api(aiBase(c.value)+"/test",{model:model()});out.replaceChildren(el("p",T`답변 정상 (${r.seconds}초). `+(r.tools?T("도구 호출 정상"):T("도구 호출 안 됨: 질문은 가능하지만 코드 수정과 작업 처리는 실패할 수 있음")),r.tools?"pass":"warn"));return r.tools}catch(e){out.replaceChildren(el("p",T("시험 실패: ")+e.message,"fail"));return false}};
-  const apply=async()=>{const b=body();try{await api("/api/ai/assign",b);await list();const n=await api("/api/ai"),x=b.target==="main"||b.target==="knowhow"?n[b.target]:n.members.find(m=>m.name===b.target);
-      if(b.connection&&n.connections.some(c=>c.name===b.connection&&c.external&&(x.blocked.length||!c.allow_default&&!c.projects.length)))return aiView(b.connection,T("지정 완료. 아래에서 전송을 허용한 범위에서만 사용 가능"));await aiHome()}catch(e){out.replaceChildren(el("p",e.message,"fail"))}};
-  const adv=el("details");adv.append(el("summary",T("추가 설정")),field(T("최대 입력 토큰 (모델 서버의 실제 설정보다 크면 오류)"),ctx),field(T("추론 강도"),eff));const of=el("label",null,"check");of.append(offer,T(" 개발자가 VS Code 에서 직접 고를 수 있게 함"));adv.append(of);
-  const pick=el("div",null,"pick");pick.append(q,ms);box.append(info,pick,field(T("모델 이름 직접 입력"),direct),adv);
-  who.onchange=()=>{conns();run(load)};c.onchange=()=>run(load);q.oninput=show;ms.onchange=pickd;
-  conns();v.replaceChildren(el("h2",T("사용할 AI 지정")),field(T("누가"),who),field(T("어떤 AI 를"),c),box,el("br"),button(T("시험하고 사용"),async()=>{if(!c.value)return apply();if(need())return;if(await probe()||await sure(T("시험을 통과하지 못했습니다. 그래도 사용할까요?")))await apply()},"main")," ",button(T("시험만"),async()=>{if(c.value&&!need())await probe()}),out);await load()}
+  // 지정한 연결이 외부 서비스이고, 쓸 저장소나 프로젝트에 전송이 허용되지 않은 경우
+  const blocked=async target=>{const n=await api("/api/ai"),x=target==="main"||target==="knowhow"?n[target]:n.members.find(m=>m.name===target);return c.value&&n.connections.some(k=>k.name===c.value&&k.external&&(x.blocked.length||!k.allow_default&&!k.projects.length))};
+  const adv=el("details"),of=el("label",null,"check"),pick=el("div",null,"pick");of.append(offer,T(" 개발자가 VS Code 에서 직접 고를 수 있게 함"));adv.append(el("summary",T("추가 설정")),field(T("최대 입력 토큰 (모델 서버의 실제 설정보다 크면 오류)"),ctx),field(T("추론 강도"),eff),of);
+  pick.append(q,ms);box.append(info,pick,field(T("모델 이름 직접 입력"),direct),adv);c.onchange=()=>run(load);q.oninput=show;ms.onchange=pickd;
+  return {c,add,box,out,conns,load,body,need,probe,blocked,passed:async()=>!c.value||await probe()||!!await sure(T("시험을 통과하지 못했습니다. 그래도 사용할까요?"))}}
+// 사용할 AI 지정. target 이 없으면 메인 AI·AI 팀원 중 선택
+async function aiAssign(target,title,conn){const s=await api("/api/ai"),who=select([["main",T("메인 AI")],["knowhow",T("노하우 AI")],...s.members.filter(m=>m.runner!=="mcp").map(m=>[m.name,T("AI 팀원 · ")+m.name])]);if(target)who.value=target;
+  const p=aiPicker(s,()=>{const k=who.value,x=k==="main"?s.main:k==="knowhow"?s.knowhow.inherits?null:s.knowhow:s.members.find(m=>m.name===k).ai;return {same:k!=="main",value:x&&x.connection||(k==="knowhow"?"":"local")}});
+  const apply=async()=>{const b=p.body(who.value);try{await api("/api/ai/assign",b);await list();if(await p.blocked(b.target))return aiView(b.connection,T("지정 완료. 아래에서 전송을 허용한 범위에서만 사용 가능"));await aiHome()}catch(e){p.out.replaceChildren(el("p",e.message,"fail"))}};
+  who.onchange=()=>{p.conns();run(p.load)};p.conns(conn);
+  $("view").replaceChildren(el("h2",T("사용할 AI 지정")),field(T("누가"),who),field(T("어떤 AI 를"),p.c),p.add,p.box,el("br"),button(T("시험하고 사용"),async()=>{if(!p.need()&&await p.passed())await apply()},"main")," ",button(T("시험만"),async()=>{if(p.c.value&&!p.need())await p.probe()}),p.out);await p.load()}
 async function aiView(name,done){const s=await api("/api/ai"),c=s.connections.find(c=>c.name===name),v=$("view"),out=el("p");if(!c)return aiHome();
   v.replaceChildren(el("h2",c.title),...(done?[el("p",done,"pass")]:[]),el("p",[c.name,c.external?T("외부 서비스"):T("사내"),aiOk(s,c),c.base_url,c.key_hint&&T("키 …")+c.key_hint,c.used_by&&c.used_by.length&&T("사용: ")+c.used_by.join(", ")].filter(Boolean).join(" · ")));
   if(!s.can_edit)return;const save=async(b,t)=>{try{await api(aiBase(name),b);await list();await aiView(name,t||T("저장 완료"))}catch(e){out.textContent=e.message;out.className="fail"}};
@@ -336,35 +346,37 @@ const rBusy=r=>!r.archived&&["queued","running"].includes(r.sync),rTone=r=>r.arc
 const rState=r=>r.archived?T("등록 해제됨"):r.sync==="queued"?T("대기 중"):r.sync==="running"?r.step||T("준비 중"):r.sync==="failed"?T("갱신 실패"):T("사용 가능");
 const rBase=n=>"/api/manage/repos/"+encodeURIComponent(n),goRepo=f=>{tab="repo";cur=null;return f()};let live=null,wait=false;
 async function repoList(){const s=await api("/api/manage/repos");
-  $("list").replaceChildren(item("repo",T("한눈에 보기"),T("등록한 저장소와 상태"),T`저장소 ${s.repos.filter(r=>!r.archived).length}개`,()=>run(repoHome)),...(s.can_edit?[item("repo+",T("저장소 등록"),T("GitHub, GitLab, 사내 Git, 내장 Git, 서버의 폴더"),T("관리자"),()=>run(repoAdd))]:[]),
+  $("list").replaceChildren(item("repo",T("한눈에 보기"),T("등록한 저장소와 상태"),T`저장소 ${s.repos.filter(r=>!r.archived).length}개`,()=>run(repoHome)),...(s.can_edit?[item("repo+",T("저장소 등록"),T("GitHub, GitLab, 사내 Git, 내장 Git, 서버의 폴더"),T("관리자"),()=>run(()=>repoAdd())),item("repo*",T("새 저장소 만들기"),T("이름만 정하면 내장 Git 에 바로 생성"),T("관리자"),()=>run(()=>repoAdd("new")))]:[]),
     ...s.repos.map(r=>item("repo:"+r.name,r.name,rState(r),[RSRC[r.source],r.branch,r.project].filter(Boolean).join(" · "),()=>run(()=>repoView(r.name)),rTone(r))),
     ...(s.accounts||[]).map(a=>item("git:"+a.id,T("접속 정보 · ")+a.name,a.origin,AUTH[a.auth]+" · "+T`저장소 ${a.repos.length}개`,()=>run(()=>gitView(a.id)))));
   wait=s.repos.some(rBusy);return s}
 async function repoHome(done){const s=await api("/api/manage/repos"),v=$("view"),t=el("table"),tr=rowTo(t);live=null;
   v.replaceChildren(el("h2",T("저장소 관리")),el("p",T("AI 에게 작업을 맡기고 노하우를 쌓을 소스 코드의 위치. 새 커밋은 10분마다 자동 반영")),...(done?[el("p",done,"pass")]:[]));
-  if(s.can_edit)v.append(button(T("+ 저장소 등록"),()=>repoAdd(),"main"));
+  if(s.can_edit)v.append(button(T("+ 저장소 등록"),()=>repoAdd(),"main"),button(T("+ 새 저장소 만들기"),()=>repoAdd("new")));
   if(!s.repos.length)return v.append(el("h3",T("등록한 저장소")),el("p",s.can_edit?T("아직 없음. 저장소를 등록하면 새 작업에서 선택 가능"):T("접근할 수 있는 저장소 없음. 관리자에게 등록 요청")));
   tr.head(T("상태"),T("이름"),T("위치"),T("브랜치"),T("노하우"),T("작업"));
-  for(const r of s.repos){tr(chip(rState(r),rTone(r)),r.name,r.url||RSRC[r.source],r.branch,r.memories,r.tasks);const row=t.lastChild;row.className="row";row.onclick=()=>run(async()=>{cur="repo:"+r.name;await repoView(r.name);await list()})}
+  for(const r of s.repos){tr(chip(rState(r),rTone(r)),r.name,r.clone||r.url||RSRC[r.source],r.branch,r.memories,r.tasks);const row=t.lastChild;row.className="row";row.onclick=()=>run(async()=>{cur="repo:"+r.name;await repoView(r.name);await list()})}
   v.append(el("h3",T("등록한 저장소")),t)}
 // 저장소가 없을 때의 새 작업 화면
 async function noRepo(){const s=await api("/api/manage/repos"),v=$("view"),some=s.repos.some(r=>!r.archived);
   v.replaceChildren(el("h2",T("새 작업")),el("h3",some?T("사용할 수 있는 저장소 없음"):T("저장소를 먼저 등록해 주세요")),el("p",some?T("등록된 저장소는 있지만 이 계정에 접근 권한이 없음. 저장소 관리에서 사용할 팀원 추가 필요"):T("AI 는 등록된 저장소의 소스 코드를 받아 작업. GitHub, GitLab, 사내 Git, 내장 Git, 서버의 폴더 중 어디에 있는 저장소든 등록 가능")));
   if(!s.can_edit)return v.append(el("p",T("등록과 권한 변경은 관리자만 가능. 관리자에게 요청"),"warn"));
   if(some)v.append(button(T("저장소 관리"),()=>goRepo(async()=>{cur="repo";await list();await repoHome()}),"main"));
-  v.append(button(T("저장소 등록"),()=>goRepo(repoAdd),some?"":"main"))}
+  v.append(button(T("저장소 등록"),()=>goRepo(()=>repoAdd()),some?"":"main"),button(T("새 저장소 만들기"),()=>goRepo(()=>repoAdd("new"))));if(!some)v.append(el("p",T("저장소가 아직 없으면 새 저장소 만들기. 소스 폴더만 있으면 저장소 등록에서 소스만 있는 폴더 선택")))}
 const area=(rows,ph)=>{const t=el("textarea");t.rows=rows;t.placeholder=ph;t.spellcheck=false;t.autocomplete="off";return t},pass=ph=>{const i=el("input");i.type="password";i.autocomplete="new-password";i.placeholder=ph||"";return i};
 const checks=(names,on)=>{const box=el("div"),bs=names.map(n=>{const l=el("label",null,"check"),b=el("input");b.type="checkbox";b.checked=on.includes(n);b.value=n;l.append(b,n);box.append(l);return b});return [box,()=>bs.filter(b=>b.checked).map(b=>b.value)]};
 const projects=(names,now)=>{const s=select([["",T("프로젝트 없음")],...names.map(n=>[n,n]),["+",T("새 프로젝트…")]]),i=el("input"),d=el("div");s.value=now||"";i.placeholder=T("새 프로젝트 이름");i.hidden=true;s.onchange=()=>i.hidden=s.value!=="+";d.className="pick";d.append(s,i);return [d,()=>s.value==="+"?i.value.trim():s.value]};
 // SSH 서버 키 확인. 확인하면 저장할 값, 아니면 null
 const hostOk=async h=>await dialog(T`SSH 서버 ${h.host} 에 처음 접속합니다. 아래 지문이 Git 서버 관리자나 서비스의 공식 안내와 같은지 확인해 주세요.`+"\n\n"+h.fingerprints.join("\n")+"\n\n"+T("같으면 확인을 누르세요."))?h.known_hosts:null;
-async function repoAdd(){cur="repo+";live=null;const s=await list2(),v=$("view"),me=await api("/api/me");
-  const sv=select([...s.services.map(x=>[x.id,x.title]),["builtin",T("내장 Git (TeamCode 와 함께 설치한 Git 서버)")],["local",T("이 서버의 폴더에 있는 Git 저장소")]]),note=el("p"),hint=el("div"),url=el("input"),uf=field(T("Git 주소"),url),found=el("select"),ff=field(T("저장소 선택"),found),
+async function repoAdd(first){cur=first==="new"?"repo*":"repo+";live=null;const s=await list2(),v=$("view"),me=await api("/api/me");
+  const sv=el("select"),lead=el("p"),note=el("p"),hint=el("div"),url=el("input"),uf=field(T("Git 주소"),url),found=el("select"),ff=field(T("저장소 선택"),found),
     how=select([]),hf=field(T("인증"),how),user=el("input"),usf=field(T("사용자 이름"),user),pw=pass(),pf=field(T("토큰 또는 비밀번호 (서버에 암호화해 저장)"),pw),key=area(5,"-----BEGIN OPENSSH PRIVATE KEY-----"),kf=field(T("SSH 개인키 (서버에 암호화해 저장)"),key),phrase=pass(T("없으면 비워 둠")),phf=field(T("개인키의 암호"),phrase),
     make=el("div"),ca=area(4,"-----BEGIN CERTIFICATE-----"),proxy=el("input"),adv=el("details"),out=el("div"),next=el("div");
+  for(const [title,rows] of [[T("이미 있는 Git 저장소"),[...s.services.map(x=>[x.id,x.title]),["builtin",T("내장 Git (TeamCode 와 함께 설치한 Git 서버)")],["local",T("이 서버의 폴더에 있는 Git 저장소")]]],[T("새로 만들기"),[["new",T("새 저장소 만들기 (내장 Git)")],["folder",T("소스만 있는 폴더 (내장 Git 에 복사, 원본은 그대로)")]]]]){const g=el("optgroup");g.label=title;g.append(...select(rows).childNodes);sv.append(g)}
+  sv.value=first||s.services[0].id;const fresh=()=>["new","folder"].includes(sv.value);
   proxy.placeholder="http://proxy.example.com:8080";found.size=8;user.autocomplete="off";adv.append(el("summary",T("추가 설정: 사내 인증서, 프록시")),field(T("사내 인증서 (PEM). 공인 인증서가 아닌 서버에 필요"),ca),field(T("프록시 주소. 이 서버가 프록시를 거쳐야 접속되는 경우"),proxy));
   let accounts=s.accounts,trust="",ok=null;
-  const src=()=>["builtin","local"].includes(sv.value)?sv.value:"remote",ssh=()=>/^ssh:\/\//.test(url.value.trim())||!/:\/\//.test(url.value)&&/^[^/]+:/.test(url.value.trim());
+  const src=()=>["builtin","local","new","folder"].includes(sv.value)?sv.value:"remote",ssh=()=>/^ssh:\/\//.test(url.value.trim())||!/:\/\//.test(url.value)&&/^[^/]+:/.test(url.value.trim());
   // 주소가 가리키는 서버. 저장된 접속 정보 중 같은 서버의 것만 표시
   const origin=()=>{let u=url.value.trim();if(!u)return "";if(ssh()&&!/:\/\//.test(u))return "ssh://"+u.replace(/^[^@/]*@/,"").split(":")[0].toLowerCase()+":22";if(!/:\/\//.test(u))u="https://"+u;const m=u.match(/^(\w+):\/\/(?:[^@/]*@)?([^/]+)/);if(!m)return "";const h=m[2].toLowerCase();return m[1]+"://"+(m[1]==="ssh"&&!/:\d+$/.test(h)?h+":22":h.replace(m[1]==="https"?/:443$/:/:80$/,""))};
   const reset=()=>{ok=null;next.replaceChildren();out.replaceChildren()};
@@ -372,12 +384,13 @@ async function repoAdd(){cur="repo+";live=null;const s=await list2(),v=$("view")
   let kind="";const auths=want=>{const o=origin(),mine=accounts.filter(a=>a.origin===o),k=o+"|"+ssh()+"|"+accounts.length;if(k===kind&&!want)return;kind=k;const p=how.value;
     how.replaceChildren(...select([...mine.map(a=>[String(a.id),T("저장된 접속 정보: ")+a.name]),...(ssh()?[["gen",T("SSH 키 새로 만들기 (권장)")],["key",T("가지고 있는 SSH 개인키 사용")]]:[["none",T("인증 없음 (공개 저장소)")],["password",T("토큰 또는 비밀번호")]])]).childNodes);
     how.value=want||([...how.options].some(x=>x.value===p)&&!/^\d+$/.test(p)&&!mine.length?p:how.options[0].value);show()};
-  const sw=async()=>{reset();hint.replaceChildren();const x=s.services.find(x=>x.id===sv.value),r=src();uf.hidden=r!=="remote";ff.hidden=r==="remote";note.className="";note.textContent=x?x.note:"";check.disabled=false;
+  const sw=async()=>{reset();hint.replaceChildren();found.onchange=reset;check.hidden=fresh();lead.textContent=fresh()?T("TeamCode 와 함께 설치한 Git 서버에 저장소 생성. clone, push 가능"):T("TeamCode 는 등록한 저장소를 읽기만 함. 원본에 커밋하거나 push 하지 않음");const x=s.services.find(x=>x.id===sv.value),r=src();uf.hidden=r!=="remote";ff.hidden=r==="remote";note.className="";note.textContent=x?x.note:"";check.disabled=false;
     if(x){url.value=x.url;url.placeholder=x.url?x.url+T("<소유자>/<저장소>.git"):"https://git.example.com/team/app.git";auths()}show();if(r==="remote")return;
-    const off=r==="builtin"?!s.builtin:!s.local,cmd=HOME+(r==="builtin"?"/teamcode.sh git builtin":"/teamcode.sh git local <"+T("폴더")+">");found.replaceChildren();
-    if(off){check.disabled=ff.hidden=true;note.className="warn";note.textContent=r==="builtin"?T("내장 Git 서버가 설치되지 않음. 서버를 설치한 장비에서 아래 명령 실행 후 새로고침"):T("저장소 폴더가 지정되지 않음. 서버를 설치한 장비에서 아래 명령 실행 후 새로고침");return hint.replaceChildren(command(cmd))}
-    note.textContent=r==="local"?T`읽을 수 있는 폴더: ${s.local}. 이 폴더 아래의 Git 저장소만 표시. 다른 폴더로 바꾸려면 서버에서 아래 명령 실행`:T("저장소 만들기: 내장 Git 화면 (/git/). 커밋이 없는 저장소는 선택 불가");if(r==="local")hint.replaceChildren(command(cmd));
-    try{const f=await api("/api/manage/found?source="+r);if(src()!==r)return;found.replaceChildren(...select(f.map(x=>[x.url,x.name+(x.empty?T(" · 커밋 없음"):"")])).childNodes);f.forEach((x,i)=>found.options[i].disabled=x.empty);found.size=Math.min(8,Math.max(3,f.length));if(!f.length){ff.hidden=true;note.className="warn";note.textContent+=" · "+T("찾은 저장소 없음")}}catch(e){out.replaceChildren(el("p",e.message,"fail"))}};
+    const git=r!=="local"&&!s.builtin,off=git||["local","folder"].includes(r)&&!s.local,cmd=HOME+(git||r==="builtin"?"/teamcode.sh git builtin":"/teamcode.sh git local <"+T("폴더")+">");found.replaceChildren();
+    if(off){check.disabled=ff.hidden=true;note.className="warn";note.textContent=git?T("내장 Git 서버가 설치되지 않음. 서버를 설치한 장비에서 아래 명령 실행 후 새로고침"):T("저장소 폴더가 지정되지 않음. 서버를 설치한 장비에서 아래 명령 실행 후 새로고침");return hint.replaceChildren(command(cmd))}
+    if(r==="new"){ff.hidden=true;note.textContent=T("이름만 정하면 첫 커밋이 있는 비공개 저장소를 만들고 바로 등록");return create_()}
+    note.textContent=r==="folder"?T`읽을 수 있는 폴더: ${s.local}. 이 폴더 아래에서 Git 저장소가 아닌 폴더만 표시. 다른 폴더로 바꾸려면 서버에서 아래 명령 실행`:r==="local"?T`읽을 수 있는 폴더: ${s.local}. 이 폴더 아래의 Git 저장소만 표시. 다른 폴더로 바꾸려면 서버에서 아래 명령 실행`:T("내장 Git 화면 (/git/) 에서 만든 저장소도 표시. 커밋이 없는 저장소는 선택 불가");if(r!=="builtin")hint.replaceChildren(command(cmd));
+    try{const f=await api("/api/manage/found?source="+r);if(src()!==r)return;found.replaceChildren(...select(f.map(x=>[x.url,x.name+(x.empty?T(" · 커밋 없음"):"")])).childNodes);f.forEach((x,i)=>found.options[i].disabled=x.empty);found.size=Math.min(8,Math.max(3,f.length));if(!f.length){ff.hidden=true;note.className="warn";note.textContent+=" · "+(r==="folder"?T("찾은 폴더 없음"):T("찾은 저장소 없음"));if(r==="builtin")hint.replaceChildren(button(T("새 저장소 만들기"),()=>repoAdd("new")))}else if(r==="folder")create_()}catch(e){out.replaceChildren(el("p",e.message,"fail"))}};
   const body=()=>{const r=src(),h=how.value,b={source:r,url:r==="remote"?url.value.trim():found.value};if(r!=="remote")return b;const extra={ca_cert:ca.value,proxy:proxy.value.trim()};
     if(/^\d+$/.test(h))b.account_id=+h;else if(h==="password")b.auth={auth:"password",service:sv.value,username:user.value.trim(),password:pw.value,...extra};else if(h==="key")b.auth={auth:"ssh",service:sv.value,private_key:key.value,passphrase:phrase.value,known_hosts:trust};else if(h==="none"&&(ca.value.trim()||proxy.value.trim()))b.auth={auth:"none",service:sv.value,...extra};return b};
   const probe=async()=>{reset();const b=body();if(!b.url)return out.replaceChildren(el("p",T("저장소 주소 입력 또는 선택 필요"),"fail"));if(b.source==="remote"&&how.value==="gen")return out.replaceChildren(el("p",T("먼저 SSH 키 만들기를 누르고 공개키를 Git 서버에 등록"),"fail"));
@@ -386,17 +399,32 @@ async function repoAdd(){cur="repo+";live=null;const s=await list2(),v=$("view")
       if(r.registered)return out.replaceChildren(el("p",T`이미 등록된 저장소: ${r.registered}`,"warn"),button(T("그 저장소 보기"),async()=>{cur="repo:"+r.registered;await repoView(r.registered);await list()}));
       if(!r.branches.length)return out.replaceChildren(el("p",T("연결됨. 아직 커밋이 없는 저장소이므로 첫 커밋을 push 한 뒤 등록"),"warn"));
       ok=r;out.replaceChildren(el("p",T`연결됨. 브랜치 ${r.branches.length}개`,"pass"));details_(r)}catch(e){out.replaceChildren(el("p",e.message,"fail"))}finally{check.disabled=false}};
-  const details_=r=>{const name=el("input"),br=select(r.branches.map(x=>[x,x])),jdk=select([["21","JDK 21"],["17","JDK 17"]]),[pd,pv]=projects(s.projects,""),[ub,uv]=checks(s.users,[me.name]),msg=el("div");name.value=r.name;br.value=r.default;
-    const save=button(T("등록"),async()=>{save.disabled=true;msg.replaceChildren(el("p",T("등록 중…")));try{const n=await api("/api/manage/repos",{...body(),name:name.value.trim(),branch:br.value,jdk:+jdk.value,project:pv()||null,users:uv()});pw.value=key.value=phrase.value="";cur="repo:"+n.name;await list();await repoView(n.name,T("등록 완료. 소스 받기와 색인은 서버가 계속 진행하며, 이 화면을 닫아도 됨"))}catch(e){msg.replaceChildren(el("p",e.message,"fail"));save.disabled=false}},"main");
-    next.replaceChildren(el("h3",T("등록 내용")),field(T("TeamCode 에서 쓸 이름"),name),field(T("기준 브랜치"),br),field(T("JDK 버전 (Java 저장소의 자동 검증용. 그 밖의 언어는 그대로 둠)"),jdk),field(T("프로젝트 (같은 프로젝트의 저장소는 규칙과 외부 AI 전송 범위 공유)"),pd),el("p",T("사용할 팀원")),ub,save,msg)};
+  const common=()=>{const name=el("input"),jdk=select([["21","JDK 21"],["17","JDK 17"]]),[pd,pv]=projects(s.projects,""),[ub,uv]=checks(s.users,[me.name]);
+    return {name,rows:[field(T("JDK 버전 (Java 저장소의 자동 검증용. 그 밖의 언어는 그대로 둠)"),jdk),field(T("프로젝트 (같은 프로젝트의 저장소는 규칙과 외부 AI 전송 범위 공유)"),pd),el("p",T("사용할 팀원")),ub],value:()=>({name:name.value.trim(),jdk:+jdk.value,project:pv()||null,users:uv()})}};
+  // 새 저장소, 또는 소스만 있는 폴더. 만들기와 등록을 한 번에 처리
+  const create_=()=>{const f=common(),dir=sv.value==="folder",msg=el("div");f.name.placeholder=T("영문, 숫자, ._- 예: my-app");
+    const guess=()=>{if(dir)f.name.value=(found.value==="."?s.local:found.value).split("/").pop().replace(/[^A-Za-z0-9._-]+/g,"-").replace(/^[-.]+|-+$/g,"")};
+    const save=button(T("만들고 등록"),async()=>{if(!f.name.value.trim())return msg.replaceChildren(el("p",T("저장소 이름 입력 필요"),"fail"));save.disabled=true;msg.replaceChildren(el("p",T("만드는 중…")));
+      try{const n=await api("/api/manage/new",{...f.value(),folder:dir?found.value:null});cur="repo:"+n.name;await list();await repoView(n.name,T("저장소를 만들고 등록함. 색인은 서버가 계속 진행하며, 이 화면을 닫아도 됨")+(dir?T` · 파일 ${n.files}개`:"")+(n.skipped_count?T` · 제외한 항목 ${n.skipped_count}개: ${n.skipped.slice(0,10).join(", ")}`:""))}catch(e){msg.replaceChildren(el("p",e.message,"fail"));save.disabled=false}},"main");
+    if(dir){found.onchange=guess;guess()}next.replaceChildren(el("h3",T("새 저장소")),field(T("저장소 이름"),f.name),...f.rows,...(dir?[el("p",T("비밀 파일(.env, 개인키, 인증서)과 빌드 결과, .gitignore 에 적힌 파일은 제외"))]:[]),save,msg)};
+  const details_=r=>{const f=common(),name=f.name,br=select(r.branches.map(x=>[x,x])),msg=el("div");name.value=r.name;br.value=r.default;
+    const save=button(T("등록"),async()=>{save.disabled=true;msg.replaceChildren(el("p",T("등록 중…")));try{const n=await api("/api/manage/repos",{...body(),...f.value(),branch:br.value});pw.value=key.value=phrase.value="";cur="repo:"+n.name;await list();await repoView(n.name,T("등록 완료. 소스 받기와 색인은 서버가 계속 진행하며, 이 화면을 닫아도 됨"))}catch(e){msg.replaceChildren(el("p",e.message,"fail"));save.disabled=false}},"main");
+    next.replaceChildren(el("h3",T("등록 내용")),field(T("TeamCode 에서 쓸 이름"),name),field(T("기준 브랜치"),br),...f.rows,save,msg)};
   const gen=button(T("SSH 키 만들기"),async()=>{reset();try{const k=await api("/api/manage/git/keys",{url:url.value.trim()});accounts=(await list2()).accounts;auths(String(k.id));make.hidden=false;gen.hidden=true;
       make.append(el("p",T("아래 공개키를 Git 서버에 등록한 뒤 연결 확인. GitHub: 저장소 → Settings → Deploy keys (읽기 전용이면 충분). GitLab: 저장소 → Settings → Repository → Deploy keys")),command(k.public_key))}catch(e){out.replaceChildren(el("p",e.message,"fail"))}});
   make.append(el("p",T("개인키는 서버 안에서만 만들고 보관. 공개키만 Git 서버에 등록")),gen);
   const check=button(T("연결 확인"),probe,"main");
-  sv.onchange=()=>run(sw);url.oninput=()=>{reset();trust="";auths()};how.onchange=()=>{reset();show()};found.onchange=reset;for(const x of [user,pw,key,phrase,ca,proxy])x.oninput=reset;
-  v.replaceChildren(el("h2",T("저장소 등록")),el("p",T("TeamCode 는 저장소를 읽기만 함. 원본에 커밋하거나 push 하지 않음")),el("h3",T("저장소 연결")),field(T("어디에 있는 저장소인가요?"),sv),note,hint,uf,ff,hf,usf,pf,kf,phf,make,adv,check,out,next);await sw()}
+  sv.onchange=()=>run(sw);url.oninput=()=>{reset();trust="";auths()};how.onchange=()=>{reset();show()};for(const x of [user,pw,key,phrase,ca,proxy])x.oninput=reset;
+  v.replaceChildren(el("h2",first==="new"?T("새 저장소 만들기"):T("저장소 등록")),lead,el("h3",T("저장소 연결")),field(T("어디에 있는 저장소인가요?"),sv),note,hint,uf,ff,hf,usf,pf,kf,phf,make,adv,check,out,next);await sw()}
 // 목록을 새로 그리고 최신 자료 반환
 async function list2(){page("tRepo",true);tab="repo";return repoList()}
+// 사람 팀원의 내장 Git 계정: 있으면 이름, 없으면 만들기 단추
+function gitUser(name,s){const d=el("div"),i=el("input"),out=el("div");if(s.logins[name]){d.textContent=s.logins[name];return d}
+  i.value=/^[A-Za-z][A-Za-z0-9_-]{1,38}$/.test(name)?name:"";i.placeholder=T("Git 계정 이름 (영문, 예: kim)");i.ariaLabel=T("Git 계정 이름 (영문, 예: kim)");d.className="pick";
+  d.append(i,button(T("Git 계정 만들기"),async()=>{try{const r=await api("/api/manage/git-account",{user:name,login:i.value.trim()});d.className="";d.replaceChildren(el("div",r.login),...(r.password?[el("p",T("임시 비밀번호 (다시 볼 수 없음, 본인에게 전달. Git 화면에 로그인해 변경해야 clone, push 가능)"),"warn"),command(r.password)]:[el("p",T("이미 있는 계정과 연결함"),"pass")]))}catch(e){out.replaceChildren(el("p",e.message,"fail"))}}),out);return d}
+function gitClone(v,r,s){const own=/\/git\/teamcode\//.test(r.clone),t=el("table"),tr=rowTo(t);v.append(el("h3",T("개발자 PC 로 내려받기")),command("git clone "+r.clone),el("p",T`처음 한 번은 ${location.origin}/git/ 에 로그인해 임시 비밀번호 변경. 그다음부터 clone, push 할 때 Git 계정과 비밀번호 입력`));
+  if(!s.can_edit||r.archived)return;v.append(el("p",own?T("아래의 사용할 팀원에게 Git 권한이 자동으로 적용됨. Git 계정이 있어야 clone, push 가능"):T("Git 화면에서 만든 저장소이므로 권한은 그 저장소의 소유자가 Git 화면에서 지정")));
+  if(r.users.length){tr.head(T("팀원"),T("Git 계정"));for(const u of r.users)tr(u,gitUser(u,s));v.append(t)}}
 async function repoView(name,done){const s=await api("/api/manage/repos"),r=s.repos.find(r=>r.name===name),v=$("view"),st=el("div"),out=el("p");live=null;if(!r)return repoHome();
   const draw=r=>{const parts=[withChip(chip(rState(r),rTone(r)),[r.commit&&T("커밋 ")+r.commit,r.sync_at&&T("마지막 갱신 ")+new Date(r.sync_at).toLocaleString(LANG),T`노하우 ${r.memories}건 · 작업 ${r.tasks}건`].filter(Boolean).join(" · "))];
     if(r.error)parts.push(el("p",r.error,"fail"));if(r.deps==="none")parts.push(el("p",T("Maven 을 쓰는 Java 저장소가 아님. 코드 질문과 VS Code 작업은 가능, 새 작업의 자동 검증은 불가"),"warn"));
@@ -405,7 +433,7 @@ async function repoView(name,done){const s=await api("/api/manage/repos"),r=s.re
     if(s.can_edit)parts.push(r.archived?button(T("다시 사용"),act(rBase(name)+"/restore",{}),"main"):button(T("지금 갱신"),act(rBase(name)+"/sync",{})));st.replaceChildren(...parts)};
   const act=(p,b,text)=>async()=>{try{await api(p,b);await list();await repoView(name,text)}catch(e){out.textContent=e.message;out.className="fail"}};
   draw(r);live=rows=>{const x=rows.find(x=>x.name===name);if(x&&st.isConnected)draw(x)};
-  v.replaceChildren(el("h2",r.name),el("p",[RSRC[r.source],r.url,T("브랜치 ")+r.branch,r.project&&T("프로젝트 ")+r.project,r.account&&T("접속 정보 ")+r.account].filter(Boolean).join(" · ")),...(done?[el("p",done,"pass")]:[]),el("h3",T("상태")),st,out);
+  v.replaceChildren(el("h2",r.name),el("p",[RSRC[r.source],r.clone||r.url,T("브랜치 ")+r.branch,r.project&&T("프로젝트 ")+r.project,r.account&&T("접속 정보 ")+r.account].filter(Boolean).join(" · ")),...(done?[el("p",done,"pass")]:[]),el("h3",T("상태")),st,out);if(r.clone)gitClone(v,r,s);
   if(!s.can_edit)return;
   const ai=await api("/api/ai").catch(()=>null);if(ai&&ai.main&&ai.main.external&&!r.archived&&(ai.main.blocked||[]).includes(name))st.after(el("p",T("지금 메인 AI 는 외부 서비스이고 이 저장소의 전송이 허용되지 않음. 새 작업 전에 허용 필요"),"warn"),button(T("외부 전송 허용 설정"),async()=>{tab="ai";cur="ai:"+ai.main.connection;await list();await aiView(ai.main.connection)}));
   if(r.archived)return;const url=el("input"),remote=r.source==="remote",br=el("input"),dl=el("datalist"),jdk=select([["21","JDK 21"],["17","JDK 17"]]),[pd,pv]=projects(s.projects,r.project),[ub,uv]=checks(s.users,r.users),
@@ -453,6 +481,7 @@ async function personAdd(){const s=await api("/api/manage/repos"),v=$("view"),na
 async function personEdit(m,me){const s=await api("/api/manage/repos"),v=$("view"),self=m.name===me.name,role=roles(),live=s.repos.filter(r=>!r.archived).map(r=>r.name),[rb,rv]=checks(live,m.repos),out=el("p");if(cur!=="u"+m.id)return;role.value=m.role;role.disabled=self;
   const act=(b,ask)=>async()=>{if(ask&&!await sure(ask))return;try{const r=await api("/api/people/"+m.id,b);await list();const now=(await api("/api/members")).find(x=>x.id===m.id);if(r.key)return v.replaceChildren(el("h2",m.name),joinNote(m.name,r.key));mView(now,me);toast(r.ai&&r.ai.length?T`처리 완료. 함께 중지한 AI 팀원: ${r.ai.join(", ")}`:T("처리 완료"))}catch(e){out.textContent=e.message;out.className="fail"}};
   v.append(el("h3",T("변경")),field(T("권한"),role),el("p",T("사용할 저장소")),rb.childElementCount?rb:el("p",T("등록한 저장소 없음")),button(T("저장"),()=>act({action:"edit",repos:rv(),...(self?{}:{role:role.value})})(),"main"),out);
+  if(s.builtin&&m.active)v.append(el("h3",T("내장 Git 계정")),el("p",T("내장 Git 의 저장소를 clone, push 할 때 사용")),gitUser(m.name,s));
   if(self)return v.append(el("p",T("본인 계정의 권한, 중지, 접속 키는 다른 관리자가 변경")));
   v.append(el("h3",T("계정")),button(T("접속 키 다시 발급"),act({action:"key"},T("이전 키는 바로 사용할 수 없게 됩니다."))),m.active?button(T("사용 중지"),act({action:"off"},T("중지할까요? 접속이 바로 차단되고, 이 사람이 책임자인 AI 팀원도 함께 중지됩니다. 기록과 노하우는 유지됩니다.")),"risk"):button(T("다시 사용"),act({action:"on"})))}
 const vscGuide=()=>T(`1. 저장소를 AI 전용 폴더에 새로 복제 (작업 중 브랜치를 바꾸므로 사람이 쓰는 폴더와 분리)
@@ -474,14 +503,19 @@ OpenCode (2.6 이상)
   opencode mcp add teamcode --url ${location.origin}/mcp --header "Authorization=Bearer {env:TEAMCODE_AI_KEY}"
 
 시작 지시 예: teamcode 도구로 맡은 작업을 확인하고 하나씩 처리해 제출`;
-async function addView(){const ms=(await api("/api/members")).filter(m=>m.kind==="human"&&m.active&&m.role!=="auditor"),v=$("view"),name=el("input"),runner=select([["server",T("서버 실행")],["vscode",T("VS Code 근무")],["mcp",T("외부 AI 프로그램 (MCP)")]]),sponsor=select(ms.map(m=>[m.name,m.name])),model=el("input"),mf=field(T("노하우에 남길 모델 이름"),model),provider=select([["",T("선택")],["anthropic",T("Claude (Claude Code 등)")],["openai",T("OpenAI (Codex 등)")],["gemini","Gemini"],["openrouter","OpenRouter"],["local",T("사내에서 실행하는 모델")]]),about=el("textarea"),repos=el("select"),out=el("pre"),next=el("button",T("이 팀원이 사용할 AI 지정"),"btn");next.hidden=true;
+async function addView(){const ai=await api("/api/ai"),p=aiPicker(ai,()=>({same:true,value:""})),ms=(await api("/api/members")).filter(m=>m.kind==="human"&&m.active&&m.role!=="auditor"),v=$("view"),name=el("input"),runner=select([["server",T("서버 실행")],["vscode",T("VS Code 근무")],["mcp",T("외부 AI 프로그램 (MCP)")]]),sponsor=select(ms.map(m=>[m.name,m.name])),model=el("input"),mf=field(T("노하우에 남길 모델 이름"),model),provider=select([["",T("선택")],["anthropic",T("Claude (Claude Code 등)")],["openai",T("OpenAI (Codex 등)")],["gemini","Gemini"],["openrouter","OpenRouter"],["local",T("사내에서 실행하는 모델")]]),about=el("textarea"),repos=el("select"),out=el("pre"),af=field(T("사용할 AI (팀원마다 다른 AI 서비스나 로컬 AI 서버 지정 가능)"),p.c),next=el("div");
   name.placeholder=T("예: AI-리뷰보조");about.rows=3;about.placeholder=T("예: 단위 테스트 보강 담당. 운영 코드는 필요한 경우에만 수정");repos.multiple=true;repos.size=6;out.hidden=true;
-  const pf=field(T("그 프로그램이 사용하는 AI 서비스. 외부 서비스는 프로젝트에서 허용한 경우만 가능, 전달 내용은 가림 처리 후 기록"),provider),fill=()=>repos.replaceChildren(...select((ms.find(m=>m.name===sponsor.value)?.repos||[]).map(r=>[r,r])).childNodes),sw=()=>{pf.hidden=mf.hidden=runner.value!=="mcp"};
-  sponsor.onchange=fill;runner.onchange=sw;fill();sw();
-  v.replaceChildren(el("h2",T("AI 팀원 등록")),field(T("이름"),name),field(T("실행 방식"),runner),field(T("책임자"),sponsor),mf,pf,field(T("맡은 역할 (생략 가능)"),about),field(T("저장소 (책임자의 권한 안에서 선택)"),repos),el("br"),
-    button(T("등록"),async()=>{const r=await api("/api/members",{name:name.value.trim(),runner:runner.value,sponsor:sponsor.value,model:runner.value==="mcp"&&model.value.trim()||null,provider:runner.value==="mcp"?provider.value:null,about:about.value,repos:[...repos.selectedOptions].map(o=>o.value)});
-      out.hidden=false;out.textContent=T("등록 완료: ")+r.name+(r.key?T("\n접속 키 (다시 볼 수 없음, 바로 보관): ")+r.key:T("\n서버 실행 팀원은 접속 키 없음. 새 작업에서 담당으로 선택"))+(runner.value==="mcp"?"\n\n"+mcpGuide():T("\n사용할 AI: 메인 AI 와 동일. 다른 AI 는 아래 버튼으로 지정")+(runner.value==="vscode"?"\n\n"+vscGuide():""));out.scrollIntoView({block:"center"});
-      if(runner.value!=="mcp"){next.hidden=false;next.onclick=()=>run(async()=>{tab="ai";cur="ai";await list();await aiAssign(r.name)})}await list()},"main"),out,next)}
+  const pf=field(T("그 프로그램이 사용하는 AI 서비스. 외부 서비스는 프로젝트에서 허용한 경우만 가능, 전달 내용은 가림 처리 후 기록"),provider),fill=()=>repos.replaceChildren(...select((ms.find(m=>m.name===sponsor.value)?.repos||[]).map(r=>[r,r])).childNodes),sw=()=>{const mcp=runner.value==="mcp";pf.hidden=mf.hidden=!mcp;af.hidden=mcp;p.add.hidden=mcp||p.c.value!=="+";p.box.hidden=mcp||!p.c.value||p.c.value==="+";p.out.hidden=mcp};
+  sponsor.onchange=fill;runner.onchange=sw;fill();p.conns();await p.load();sw();
+  v.replaceChildren(el("h2",T("AI 팀원 등록")),field(T("이름"),name),field(T("실행 방식"),runner),field(T("책임자"),sponsor),af,p.add,p.box,p.out,mf,pf,field(T("맡은 역할 (생략 가능)"),about),field(T("저장소 (책임자의 권한 안에서 선택)"),repos),el("br"),
+    button(T("등록"),async()=>{const mcp=runner.value==="mcp",own=!mcp&&p.c.value,say=(t,c)=>next.replaceChildren(el("p",t,c));next.replaceChildren();out.hidden=true;
+      if(!name.value.trim())return say(T("이름 입력 필요"),"fail");if(own&&(p.need()||!await p.passed()))return p.out.scrollIntoView({block:"center"});
+      let r;try{r=await api("/api/members",{name:name.value.trim(),runner:runner.value,sponsor:sponsor.value,model:mcp&&model.value.trim()||null,provider:mcp?provider.value:null,about:about.value,repos:[...repos.selectedOptions].map(o=>o.value)})}catch(e){return say(e.message,"fail")}
+      const b=own&&p.body(r.name);let bad="",off=false;if(own)try{await api("/api/ai/assign",b);off=await p.blocked(r.name)}catch(e){bad=e.message}
+      out.hidden=false;out.textContent=T("등록 완료: ")+r.name+(r.key?T("\n접속 키 (다시 볼 수 없음, 바로 보관): ")+r.key:T("\n서버 실행 팀원은 접속 키 없음. 새 작업에서 담당으로 선택"))+(mcp?"\n\n"+mcpGuide():"\n"+T("사용할 AI: ")+(own&&!bad?b.model+" · "+b.connection:T("메인 AI 와 동일"))+(runner.value==="vscode"?"\n\n"+vscGuide():""));
+      if(bad){say(T("AI 를 지정하지 못해 지금은 메인 AI 사용: ")+bad,"fail");next.append(button(T("이 팀원이 사용할 AI 지정"),async()=>{tab="ai";cur="ai";await list();await aiAssign(r.name)}))}
+      if(off){say(T("외부 AI 서비스이므로 저장소의 전송을 허용해야 작업 가능"),"warn");next.append(button(T("외부 전송 허용 설정"),async()=>{tab="ai";cur="ai:"+b.connection;await list();await aiView(b.connection)},"main"))}
+      name.value="";await list();out.scrollIntoView({block:"center"})},"main"),out,next)}
 async function extView(){page("tExt",false);cur=null;const rows=await api("/api/external/calls"),v=$("view");v.replaceChildren(el("h2",T("외부 전송 기록")));
   if(!rows.length)return v.append(el("p",T("외부 전송 없음")));
   for(const r of rows){const d=el("details");d.append(el("summary",[new Date(r.created_at).toLocaleString(LANG),r.user||T("자동 작업"),r.repo||"-",r.provider,r.model,r.purpose,T`${r.chars_sent.toLocaleString(LANG)}자`,r.cost_usd!=null?`$${r.cost_usd.toFixed(4)}`:"",r.status].filter(Boolean).join(" · ")),el("pre",JSON.stringify(r.new_messages,null,2)));v.append(d)}}

@@ -24,7 +24,7 @@ from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import client, connect, curate, db, duty, gitauth, gitops, harvest, i18n, index, knowhow, llm, mcp, members, projects, providers, repos, secure, sessions, talk, team
+from . import client, connect, curate, db, duty, forge, gitauth, gitops, harvest, i18n, index, knowhow, llm, mcp, members, projects, providers, repos, secure, sessions, talk, team
 from . import __version__
 from .config import data_path, load, vpn_first
 from .i18n import record, tr, tr_keys
@@ -1266,13 +1266,16 @@ def repo_status(u: dict = Depends(user_of)):
     if full:
         out |= {"accounts": gitauth.listing(), "services": tr_keys(gitauth.SERVICES, "title", "note"), "builtin": gitauth.builtin_on(),
                 "local": repos.local_host() if repos.local_root() else None, "projects": [p["name"] for p in db.rows("SELECT name FROM projects ORDER BY name")],
+                "logins": {x["name"]: x["git_login"] for x in db.rows("SELECT name, git_login FROM users WHERE kind='human' AND active AND git_login IS NOT NULL")},
                 "users": [x["name"] for x in db.rows("SELECT name FROM users WHERE kind='human' AND active ORDER BY name")]}
     return out
 
 
 @app.get("/api/manage/found")
-def repo_found(source: Literal["builtin", "local"], u: dict = Depends(need("admin"))):
-    """고를 수 있는 저장소: 내장 Git 또는 지정한 폴더."""
+def repo_found(source: Literal["builtin", "local", "folder"], u: dict = Depends(need("admin"))):
+    """고를 수 있는 저장소: 내장 Git 또는 지정한 폴더. folder: 소스만 있는 폴더."""
+    if source == "folder":
+        return [{"name": repos.local_host() if x == "." else x, "url": x, "empty": False} for x in forge.folders()]
     return _guard(repos.builtin_list) if source == "builtin" else [{"name": x, "url": x, "empty": False} for x in repos.local_list()]
 
 
@@ -1285,6 +1288,31 @@ def repo_check(b: RepoCheck, u: dict = Depends(need("admin"))):
 def repo_add(b: RepoIn, u: dict = Depends(need("admin"))):
     source, url, account, auth = b.values()
     return _guard(repos.add, u["name"], source, url, b.name, b.branch, b.jdk, b.project, b.users, account, auth)
+
+
+class NewRepo(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    folder: str | None = Field(None, max_length=1000)
+    jdk: int = 21
+    project: str | None = Field(None, max_length=100)
+    users: list[str] = Field(default_factory=list, max_length=1000)
+
+
+@app.post("/api/manage/new", status_code=201)
+def repo_new(b: NewRepo, u: dict = Depends(need("admin"))):
+    """내장 Git 에 새 저장소 생성과 등록. folder 를 지정하면 그 폴더의 소스를 첫 커밋으로 올림."""
+    return _guard(forge.create, u["name"], b.name, b.folder, b.jdk, b.project, b.users)
+
+
+class GitPerson(BaseModel):
+    user: str = Field(min_length=1, max_length=100)
+    login: str = Field(min_length=1, max_length=40)
+
+
+@app.post("/api/manage/git-account", status_code=201)
+def git_person(b: GitPerson, u: dict = Depends(need("admin"))):
+    """사람 팀원의 내장 Git 계정 생성 또는 연결. 임시 비밀번호는 이 응답에만 포함."""
+    return _guard(forge.account, u["name"], b.user, b.login)
 
 
 @app.post("/api/manage/repos/{name}")

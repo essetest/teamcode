@@ -27,7 +27,7 @@ When you connect an external AI or a model server on another machine. No GPU is 
 | Memory | 8 GB | 16 GB | 16 GB. Give Docker Desktop 8 GB |
 | Free disk space | 40 GB SSD | 40 GB SSD | 40 GB |
 
-- All: Git, VS Code 1.106 or later, and internet access for the first installation (not needed with the [offline bundle](#7-offline-bundle))
+- All: Git (the installer can install it for you), VS Code 1.106 or later, and internet access for the first installation (not needed with the [offline bundle](#7-offline-bundle))
 - These minimums are for one to three people. For a team of about ten, we recommend 8 cores, 32 GB of memory and a 200 GB SSD
 - With fewer than 4 CPUs, the code verification container does not start. Set `sandbox.cpus` in `config/site.yaml` to the number of CPUs or less
 - On a Linux machine with 8 GB of memory, or a PC with 16 GB (WSL uses half of it, 8 GB, by default), add the lines below to `config/site.yaml` and run `teamcode.sh up`, so that code verification does not use up the memory. New Mac installations already limit it. If the file already has a `sandbox` section, edit that section instead
@@ -75,6 +75,7 @@ scripts/pc-setup.sh --embed
 - `--embed` downloads the semantic search model (635 MB) and turns it on. You can add it later with the same command
 - The script builds the images, creates the settings, starts TeamCode and checks the connection. Running it again keeps your settings and know-how
 - The installer first asks for the language: Korean, English or Japanese. To set it directly, use `scripts/pc-setup.sh --lang en`. To change it later: `~/teamcode/teamcode.sh lang en`
+- It then checks whether Git is installed on this PC. If not, it asks `Install Git now?`. Enter `y` to install it. See [2.1.2](#212-git-check-and-installation)
 - Next it asks `Which Git will hold your source code?`. You can install a Git server with TeamCode, connect to a Git you already use, or use a folder on this PC. See [2.1.1](#211-choose-where-your-source-code-is)
 - At the end it asks `Which AI do you want to connect to?`. Choose one as described in [section 6](#6-connect-an-ai-required)
 - When it finishes, it shows the address and port of the web interface and how to see the administrator key. To see them again: `~/teamcode/teamcode.sh web`
@@ -93,10 +94,25 @@ scripts/pc-setup.sh --embed
 | Enter | Decide later. Use the option if you do not want to be asked again | `--git later` |
 
 - The question appears once. It also appears once when you update from 0.2.1.1 or earlier
-- If you choose 2 or 3, a menu for registering repositories appears after the server starts. You can press Enter and register them later under `Repositories` in the web interface
+- If you choose 1, the installer asks for a Git account name after the server starts. Then a menu appears where you can create a repository, upload a folder of source code, or connect to an external Git
+- If you choose 2 or 3, a menu for registering repositories appears after the server starts. In every case you can press Enter and do it later under `Repositories` in the web interface
 - To change it later: `~/teamcode/teamcode.sh git builtin`, `git external` or `git local <folder>`. `teamcode.sh git` shows the current state
 - You can use all three together. To register repositories, see the [administration manual, section 2](admin.md#2-repositories-and-projects)
 - `teamcode.sh setup` on a server asks the same question and accepts the same option
+
+### 2.1.2 Git check and installation
+
+This is separate from the built-in Git server. It is the program developers use to clone, commit and push.
+
+| Machine | How it is installed |
+| --- | --- |
+| Linux, WSL | `apt` or `dnf`. You need the administrator password |
+| Windows | Checked separately from the Git in WSL, because VS Code opened on Windows needs it. Git for Windows is installed with `winget`. Choose `Yes` in the permission window |
+| Mac | `brew install git` if you have Homebrew. Otherwise the Apple developer tools window opens. Choose `Install` |
+
+- If you enter `n`, you are not asked again. To install it later: `~/teamcode/teamcode.sh git install`
+- To install without being asked: `scripts/pc-setup.sh --install-git`
+- If Git cannot be installed, the TeamCode installation still continues. On a machine without internet access, install Git beforehand
 
 ### 2.2 Start with the model server: Windows
 
@@ -194,6 +210,7 @@ Start and check
 | `--name` | The domain developers connect to. Direct access also accepts an IP address |
 | `--profiles` | Extra services: `gpu` (model server), `embed` (semantic search), `rerank` (reranking), `git` (built-in Git) |
 | `--git` | Where the source code is, without being asked. See [2.1.1](#211-choose-where-your-source-code-is) |
+| `--install-git` | Installs Git on this machine without asking, if it is missing. See [2.1.2](#212-git-check-and-installation) |
 
 - With `gpu`, `embed` or `rerank`, put the model files in `/srv/teamcode/models`. Their names must match `CODE_MODEL`, `EMBED_MODEL` and `RERANK_MODEL` in `.env`
 - Leave out `git` if you already have a Git server

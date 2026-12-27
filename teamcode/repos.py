@@ -181,11 +181,7 @@ def _branch(url: str, acc: dict | None, want: str) -> str:
     return want or found["default"]
 
 
-def add(actor: str, source: str, url: str, name: str = "", branch: str = "", jdk: int = 21, project: str | None = None, users: list[str] = (),
-        account_id: int | None = None, auth: dict | None = None, account_name: str = "") -> dict:
-    """접속을 확인한 뒤 등록. 소스 받기와 색인은 뒤에서 진행(prepare)."""
-    raw, (url, acc, a) = url, _target(source, url, account_id, auth)
-    name = name.strip() or _suggest(url)
+def ready_to_add(name: str, jdk: int, users: list[str]) -> list[str]:
     if not NAME.fullmatch(name):
         raise ValueError("저장소 이름: 영문·숫자·._- 만 사용, 100자 이내")
     if jdk not in JDKS:
@@ -193,6 +189,15 @@ def add(actor: str, source: str, url: str, name: str = "", branch: str = "", jdk
     users = _people(users)
     if r := db.row("SELECT archived FROM repos WHERE name=%s", name):
         raise ValueError(f"등록 해제한 저장소와 같은 이름: {name}. 저장소 관리에서 다시 사용 선택" if r["archived"] else f"이미 있는 저장소 이름: {name}")
+    return users
+
+
+def add(actor: str, source: str, url: str, name: str = "", branch: str = "", jdk: int = 21, project: str | None = None, users: list[str] = (),
+        account_id: int | None = None, auth: dict | None = None, account_name: str = "") -> dict:
+    """접속을 확인한 뒤 등록. 소스 받기와 색인은 뒤에서 진행(prepare)."""
+    raw, (url, acc, a) = url, _target(source, url, account_id, auth)
+    name = name.strip() or _suggest(url)
+    users = ready_to_add(name, jdk, users)
     if same := _same(url):
         raise ValueError(f"이미 등록된 저장소: {same}. 브랜치와 주소는 그 저장소에서 변경")
     if a and a.scheme == "ssh" and not acc["known_hosts"]:
@@ -291,6 +296,7 @@ def remove(actor: str, name: str) -> dict:
 # ── 현황 ───────────────────────────────────────────────
 def listing(ids: list[int], full: bool) -> list[dict]:
     """full: 관리자·감사자용 전체. 그 외는 권한이 있는 저장소의 이름과 상태만."""
+    from . import forge
     out = []
     for r in db.named("""SELECT r.*, p.name AS project, a.name AS account, a.auth,
             array(SELECT u.name FROM repo_members m JOIN users u ON u.id=m.user_id WHERE m.repo_id=r.id AND u.kind='human' AND u.active ORDER BY u.name) AS users,
@@ -299,7 +305,7 @@ def listing(ids: list[int], full: bool) -> list[dict]:
             WHERE r.folder_key IS NULL AND (%(all)s OR r.id = ANY(%(ids)s) AND NOT r.archived) ORDER BY r.archived, r.name""", all=full, ids=ids):
         x = {k: r[k] for k in ("name", "branch", "jdk", "project", "archived", "sync", "sync_at", "memories", "tasks")}
         info = r["sync_info"]
-        x |= {"ready": r["indexed_commit"] is not None, "commit": (r["indexed_commit"] or "")[:10], "step": info.get("step"), "deps": info.get("deps"), "source": kind(r["git_url"])}
+        x |= {"ready": r["indexed_commit"] is not None, "commit": (r["indexed_commit"] or "")[:10], "step": info.get("step"), "deps": info.get("deps"), "source": kind(r["git_url"]), "clone": forge.clone_url(r["git_url"])}
         if full:
             x |= {"url": place(r["git_url"]), "account_id": r["git_account_id"], "account": r["account"], "users": r["users"], "error": info.get("error"), "deps_error": info.get("deps_error")}
         out.append(x)

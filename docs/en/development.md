@@ -82,6 +82,7 @@ TEAMCODE_TEST_ENGINE=builtin node test/run.mjs <VS Code program> chat
 | Success and failure rules | `judge` in `sessions.py` | `test_sessions.py` |
 | Who can approve rules | `can_approve` in `team.py` | `test_team.py` |
 | Repository registration, Git services and sign-in | `repos.py`, `SERVICES` in `gitauth.py`. The terminal menu is `repo_menu` in `admin.py` | `test_repos.py` |
+| Repositories, accounts and access on the built-in Git | `forge.py`, run regularly by `scheduler.py` | `test_forge.py` |
 | AI connections: the services to choose from | `SERVICES` in `connect.py`. The server menu is `ai_menu` in `deploy/teamcode.sh` | `test_connect.py` |
 | Protocol of each AI service | `providers.py` | `test_team.py` |
 | Messengers | `KINDS` in `messenger.py` | `test_messenger.py` |

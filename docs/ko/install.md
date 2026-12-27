@@ -26,7 +26,7 @@
 | 메모리 | 8GB | 16GB | 16GB. Docker Desktop에 8GB 할당 |
 | 여유 디스크 | 40GB SSD | 40GB SSD | 40GB |
 
-- 공통: Git, VS Code 1.106 이상, 최초 설치 때 인터넷 연결 ([반입 묶음](#7-폐쇄망용-반입-묶음)은 불필요)
+- 공통: Git(없으면 설치 도구가 설치), VS Code 1.106 이상, 최초 설치 때 인터넷 연결 ([반입 묶음](#7-폐쇄망용-반입-묶음)은 불필요)
 - 위 최소 사양은 1~3명 기준. 10명 정도의 팀은 8코어, 메모리 32GB, SSD 200GB 권장
 - CPU 4개 미만: 코드 검증 컨테이너가 시작되지 않음. `config/site.yaml`의 `sandbox.cpus`를 CPU 수 이하로 변경
 - Linux 8GB 장비와 메모리 16GB PC(WSL은 기본으로 절반인 8GB 사용): 코드 검증이 메모리를 모두 쓰지 않도록 `config/site.yaml`에 아래 내용 추가 → `teamcode.sh up`. Mac 새 설치는 자동 적용. 같은 이름의 항목이 이미 있으면 그 안에서 수정
@@ -74,6 +74,7 @@ scripts/pc-setup.sh --embed
 - `--embed`: 의미 검색 모델(635MB)을 내려받아 사용 설정. 나중에 같은 명령으로 추가 가능
 - 자동 처리: 이미지 생성 → 설정 → 시작 → 접속 확인. 여러 번 실행해도 기존 설정과 노하우 유지
 - 처음에 언어 선택: 한국어, 영어, 일본어. 지정하려면 `scripts/pc-setup.sh --lang ko`. 나중에 변경: `~/teamcode/teamcode.sh lang en`
+- 이 PC의 git 프로그램 확인. 없으면 `git 을 지금 설치할까요?` 표시 → `y` 입력. 상세는 [2.1.2](#212-git-프로그램-확인과-설치)
 - 이어서 `소스 코드를 둘 Git 은 어떻게 할까요?` 표시: Git 서버 함께 설치, 외부 Git 연결, 이 PC의 폴더 중 선택. 상세는 [2.1.1](#211-소스-저장소-선택)
 - 마지막에 `어떤 AI 에 연결할까요?` 표시: 사용할 AI 선택. 상세는 [6장 AI 연결](#6-ai-연결-필수)
 - 설치가 끝나면 웹 화면 주소, 포트, 관리자 키 확인 명령 표시. 다시 보기: `~/teamcode/teamcode.sh web`
@@ -92,10 +93,25 @@ scripts/pc-setup.sh --embed
 | Enter | 나중에 결정. 다시 묻지 않게 하려면 옵션 사용 | `--git later` |
 
 - 질문은 한 번만 표시. 0.2.1.1 이하에서 업데이트한 경우에도 한 번 표시
-- 2, 3을 고르면 서버를 켠 뒤 저장소 등록 메뉴 표시. Enter로 넘기고 웹 화면의 `저장소 관리`에서 등록 가능
+- 1을 고르면 서버를 켠 뒤 Git 계정 이름을 묻고 이어서 저장소 메뉴 표시: 새 저장소 만들기, 소스만 있는 폴더 올리기, 외부 Git 연결
+- 2, 3을 고르면 서버를 켠 뒤 저장소 등록 메뉴 표시. 모두 Enter로 넘기고 웹 화면의 `저장소 관리`에서 등록 가능
 - 나중에 변경: `~/teamcode/teamcode.sh git builtin`, `git external`, `git local <폴더>`. 현재 상태는 `teamcode.sh git`
 - 세 방식을 함께 사용 가능. 등록 방법은 [관리 매뉴얼 2장](admin.md#2-저장소와-프로젝트)
 - 서버의 `teamcode.sh setup`도 같은 질문과 옵션 사용
+
+### 2.1.2 git 프로그램 확인과 설치
+
+내장 Git 서버와는 별개. 개발자가 저장소를 내려받고 커밋, push할 때 쓰는 프로그램
+
+| 장비 | 설치 방법 |
+| --- | --- |
+| Linux, WSL | `apt` 또는 `dnf`. 관리자 비밀번호 입력 필요 |
+| Windows | WSL의 git과 따로 확인. Windows에서 연 VS Code에 필요. `winget`으로 Git for Windows 설치, 권한 확인 창에서 `예` 선택 |
+| Mac | Homebrew가 있으면 `brew install git`, 없으면 Apple 개발자 도구 설치 창 표시 → `설치` |
+
+- `n`을 입력하면 다시 묻지 않음. 나중에 설치: `~/teamcode/teamcode.sh git install`
+- 묻지 않고 설치: `scripts/pc-setup.sh --install-git`
+- 설치하지 못해도 TeamCode 설치는 계속 진행. 인터넷이 없는 장비는 git을 미리 설치
 
 ### 2.2 모델 서버와 함께 켜기: Windows
 
@@ -193,6 +209,7 @@ sudo deploy/teamcode.sh setup --access direct --name teamcode.example.com --allo
 | `--name` | 개발자가 접속할 도메인. 일반 접속은 IP도 가능 |
 | `--profiles` | 추가 실행: `gpu`(모델 서버), `embed`(의미 검색), `rerank`(순위 조정), `git`(내부 Git) |
 | `--git` | 소스 저장소를 묻지 않고 지정. [2.1.1](#211-소스-저장소-선택) |
+| `--install-git` | 이 장비에 git이 없으면 묻지 않고 설치. [2.1.2](#212-git-프로그램-확인과-설치) |
 
 - `gpu`, `embed`, `rerank` 사용 시 모델 파일을 `/srv/teamcode/models`에 저장. 파일 이름은 `.env`의 `CODE_MODEL`, `EMBED_MODEL`, `RERANK_MODEL`과 일치
 - 기존 Git 서버 사용 시 `git` 제외

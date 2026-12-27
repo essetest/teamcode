@@ -4,6 +4,17 @@
 
 ## English
 
+### 0.2.1.5 (2026-12-27)
+
+- The installer checks for Git on the PC and offers to install it. On Windows it checks the Git in WSL and the Git on Windows separately. Options: `--install-git`, `teamcode.sh git install`
+- `Repositories` → `New repository` creates a repository on the built-in Git server with only a name, and registers it
+- You can register a folder that only has source code. It is copied to the built-in Git server. The original does not change, and secret files are left out
+- If you choose the built-in Git server during installation, the installer continues until your first repository exists. `teamcode.sh repo` installs the server when it is needed
+- Repository pages show the `git clone` address. Administrators can create Git accounts for members there, and members get access to repositories created by TeamCode automatically
+- You choose the AI, or connect a new one with its address and key, on the page where you register an AI teammate. Each teammate can use a different service or local AI server
+- The three README files now have the same content
+- The database gets one new column. The VS Code extension (0.2.3) is unchanged
+
 ### 0.2.1.4 (2026-12-27)
 
 - The know-how list in the web interface also finds entries with a similar meaning when semantic search is on. Before, it only matched the same words
@@ -157,6 +168,17 @@ Security release. Upgrade from 0.1.1 is recommended.
 
 ## 日本語
 
+### 0.2.1.5 (2026-12-27)
+
+- インストーラーが PC の git を確認し、ない場合はインストールするか質問します。Windows では WSL の git と Windows の git を別々に確認します。オプション: `--install-git`、`teamcode.sh git install`
+- `リポジトリ管理` → `新しいリポジトリを作成` で、名前を決めるだけで内蔵 Git サーバーにリポジトリを作成して登録できます
+- ソースだけのフォルダーを登録できます。内蔵 Git サーバーにコピーし、元のフォルダーは変わりません。秘密のファイルは除外します
+- インストール時に内蔵 Git サーバーを選ぶと、最初のリポジトリの作成まで続けて行います。`teamcode.sh repo` は、必要なときに内蔵 Git サーバーをインストールします
+- リポジトリの画面に `git clone` のアドレスを表示します。管理者はそこでメンバーの Git アカウントを作成でき、TeamCode で作成したリポジトリの権限は自動で適用されます
+- AI メンバーの登録画面で、使用する AI を選んだり、アドレスとキーを入力して新しい AI に接続したりできます。メンバーごとに別のサービスやローカル AI サーバーを使えます
+- 3 つの言語の README の内容をそろえました
+- データベースに列が 1 つ追加されます。VS Code 拡張機能（0.2.3）に変更はありません
+
 ### 0.2.1.4 (2026-12-27)
 
 - 意味検索が有効な場合、Web 画面のノウハウ一覧でも意味の近い事例を表示します。これまでは同じ単語を含む事例だけでした
@@ -309,6 +331,17 @@ Security release. Upgrade from 0.1.1 is recommended.
 - AI メンバー: サーバー、VS Code、MCP 経由
 
 ## 한국어
+
+### 0.2.1.5 (2026-12-27)
+
+- 설치 도구가 PC의 git을 확인하고, 없으면 설치할지 질문. Windows에서는 WSL의 git과 Windows의 git을 따로 확인. 옵션: `--install-git`, `teamcode.sh git install`
+- `저장소 관리` → `새 저장소 만들기`: 이름만 정하면 내장 Git 서버에 저장소를 만들고 바로 등록
+- 소스만 있는 폴더 등록 가능. 내장 Git 서버에 복사하며 원본은 그대로 유지, 비밀 파일은 제외
+- 설치할 때 내장 Git 서버를 고르면 첫 저장소를 만드는 단계까지 이어서 진행. `teamcode.sh repo`는 필요할 때 내장 Git 서버를 설치
+- 저장소 화면에 `git clone` 주소 표시. 관리자가 그 화면에서 팀원의 Git 계정을 만들 수 있고, TeamCode에서 만든 저장소의 권한은 자동 적용
+- AI 팀원 등록 화면에서 사용할 AI를 고르거나, 주소와 키를 입력해 새 AI에 연결 가능. 팀원마다 다른 서비스나 로컬 AI 서버 사용 가능
+- 세 언어의 README 내용을 같게 정리
+- DB 열 1개 추가. VS Code 확장(0.2.3)은 변경 없음
 
 ### 0.2.1.4 (2026-12-27)
 

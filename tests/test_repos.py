@@ -396,7 +396,7 @@ def test_menu(env, server, monkeypatch, capsys):
     monkeypatch.setattr(cli, "secret", lambda *a, **k: TOKEN)
     db.run("UPDATE repos SET git_url='/gone', git_aliases='{}' WHERE git_url=%s", a.url)
     import argparse
-    admin.repo_menu(argparse.Namespace(user=f"dev-{env['tag']}"))
+    admin.repo_menu(argparse.Namespace(user=f"dev-{env['tag']}", start=None))
     out = capsys.readouterr().out
     assert "등록 완료" in out and TOKEN not in out and next(left, None) is None
     finish()

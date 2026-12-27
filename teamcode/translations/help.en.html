@@ -17,7 +17,7 @@
 <tr><td>Runs on the server<td>The server does its tasks right away. Each can have its own model and role
 <tr><td>Works in VS Code<td>AI picks up waiting tasks on a PC where VS Code is open
 <tr><td>External AI program<td>Claude Code, Codex, OpenCode and others connect to the MCP address (this server's address followed by /mcp)</table>
-<ul><li>Give a task: <b>New task</b> → choose an assignee. Without one, the server AI does it<li>Register: <b>Members</b> → Register an AI teammate (administrator). One owner is required<li>AI cannot approve code, approve rules or confirm know-how. Every result is verified in isolation and then reviewed by a person<li>If one misbehaves: <b>Members</b> → that AI → Disable. Its owner and administrators can do this</ul>
+<ul><li>Give a task: <b>New task</b> → choose an assignee. Without one, the server AI does it<li>Register: <b>Members</b> → Register an AI teammate (administrator). One owner is required. Under <b>AI to use</b>, each teammate can have a different AI. For a new one, enter its address and key there<li>AI cannot approve code, approve rules or confirm know-how. Every result is verified in isolation and then reviewed by a person<li>If one misbehaves: <b>Members</b> → that AI → Disable. Its owner and administrators can do this</ul>
 <h3>Writing instructions</h3>
 <ul><li>A good instruction: current behavior + expected behavior + the basis for it. One thing per task<li>AI does not change your repository directly. Developers apply and commit<li>Keep the AI-Task line in the commit (it links the commit to know-how)</ul>
 <h3>Know-how</h3>
@@ -39,6 +39,9 @@
 <h3>Register a repository (administrator)</h3>
 <ol><li><b>Repositories</b> → <b>Add repository</b> → enter where it is, its address and sign-in details → <b>Check connection</b> → <b>Register</b><li>When the download and indexing finish, you can choose it in New task. You can add several repositories</ol>
 <ul><li>Works with GitHub, GitLab, Bitbucket, in-house Git, the built-in Git and folders on the server<li>Automatic verification in New task is for Java with Maven. Other repositories can be used for questions and in VS Code<li>New commits are picked up every 10 minutes<li>In a terminal: {home}/teamcode.sh repo</ul>
+<h3>Create a repository (administrator)</h3>
+<ol><li><b>Repositories</b> → <b>New repository</b> → enter a name → <b>Create and add</b>. For a folder with source code only, open <b>Add repository</b> and choose that option<li>On the repository page, select <b>Create Git account</b> next to a person and give them the temporary password<li>That person signs in at this server's address followed by /git/, changes the password, and runs git clone with the address on the repository page</ol>
+<ul><li>People who can use the repository get Git access automatically<li>If there is no built-in Git, run this on the server: {home}/teamcode.sh git builtin</ul>
 <h3>Start and stop</h3>
 <ul><li>Server: teamcode.sh up / down / status<li>Windows PC: double-click start-teamcode.cmd / stop-teamcode.cmd<li>Mac: double-click start-teamcode.command / stop-teamcode.command in ~/teamcode/mac</ul>
 <h3>Language</h3>

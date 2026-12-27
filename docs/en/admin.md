@@ -35,6 +35,8 @@ Open `Repositories` → `Add repository` in the web interface (admin role). If t
 | --- | --- |
 | GitHub, GitLab, Bitbucket, Gitea or any other Git | An `https://` address with a token or password, or an `ssh://` or `git@` address with an SSH key. Public repositories need no sign-in |
 | Built-in Git | Choose from the list. To install it: `teamcode.sh git builtin` |
+| New repository (built-in Git) | Only a name. A private repository with a first commit is created and registered right away |
+| Folder with source code only | Choose the folder from the list and enter a name. It is copied to the built-in Git and registered. The original folder does not change |
 | A folder on this server | Choose from the list. To set the folder: `teamcode.sh git local <folder>`. Only one folder can be set. If you change it, repositories registered from the old folder can no longer be updated |
 
 - A token only needs to read the repository. On GitHub, use a fine-grained token with `Contents: Read-only`
@@ -43,11 +45,32 @@ Open `Repositories` → `Add repository` in the web interface (admin role). If t
 - Tokens, passwords and private keys are stored encrypted. They are never shown again on screen or in logs. Backups also contain the encryption key, so protect the backup folder
 - Sign-in details can be reused for other repositories on the same Git server. When a token expires, replace it once
 - New commits are picked up every 10 minutes. To do it now, open the repository and select `Update now`
-- TeamCode only reads the original repository
+- TeamCode only reads existing repositories. It never commits or pushes to the original
 - Removing a repository keeps its know-how and tasks. `Enable again` brings it back. A repository without any records is deleted completely
 - Automatic verification in `New task` supports only Java repositories that use Maven. Other repositories can be used for questions and in VS Code
 - Not supported: client certificates (mTLS), SSH through a proxy, and unencrypted `git://`
-- The same registration in a terminal: `teamcode.sh repo`
+- The same registration in a terminal: `teamcode.sh repo`. If you choose a new repository and there is no built-in Git, it installs the built-in Git first and continues
+
+### New repositories and source folders (built-in Git)
+
+Open `Repositories` → `New repository`, or `Add repository` → `Folder with source code only`.
+
+- If the built-in Git is missing, the page shows the command that installs it. Run it on the machine where the server is installed, then reload the page
+- Source folders must be inside the folder set with `teamcode.sh git local <folder>`. If you have not set one, copy the source to `~/teamcode/repos`
+- Some files are not uploaded: secret files such as `.env`, private keys and certificates, generated folders such as `target` and `node_modules`, and everything in `.gitignore`. The page lists what was left out. Passwords written inside source files are not detected, so remove them first
+- Limits: 50,000 files, 100 MB per file, 1 GB in total
+- The server account `teamcode` owns these repositories. Only an admin can create them
+
+### Built-in Git accounts and access
+
+1. Open `Repositories`, choose a repository and select `Create Git account` next to the person. The `Members` page has the same button
+2. Give the temporary password to that person. It is shown only once
+3. The person signs in at `<web address>/git/` and changes the password. Until then, clone and push are refused
+4. Run `git clone` with the address shown on the repository page
+
+- For repositories created by TeamCode, everyone listed as a user of the repository gets write access in Git automatically. Auditors get read access. Changes apply within 30 seconds, so you do not add collaborators on the Git pages
+- For repositories a person created on the Git pages, the owner sets access there
+- A Git account with the same name as a member is linked automatically. To link an existing account with another name, enter that name under `Create Git account`
 
 ### Projects and areas
 
@@ -96,10 +119,10 @@ teamcode.sh ide-off <name>                           # stops it and keeps the ho
 3. Clone the repository, work, commit and push
 
 ```bash
-teamcode.sh git-user <name>                                                  # server: create a built-in Git account
-git clone https://<server name>/git/<owner>/<repository>.git                 # developer's PC
-teamcode.sh add-repo <repository> http://git:3000/<owner>/<repository>.git 21   # server: connect the know-how
+git clone https://<server name>/git/teamcode/<repository>.git
 ```
+
+Create repositories and Git accounts, and find the address, under `Repositories` in the web interface. See [Built-in Git accounts and access](#built-in-git-accounts-and-access).
 
 Both options share the know-how of the same repository.
 
@@ -113,7 +136,15 @@ Both options share the know-how of the same repository.
 
 ### 4.1 Register
 
-Use `Members` → `Register an AI teammate` in the web interface, or these commands.
+Use `Members` → `Register an AI teammate` in the web interface, or the commands below.
+
+1. Enter the name, how it runs and the responsible person
+2. Choose the `AI to use`: the same as the main AI, a connection you already have, or `+ New AI connection`. For a new connection, enter the service, address and API key on the same page
+3. Choose the model, the role and the repositories, then select `Register`. The AI is tested before the teammate is registered
+
+- Each teammate can use a different cloud AI or a different local AI server
+- If you chose an external service, select `Allow external sending` after registering and choose the projects whose code may be sent
+- An external AI program (MCP) chooses its own AI, so you enter the service and model name instead
 
 ```bash
 teamcode.sh admin ai-add <name> --runner server --sponsor <person> --about "Owns the order module" --repos <repository1> <repository2>
@@ -130,7 +161,7 @@ teamcode.sh admin ai-set <name> off       # stop. on: use again, key: reissue th
 ### 4.2 The AI a teammate uses
 
 - By default it is the same as the main AI. Each teammate can use a different AI
-- Change it with `Change` next to the teammate under `AI connections` in the web interface, with `AI Connection Settings` in VS Code, or with these commands
+- Choose it when you register the teammate. To change it later, use `Change` next to the teammate under `AI connections` in the web interface, with `AI Connection Settings` in VS Code, or with these commands
 
 ```bash
 teamcode.sh ai use <AI teammate> <connection> <model>
@@ -344,4 +375,4 @@ secure:
 - Change impact is based on Java method names, so it cannot tell apart different methods with the same name
 - Secret masking detects known formats only
 - Malicious code could manipulate test results. A person must review every change
-- TeamCode runs on one server. There is no single sign-on and no link to Git server permissions
+- TeamCode runs on one server. There is no single sign-on. Git permissions are linked only for repositories TeamCode created on the built-in Git

@@ -99,15 +99,65 @@ def repo_add(a):
     grant(argparse.Namespace(repo=a.name, users=a.users))
 
 
+def _repo_new(me, user, from_folder):
+    from . import forge, repos
+    from .cli import _choose
+    folder = None
+    if from_folder:
+        found = forge.folders()
+        if not found:
+            return say(f"소스 폴더 없음: {repos.local_host()}. 이미 Git 저장소인 폴더는 '이 서버의 폴더에 있는 Git 저장소'에서 선택")
+        folder = _choose(f"{repos.local_host()} 안의 폴더", [(x, repos.local_host() if x == "." else x) for x in found])
+        if not folder:
+            return
+    hint = repos._suggest(repos.local_host() if folder == "." else folder) if folder else ""
+    while True:
+        name = i18n.ask(f"새 저장소의 이름 (Enter: {hint}): " if hint else "새 저장소의 이름 (영문·숫자·._-, Enter: 그만두기): ").strip() or hint
+        if not name:
+            return
+        try:
+            repos.ready_to_add(name, 21, [user])
+        except ValueError as e:
+            say(str(e))
+            hint = ""
+            continue
+        jdk = i18n.ask("JDK 버전 21 또는 17. Java 가 아니면 Enter (Enter: 21): ").strip() or "21"
+        try:
+            r = forge.create(me, name, folder, int(jdk) if jdk.isdecimal() else 0, users=[user])
+            break
+        except (ValueError, RuntimeError) as e:
+            say(str(e))
+            hint = ""
+    if r.get("skipped_count"):
+        say(f"파일 {r['files']}개 등록. 제외한 항목 {r['skipped_count']}개: {', '.join(r['skipped'][:10])}")
+    say(f"저장소를 만들고 등록함: {r['name']}")
+    if r["clone"]:
+        say(f"개발자 PC 로 내려받기: git clone {r['clone']}")
+
+
+def git_link(a):
+    from . import forge
+    r = forge.account("admin-cli", a.user, a.login)
+    base = (os.environ.get("TEAMCODE_PUBLIC_URL") or "").rstrip("/")
+    if r["password"]:
+        say(f"Git 계정: {r['login']}   임시 비밀번호: {r['password']}   {base}/git/ 에 로그인해 비밀번호를 바꿔야 clone, push 가능")
+    else:
+        say(f"Git 계정 연결: {r['user']} → {r['login']}")
+
+
 def repo_menu(a):
     """화면 메뉴. 웹의 저장소 등록과 같은 기능. 비밀 값은 화면에 표시하지 않고 명령 이력에도 남기지 않음."""
     from . import repos
     from .cli import _choose, secret
     me = "admin-cli"
-    kinds = [("remote", "외부 또는 사내 Git (GitHub, GitLab, Bitbucket, Gitea, 그 밖의 Git 서버)"), ("builtin", "내장 Git 서버의 저장소"), ("local", "이 서버의 폴더에 있는 Git 저장소")]
-    src = _choose("등록할 저장소의 위치", [k for k in kinds if k[0] == "remote" or k[0] == "builtin" and gitauth.builtin_on() or k[0] == "local" and repos.local_root()])
+    kinds = [("new", "새 저장소 만들기 (내장 Git)"), ("folder", "소스만 있는 폴더 올리기 (내장 Git 에 복사, 원본은 그대로)"), ("remote", "외부 또는 사내 Git (GitHub, GitLab, Bitbucket, Gitea, 그 밖의 Git 서버)"), ("builtin", "내장 Git 서버의 저장소"), ("local", "이 서버의 폴더에 있는 Git 저장소")]
+    on, root = gitauth.builtin_on(), repos.local_root()
+    can = {"new": on, "folder": on and root, "remote": True, "builtin": on, "local": root}
+    src = a.start or _choose("등록할 저장소의 위치", [k for k in kinds if can[k[0]]])
     if not src:
         return
+    if src in ("new", "folder"):
+        return _repo_new(me, a.user, src == "folder")
     acc, auth, trust = None, None, ""
     if src == "local":
         found = repos.local_list()
@@ -487,6 +537,10 @@ def _main():
     c.add_argument("--users", nargs="*", default=[])
     c = cmd("repo-menu", repo_menu, "저장소 등록 메뉴: 주소, 인증, 브랜치를 차례로 입력")
     c.add_argument("--user", required=True, help="접근 권한을 받을 사용자")
+    c.add_argument("--start", choices=["new", "folder", "remote", "builtin", "local"], help="위치 질문 생략")
+    c = cmd("git-link", git_link, "사람 팀원의 내장 Git 계정 만들기 또는 연결")
+    c.add_argument("user")
+    c.add_argument("login")
     c = cmd("repo-grant", grant, "저장소 접근권한 부여")
     c.add_argument("repo")
     c.add_argument("users", nargs="+")
