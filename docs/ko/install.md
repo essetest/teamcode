@@ -71,6 +71,7 @@ scripts/pc-setup.sh --embed
 ```
 
 - Windows: WSL Ubuntu 터미널에서 실행. Mac: 터미널에서 실행
+- 저장소가 비공개인 동안에는 권한이 있는 GitHub 계정 필요. 권한이 없으면 `Repository not found` 또는 404 표시. SSH 키를 등록한 경우: `git clone git@github.com:essetest/teamcode.git teamcode-src`
 - `--embed`: 의미 검색 모델(635MB)을 내려받아 사용 설정. 나중에 같은 명령으로 추가 가능
 - 자동 처리: 이미지 생성 → 설정 → 시작 → 접속 확인. 여러 번 실행해도 기존 설정과 노하우 유지
 - 처음에 언어 선택: 한국어, 영어, 일본어. 지정하려면 `scripts/pc-setup.sh --lang ko`. 나중에 변경: `~/teamcode/teamcode.sh lang en`
@@ -82,6 +83,8 @@ scripts/pc-setup.sh --embed
 - 로컬 모델 없이 Ollama, LM Studio, 클라우드 AI, OpenRouter만 쓰는 경우: 2.2~2.4 생략
 - 소스 변경 후 다시 적용: `scripts/pc-setup.sh --rebuild`
 - 18000 포트 사용 중: `TEAMCODE_PORT=<다른 번호> scripts/pc-setup.sh`
+- 질문 순서: 언어 → git 설치(없는 경우) → Git 선택 → 관리자의 Git 계정 이름(1번을 고른 경우) → 저장소 메뉴 → AI 선택
+- 한 PC에 두 벌 설치: `TEAMCODE_HOME`, `TEAMCODE_PROJECT`, `TEAMCODE_SUBNET`, `TEAMCODE_PORT`를 모두 다른 값으로 지정. 검증용 이미지 `teamcode-sandbox-java`는 함께 쓰므로 나중에 설치한 버전으로 바뀜
 
 ### 2.1.1 소스 저장소 선택
 
@@ -94,6 +97,7 @@ scripts/pc-setup.sh --embed
 
 - 질문은 한 번만 표시. 0.2.1.1 이하에서 업데이트한 경우에도 한 번 표시
 - 1을 고르면 서버를 켠 뒤 관리자의 Git 계정 이름을 묻고 이어서 저장소 메뉴 표시: 새 저장소 만들기, 소스만 있는 폴더 올리기, 외부 Git 연결
+- Git 계정 이름을 입력하면 임시 비밀번호 표시. `<웹 주소>/git/`에 로그인해 비밀번호를 바꾼 뒤부터 clone과 push 가능
 - 2, 3을 고르면 서버를 켠 뒤 저장소 등록 메뉴 표시. 모두 Enter로 넘기고 웹 화면의 `저장소 관리`에서 등록 가능
 - 나중에 변경: `~/teamcode/teamcode.sh git builtin`, `git external`, `git local <폴더>`. 현재 상태는 `teamcode.sh git`
 - 세 방식을 함께 사용 가능. 등록 방법은 [관리 매뉴얼 2장](admin.md#2-저장소와-프로젝트)
@@ -139,6 +143,10 @@ $Model   = "D:\models\Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf"
 ```
 
 - 준비: [oMLX](https://omlx.ai) 설치, MLX 형식 모델 내려받기
+- 필요한 여유 메모리: 24GB(`settings.sh`의 `NEED_GB`). 모자라면 켜지 않고 `메모리 부족` 표시. oMLX 앱 등 다른 프로그램에 올린 모델을 내린 뒤 다시 실행
+- `모델 폴더 없음` 표시: 모델을 내려받거나 `MODEL_PATH`를 실제 폴더로 변경. 모델 없이 쓰려면 `~/teamcode/teamcode.sh ai`로 다른 AI 연결
+- 메인 AI와 AI 팀원이 모두 다른 AI를 쓰면 모델 서버를 켜지 않고 TeamCode만 시작. oMLX 앱에 이미 올린 모델을 쓰는 방법은 [6.2](#62-로컬-ai-준비)
+- 켜기가 끝나면 API 키를 클립보드에 복사. 웹 화면에서 `Cmd+V`
 - 모델 폴더, 포트: `~/teamcode/mac/settings.sh`. `MODEL_PATH`의 폴더 이름과 `~/teamcode/config/site.yaml`의 `model.name`이 같아야 함
 - 터미널에서 실행. Finder 더블클릭은 macOS 보안 설정에서 허용 필요
 - LoRA 미지원
@@ -348,6 +356,7 @@ teamcode.sh ai
 | --- | --- | --- |
 | Ollama | `http://localhost:11434/v1` | 문맥 길이 64000 이상: `OLLAMA_CONTEXT_LENGTH=64000 ollama serve`. 기본값은 GPU 메모리에 따라 4096까지 작아져 코드 작업에 부족 |
 | LM Studio | `http://localhost:1234/v1` | Developer 화면에서 서버 시작. 모델을 올릴 때 문맥 길이 지정 |
+| oMLX 앱 (Mac) | `http://localhost:<포트>/v1` | 앱에서 모델을 올리고 서버 켜기. 목록의 `그 밖의 사내 AI 서버` 선택. 포트는 앱 설정에서 확인(시험한 Mac은 1234, LM Studio와 겹칠 수 있음). 키를 쓰지 않으면 Enter |
 | vLLM | `http://localhost:8000/v1` | `--enable-auto-tool-choice --tool-call-parser <모델에 맞는 값>` |
 | llama.cpp | `http://localhost:8080/v1` | `llama-server --jinja -c <문맥 길이>` |
 | 사내 AI 서버 | `http://<주소>:<포트>/v1` | OpenAI 호환 API와 도구 호출 지원 |
@@ -430,6 +439,7 @@ teamcode.sh ai remove openrouter
 
 - 변경은 관리자만 가능. 다른 사용자는 상태만 확인
 - `--context`: 최대 입력 토큰. 모델 서버의 실제 문맥 길이보다 크면 긴 작업에서 오류. 목록에 길이를 알려 주는 서비스는 자동 입력
+- 모델이 알려 주는 최대 길이가 PC의 메모리보다 클 수 있음. 48GB Mac에서 Qwen4-35B는 1,048,576으로 자동 입력되어 시험 때 `--context 65536`으로 줄여 사용
 - 노하우 AI가 외부 서비스이고 전송이 허용되지 않은 저장소: 메인 AI로 바꾸지 않고, 찾은 사례만 표시. 자동 정리와 요약은 하지 않음
 - 노하우 AI를 연결할 수 없는 경우도 동일. 노하우 저장과 검색은 AI 없이 계속 동작
 - 폐쇄망에서 노하우를 밖으로 보내지 않으려면 노하우 AI를 로컬 AI로 지정

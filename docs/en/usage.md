@@ -28,7 +28,7 @@ This manual uses the English labels. To change the language, see [Display langua
 | Start a new topic | `+` above the chat |
 | Talk with people and AI teammates | `Team` tab above the chat. See [Team chat](#team-chat) |
 | Check a whole folder for security weaknesses | Right-click it in the Explorer → `Security Check of Folder` → see the Problems list |
-| Assign work to an AI teammate | Team list → `Assign to AI Teammate` → review → approve or reject → `Apply Changes to This Folder` |
+| Assign work to an AI teammate | Team list → `Assign to AI Teammate` → review → approve or reject → open the collapsed `Finished tasks`, right-click the task → `Apply Changes to This Folder` |
 
 - In the default mode files do not change until you accept, and unsaved edits are kept
 - The AI cannot read files outside the open folder or secret files such as `.env` and private keys. Add more patterns with the `teamcode.blockedFiles` setting
@@ -189,9 +189,12 @@ Several AIs build parts of one larger goal, and the parts are merged. For small 
 - When the shared contract changes, parts in progress get it at once and finished parts are verified again
 - You can write to everyone, the lead AI or one part. Your message overrides the lead AI. The AI that receives it answers in the conversation, and a running AI also gets your instruction. To change a finished part, send that part back. Only the approve button approves the result
 - `Decision needed` appears after three failed verifications, a third failed full test, three lost AI connections, a reached limit, or when the goal would have to change. You can change the assignee or the work, retry, raise the limit or stop
+- The token limit counts external AI only. A local AI shows 0 and never reaches it, so use the time limit
 - `Pause` keeps the code written so far. `Resume` continues from there
 - Know-how is collected once, at the end: one full record plus decisions, fixes and cautions. A stopped collaboration is saved as a failed case if code was written
 - To use the result, approve it, then select `Save the changes as a file` and run the commands shown. Nothing is pushed automatically
+- `Falling back to direct application...` is normal. Git shows it when it creates new files
+- Check the examples and numbers in the plan. In one test the AI wrote a wrong boundary example, and a person corrected it before approving the plan
 - All members of the repository can watch. The creator, reviewers and administrators can control it
 - Passing the full test does not prove the code is correct. Before the final approval, check cases the AIs may have missed, such as zero, minimum values and rounding
 - Results are not guaranteed to be better than with one AI. Splitting closely linked work makes it harder

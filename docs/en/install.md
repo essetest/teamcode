@@ -72,6 +72,7 @@ scripts/pc-setup.sh --embed
 ```
 
 - On Windows, run it in a WSL Ubuntu terminal. On a Mac, run it in Terminal
+- While the repository is private, you need a GitHub account with access. Without it, GitHub answers `Repository not found` or 404. With an SSH key: `git clone git@github.com:essetest/teamcode.git teamcode-src`
 - `--embed` downloads the semantic search model (635 MB) and turns it on. You can add it later with the same command
 - The script builds the images, creates the settings, starts TeamCode and checks the connection. Running it again keeps your settings and know-how
 - The installer first asks for the language: Korean, English or Japanese. To set it directly, use `scripts/pc-setup.sh --lang en`. To change it later: `~/teamcode/teamcode.sh lang en`
@@ -83,6 +84,8 @@ scripts/pc-setup.sh --embed
 - If you only use Ollama, LM Studio, cloud AI or OpenRouter, skip 2.2 to 2.4
 - To apply source changes: `scripts/pc-setup.sh --rebuild`
 - If port 18000 is in use: `TEAMCODE_PORT=<other port> scripts/pc-setup.sh`
+- The questions come in this order: language → Git installation (if Git is missing) → which Git to use → the administrator's Git account name (if you chose 1) → repository menu → AI
+- To install a second copy on one PC, set different values for `TEAMCODE_HOME`, `TEAMCODE_PROJECT`, `TEAMCODE_SUBNET` and `TEAMCODE_PORT`. Both copies share the `teamcode-sandbox-java` images, so the last installation replaces them
 
 ### 2.1.1 Choose where your source code is
 
@@ -95,6 +98,7 @@ scripts/pc-setup.sh --embed
 
 - The question appears once. It also appears once when you update from 0.2.1.1 or earlier
 - If you choose 1, the installer asks for the administrator's Git account name after the server starts. Then a menu appears where you can create a repository, upload a folder of source code, or connect to an external Git
+- If you enter an account name, a temporary password appears. Sign in at `<web address>/git/` and change it first. Clone and push work only after that
 - If you choose 2 or 3, a menu for registering repositories appears after the server starts. In every case you can press Enter and do it later under `Repositories` in the web interface
 - To change it later: `~/teamcode/teamcode.sh git builtin`, `git external` or `git local <folder>`. `teamcode.sh git` shows the current state
 - You can use all three together. To register repositories, see the [administration manual, section 2](admin.md#2-repositories-and-projects)
@@ -140,6 +144,10 @@ $Model   = "D:\models\Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf"
 ```
 
 - First install [oMLX](https://omlx.ai) and download a model in MLX format
+- 24 GB of free memory is needed (`NEED_GB` in `settings.sh`). With less, the tool stops with `Not enough memory`. Unload models in other programs such as the oMLX app and try again
+- `Model folder not found`: download the model or set `MODEL_PATH` to the real folder. To work without it, connect another AI with `~/teamcode/teamcode.sh ai`
+- If the main AI and all AI teammates use other AIs, only TeamCode starts and the model server stays off. To use a model already loaded in the oMLX app, see [6.2](#62-prepare-a-local-ai)
+- When it is ready, the API key is on the clipboard. Press `Cmd+V` in the web interface
 - Set the model folder and port in `~/teamcode/mac/settings.sh`. The folder name in `MODEL_PATH` must match `model.name` in `~/teamcode/config/site.yaml`
 - Run the commands in Terminal. To double-click them in Finder, you have to allow them in the macOS security settings
 - LoRA is not supported on a Mac
@@ -349,6 +357,7 @@ After you choose a number:
 | --- | --- | --- |
 | Ollama | `http://localhost:11434/v1` | Set a context length of at least 64000: `OLLAMA_CONTEXT_LENGTH=64000 ollama serve`. The default depends on GPU memory and can be as low as 4096, which is too small for coding |
 | LM Studio | `http://localhost:1234/v1` | Start the server on the Developer screen. Set the context length when you load the model |
+| oMLX app (Mac) | `http://localhost:<port>/v1` | Load the model and start the server in the app, then choose the in-house AI server entry. Check the port in the app (1234 on our test Mac, which LM Studio also uses). Press Enter if it has no key |
 | vLLM | `http://localhost:8000/v1` | `--enable-auto-tool-choice --tool-call-parser <value for your model>` |
 | llama.cpp | `http://localhost:8080/v1` | `llama-server --jinja -c <context length>` |
 | In-house AI server | `http://<address>:<port>/v1` | Must support the OpenAI-compatible API and tool calls |
@@ -431,6 +440,7 @@ teamcode.sh ai remove openrouter
 
 - Only administrators can change connections. Other users can only see the status
 - `--context` is the maximum number of input tokens. If it is larger than the real context length of the model server, long tasks fail. It is filled in automatically when the service reports it
+- The length a model reports can be more than your memory allows. On a 48 GB Mac, Qwen4-35B was filled in as 1,048,576, so we tested with `--context 65536`
 - If the know-how AI is an external service and the repository may not be sent to it, TeamCode does not switch to the main AI. It only lists the cases it found, and does not collect key points or write summaries
 - The same applies when the know-how AI cannot be reached. Know-how is still saved and searched without an AI
 - To keep know-how inside a closed network, use a local AI as the know-how AI

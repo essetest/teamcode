@@ -72,6 +72,7 @@ scripts/pc-setup.sh --embed
 ```
 
 - Windows では WSL の Ubuntu ターミナル、Mac ではターミナルで実行します
+- リポジトリが非公開の間は、アクセス権のある GitHub アカウントが必要です。権限がないと `Repository not found` または 404 になります。SSH キーを登録している場合: `git clone git@github.com:essetest/teamcode.git teamcode-src`
 - `--embed` を付けると、意味検索用のモデル（635 MB）をダウンロードして有効にします。後から同じコマンドで追加することもできます
 - イメージの作成、設定、起動、接続確認まで自動で行います。繰り返し実行しても、設定とノウハウは保持されます
 - 最初に言語（韓国語、英語、日本語）を選びます。直接指定する場合は `scripts/pc-setup.sh --lang ja` を使います。後で変更するには `~/teamcode/teamcode.sh lang ja` を実行します
@@ -83,6 +84,8 @@ scripts/pc-setup.sh --embed
 - Ollama、LM Studio、クラウド AI、OpenRouter だけを使う場合、2.2 から 2.4 は不要です
 - ソースの変更を反映する場合: `scripts/pc-setup.sh --rebuild`
 - ポート 18000 が使用中の場合: `TEAMCODE_PORT=<別のポート> scripts/pc-setup.sh`
+- 質問の順序: 言語 → git のインストール（ない場合）→ 使う Git → 管理者の Git アカウント名（1 を選んだ場合）→ リポジトリのメニュー → AI
+- 1 台の PC に 2 つ目をインストールする場合は、`TEAMCODE_HOME`、`TEAMCODE_PROJECT`、`TEAMCODE_SUBNET`、`TEAMCODE_PORT` をすべて別の値にします。検証用イメージ `teamcode-sandbox-java` は共用のため、後からインストールした版に置き換わります
 
 ### 2.1.1 ソースコードの場所を選ぶ
 
@@ -95,6 +98,7 @@ scripts/pc-setup.sh --embed
 
 - 質問は一度だけ表示されます。0.2.1.1 以前から更新した場合も一度表示されます
 - 1 を選ぶと、サーバーの起動後に管理者の Git アカウント名を質問し、続いてリポジトリのメニューを表示します。新しいリポジトリの作成、ソースだけのフォルダーのアップロード、外部 Git への接続ができます
+- アカウント名を入力すると仮パスワードが表示されます。`<Web のアドレス>/git/` にログインして変更すると、clone と push ができるようになります
 - 2 または 3 を選ぶと、サーバーの起動後にリポジトリの登録メニューが表示されます。どの場合も Enter で終えて、後で Web 画面の `リポジトリ管理` から行えます
 - 後で変更する場合: `~/teamcode/teamcode.sh git builtin`、`git external`、`git local <フォルダー>`。現在の状態は `teamcode.sh git` で確認できます
 - 3 つを併用できます。登録方法は[管理マニュアル 2 章](admin.md#2-リポジトリとプロジェクト)を参照してください
@@ -140,6 +144,10 @@ $Model   = "D:\models\Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf"
 ```
 
 - 事前に [oMLX](https://omlx.ai) をインストールし、MLX 形式のモデルをダウンロードします
+- 空きメモリが 24 GB 必要です（`settings.sh` の `NEED_GB`）。足りない場合は `メモリ不足` と表示して止まります。oMLX アプリなどで読み込んだモデルを解放してからやり直してください
+- `モデルフォルダーなし` と表示されたら、モデルをダウンロードするか `MODEL_PATH` を実際のフォルダーに変更します。使わない場合は `~/teamcode/teamcode.sh ai` で別の AI に接続します
+- メイン AI と AI メンバーがすべて別の AI を使う場合は、モデルサーバーを起動せず TeamCode だけを起動します。oMLX アプリに読み込み済みのモデルを使う方法は [6.2](#62-ローカル-ai-の準備) を参照してください
+- 起動が終わると API キーがクリップボードにコピーされます。Web 画面で `Cmd+V` を押してください
 - モデルのフォルダーとポートは `~/teamcode/mac/settings.sh` で設定します。`MODEL_PATH` のフォルダー名は、`~/teamcode/config/site.yaml` の `model.name` と一致させてください
 - ターミナルで実行してください。Finder からダブルクリックで起動するには、macOS のセキュリティ設定で許可が必要です
 - Mac では LoRA を使えません
@@ -349,6 +357,7 @@ teamcode.sh ai
 | --- | --- | --- |
 | Ollama | `http://localhost:11434/v1` | コンテキスト長を 64000 以上にします: `OLLAMA_CONTEXT_LENGTH=64000 ollama serve`。既定値は GPU メモリによって 4096 まで小さくなり、コーディングには足りません |
 | LM Studio | `http://localhost:1234/v1` | Developer 画面でサーバーを起動します。モデルを読み込むときにコンテキスト長を指定します |
+| oMLX アプリ（Mac） | `http://localhost:<ポート>/v1` | アプリでモデルを読み込んでサーバーを起動し、一覧で社内の AI サーバーを選びます。ポートはアプリの設定で確認します（テストした Mac では 1234。LM Studio と重なることがあります）。キーがなければ Enter |
 | vLLM | `http://localhost:8000/v1` | `--enable-auto-tool-choice --tool-call-parser <モデルに合う値>` |
 | llama.cpp | `http://localhost:8080/v1` | `llama-server --jinja -c <コンテキスト長>` |
 | 社内の AI サーバー | `http://<アドレス>:<ポート>/v1` | OpenAI 互換 API とツール呼び出しに対応していること |
@@ -431,6 +440,7 @@ teamcode.sh ai remove openrouter
 
 - 変更できるのは管理者だけです。ほかのユーザーは状態だけを確認できます
 - `--context` は最大入力トークン数です。モデルサーバーの実際のコンテキスト長より大きいと、長い作業でエラーになります。サービスが長さを返す場合は自動で入力されます
+- モデルが返す最大長が PC のメモリに対して大きすぎることがあります。48 GB の Mac では Qwen4-35B が 1,048,576 と自動入力されたため、`--context 65536` に下げてテストしました
 - ノウハウ AI が外部サービスで、送信を許可していないリポジトリの場合、メイン AI には切り替えず、見つかった事例だけを表示します。自動整理と要約は行いません
 - ノウハウ AI に接続できない場合も同じです。ノウハウの保存と検索は AI がなくても動作します
 - 閉域網でノウハウを外部に送らないようにするには、ノウハウ AI にローカル AI を指定します
