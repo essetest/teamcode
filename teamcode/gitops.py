@@ -5,7 +5,9 @@
 샌드박스 안 코드가 하위 폴더에 새로 만든 .git 도 Git 실행 전에 제거(_scrub).
 """
 import fcntl
+import hashlib
 import os
+import re
 import shutil
 import stat
 import subprocess
@@ -76,6 +78,16 @@ def rev(repo: dict, ref: str) -> str:
 
 def git(repo: dict, *args: str) -> str:
     return _git(["--git-dir", str(mirror_path(repo)), *args])
+
+
+def has_pom(repo: dict, commit: str) -> bool:
+    return bool(git(repo, "ls-tree", "--name-only", commit, "--", "pom.xml").strip())
+
+
+def build_key(repo: dict, commit: str) -> str:
+    """Maven 부품을 다시 받아야 하는지 판단하는 값. 모든 pom.xml 과 .mvn 설정의 내용이 같으면 같은 값."""
+    lines = [x for x in git(repo, "ls-tree", "-r", "-z", commit).split("\0") if re.search(r"(^|/)(pom\.xml|\.mvn/.*)$", x.partition("\t")[2])]
+    return hashlib.sha256("\0".join(lines).encode()).hexdigest()[:16] if lines else ""
 
 
 def _remove(d: Path) -> None:

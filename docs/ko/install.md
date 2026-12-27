@@ -567,6 +567,7 @@ teamcode.sh restore /backup/teamcode/<날짜>   # DB와 내부 Git 교체. 실�
 | Mac: 모델 404 | `site.yaml`의 `model.name`과 모델 폴더 이름 비교 |
 | Mac: 이미지 내려받기가 진행 없이 멈춤 | Docker 로그인 정보 조회가 응답하지 않는 상태일 수 있음. `Ctrl+C` → `DOCKER_CONFIG=$(mktemp -d) docker pull <멈춘 이미지>`로 로그인 없이 내려받은 뒤 다시 실행 |
 | 작업이 계속 대기 | `teamcode.sh logs worker runner` |
+| 작업이 `검증 서버에 없는 Maven 부품`으로 중단 | 필요한 의존성을 넣은 `pom.xml`을 push → 웹의 `저장소 관리`에서 `지금 갱신` → 작업 다시 요청 |
 | 의존성 수집 실패 | 네트워크 또는 사내 Maven 저장소 확인 → `teamcode.sh admin repo-warm <저장소>` |
 | OpenCode 시작 실패 | 내장 엔진으로 자동 전환. 원인은 VS Code 출력 창의 Team Code |
 

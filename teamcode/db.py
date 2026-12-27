@@ -49,9 +49,20 @@ def run(sql: str, *args) -> int:
         return c.execute(sql, args).rowcount
 
 
+def clean(value):
+    """PostgreSQL 이 저장하지 못하는 글자 제거: NUL, 짝이 없는 UTF-16 문자. JSON 으로 바꾸기 전의 값에 적용.
+    바꾼 뒤에 지우면 코드에 적힌 "\\u0000" 표기까지 깨짐."""
+    if isinstance(value, str):
+        return value.replace("\0", "").encode("utf-8", "replace").decode("utf-8")
+    if isinstance(value, dict):
+        return {clean(k): clean(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [clean(v) for v in value]
+    return value
+
+
 def j(value) -> Jsonb:
-    # PostgreSQL jsonb 는 NUL 문자 저장 불가
-    return Jsonb(value, dumps=lambda v: json.dumps(v, ensure_ascii=False).replace("\\u0000", ""))
+    return Jsonb(clean(value), dumps=lambda v: json.dumps(v, ensure_ascii=False))
 
 
 def vec(values: list[float] | None) -> str | None:

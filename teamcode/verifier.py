@@ -8,6 +8,7 @@ import re
 import shlex
 import uuid
 import xml.etree.ElementTree as ET
+from pathlib import Path
 
 from . import gitops, sandbox, secure
 from .config import data_path, load
@@ -116,6 +117,24 @@ def error_lines(log: str, limit: int = 60) -> str:
     return "\n".join(picked[:limit])
 
 
+NO_PARTS = "검증 서버에 없는 Maven 부품:"
+
+
+def missing_text(log: str) -> str:
+    """부품이 없어 멈춘 빌드의 원인과 해결 방법. 다른 원인이면 빈 문자열."""
+    names = re.findall(r"in offline mode and the artifact (\S+) has not been downloaded", log) or re.findall(r"(\S+) has not been downloaded from it before", log)
+    if not names:
+        return ""
+    return (f"{NO_PARTS} {', '.join(dict.fromkeys(names[:10]))}\n"
+            "검증은 인터넷 없이 실행하므로 미리 받아 둔 부품만 사용 가능. 해결: 필요한 의존성을 넣은 pom.xml 을 저장소에 push → 웹의 저장소 관리에서 '지금 갱신' → 작업 다시 요청")
+
+
+def starter_pom(jdk: int) -> str:
+    """pom.xml 이 없는 저장소의 기본 구성. 필요한 부품은 검증 이미지에 포함(deploy/sandbox/starter.sh)."""
+    text = (Path(__file__).parent / "starter-pom.xml").read_text(encoding="utf-8")
+    return re.sub(r"(<maven.compiler.release>)\d+", rf"\g<1>{jdk}", text)
+
+
 def _xml(ws: Workspace, path) -> ET.Element | None:
     p = ws.path(str(path.relative_to(ws.dir)))        # 심볼릭 링크를 통한 외부 파일 읽기 차단
     if not p.is_file() or p.stat().st_size > 50_000_000:
@@ -152,7 +171,7 @@ def run_tests(ws: Workspace, repo: dict, only: list[str] | None = None, coverage
     code, log = sandbox.run(ws.dir, repo, script)
     res = test_results(ws)
     if code and not res:
-        raise BuildError(error_lines(log))
+        raise BuildError(missing_text(log) or error_lines(log))
     return res, log
 
 
@@ -189,6 +208,8 @@ def baseline(repo: dict, commit: str) -> dict:
     cache = data_path("baseline", repo["name"]) / f"{commit}-sec.json"      # 보안 검사 추가 전에 저장한 결과는 미사용
     if cache.exists():
         return json.loads(cache.read_text())
+    if not gitops.has_pom(repo, commit):        # 새로 시작하는 저장소: 비교할 빌드가 없으므로 변경분에서 나온 경고는 모두 신규
+        return {"build": False, "passed": [], "all": [], "bugs": []}
     ws = Workspace(repo, commit, f"base-{uuid.uuid4().hex[:8]}")
     try:
         try:
@@ -243,9 +264,9 @@ def mutation(ws: Workspace, repo: dict, target: str, tests: list[str]) -> tuple[
     classes = ",".join([target, target + "$*"])
     script = f"""set -e; mkdir -p .teamcode
 mod=$(find . -path '*/target/classes/{target.replace('.', '/')}.class' | head -1 | sed 's#/target/classes/.*##'); cd "$mod"
-{sandbox.MVN} -q dependency:build-classpath -Dmdep.outputFile=/tmp/cp -Dmdep.includeScope=test
+{sandbox.MVN} -q {sandbox.CLASSPATH} -Dmdep.outputFile=/tmp/cp -Dmdep.includeScope=test
 ver=$(grep -o 'junit-platform-engine-[0-9.]*[0-9]' /tmp/cp | head -1 | sed 's/.*-//')
-launcher=$(find /m2/org/junit/platform/junit-platform-launcher -name "*-$ver.jar" 2>/dev/null | head -1)
+launcher=$(find /m2/org/junit/platform/junit-platform-launcher /opt/tools/m2/org/junit/platform/junit-platform-launcher -name "*-$ver.jar" 2>/dev/null | head -1)
 java -cp "/opt/tools/pitest/*:$launcher:target/classes:target/test-classes:$(cat /tmp/cp)" \
  org.pitest.mutationtest.commandline.MutationCoverageReport --reportDir /work/.teamcode/pit --targetClasses '{classes}' \
  --targetTests {shlex.quote(",".join(_names(tests)))} --sourceDirs src/main/java --outputFormats XML --timestampedReports=false --threads 4"""
@@ -352,7 +373,7 @@ def verify(repo: dict, commit: str, diff: str, kind: str = "fix", target: str | 
             fresh = sorted(bugs - set(base["bugs"]))
             stop = [b for b in fresh if not b.startswith("[보안") or b.startswith("[보안 높음]") and strict and secure.enabled() and secure.cfg("block", True)]
             checks.append(_r("정적 분석", "fail" if stop else "warn" if fresh else "pass", fresh))
-            if fresh:
+            if stop:
                 return done(False)
         return done(True)
     finally:

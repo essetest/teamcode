@@ -48,6 +48,7 @@ teamcode.sh admin user-off <이름>
 - 이미 있는 저장소는 읽기만 함. 원본에 커밋하거나 push하지 않음
 - 등록 해제: 노하우와 작업 기록은 유지, `다시 사용`으로 복구. 기록이 없는 저장소는 완전히 삭제
 - 새 작업의 자동 검증은 Maven 기반 Java 저장소만 지원. 그 밖의 저장소는 질문과 VS Code 작업에 사용
+- 비어 있는 저장소에서도 새 작업 가능: AI가 JUnit 5.14.1(또는 JUnit 4.13.2) 기본 구성으로 `pom.xml`부터 작성. 다른 라이브러리가 필요하면 그 의존성을 넣은 `pom.xml`을 먼저 push
 - 지원하지 않는 접속: 클라이언트 인증서(mTLS), 프록시를 거치는 SSH, 암호화하지 않은 `git://`
 - 터미널에서 같은 등록: `teamcode.sh repo`. 내장 Git이 없을 때 새 저장소를 고르면 내장 Git부터 설치하고 계속 진행
 
@@ -95,7 +96,8 @@ teamcode.sh admin module-set <저장소> <모듈> --paths src/main/java/com/exam
 - `add-repo`에 서버의 폴더를 지정한 경우: 새 커밋 반영 시 `add-repo` 재실행
 - `add-repo`로 비공개 Git 서버를 쓰는 경우: `config/git-credentials`에 `https://<계정>:<암호>@<Git 서버>` 추가
 - 사내 Maven 저장소: `data/m2-settings.xml` 작성
-- `pom.xml` 의존성 변경 후: 웹 화면의 `지금 갱신` 또는 `teamcode.sh admin repo-warm <저장소>`
+- `pom.xml` 변경: 기준 브랜치에 push하면 10분 안에 Maven 의존성을 자동으로 다시 수집. 바로 하려면 웹 화면의 `지금 갱신` 또는 `teamcode.sh admin repo-warm <저장소>`. 수집하는 동안 그 저장소의 새 작업은 대기
+- 의존성 수집은 저장소의 빌드 설정과 테스트를 네트워크가 있는 격리 컨테이너에서 실행. push할 수 있는 사람을 모두 신뢰할 수 없으면 `config/site.yaml`의 `sandbox:` 아래에 `auto_deps: false`를 넣고 `지금 갱신`으로만 수집. AI가 작업 중에 쓴 `pom.xml`은 네트워크에 연결해 실행하지 않음
 
 ## 3. 개발자 연결
 

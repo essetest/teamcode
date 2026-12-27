@@ -23,6 +23,10 @@ for t in "${targets[@]}"; do
         [[ -d tools/$p ]] || "${mvn[@]}" -q -B -f tools-pom.xml -P "$p" org.apache.maven.plugins:maven-dependency-plugin:3.11.0:copy-dependencies -DoutputDirectory="tools/$p"
       done
       [[ -f tools/jacoco/jacocoagent.jar ]] || { mv tools/jacoco/org.jacoco.agent-*-runtime.jar tools/jacoco/jacocoagent.jar; mv tools/jacoco/org.jacoco.cli-*-nodeps.jar tools/jacoco/jacococli.jar; }
+      if [[ ! -f tools/m2.ok || "$root/teamcode/starter-pom.xml" -nt tools/m2.ok || starter.sh -nt tools/m2.ok ]]; then       # 빈 저장소용 기본 Maven 부품
+        mkdir -p tools; rm -rf tools/m2 tools/m2.ok; cp "$root/teamcode/starter-pom.xml" tools/
+        docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -e MAVEN_CONFIG=/tmp/.m2 -v "$PWD:/w" ${MVN_OPTS:-} maven:3.9-eclipse-temurin-21 bash /w/starter.sh /w/tools/starter-pom.xml /w/tools/m2; touch tools/m2.ok
+      fi
       for j in $JDKS; do docker build -q ${opt[@]+"${opt[@]}"} --build-arg "JDK=$j" -t "teamcode-sandbox-java:$j" .; done
       cd "$root/deploy/images" ;;
     ide) # 확장: Team Code + extensions 폴더에 넣은 VSIX (예: Java 언어 확장)

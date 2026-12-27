@@ -12,7 +12,7 @@ from pathlib import Path
 import httpx
 
 from . import db, gitauth, gitops, index
-from .config import data_path
+from .config import data_path, load
 from .mask import mask
 
 log = logging.getLogger("teamcode.repos")
@@ -349,11 +349,11 @@ def prepare(repo: dict) -> None:
     """소스 받기 → 색인 → Maven 의존성. 의존성 수집에 실패해도 질문·코드 수정은 가능하므로 등록은 완료로 처리."""
     try:
         _info(repo, step="소스 받는 중", error=None)
-        gitops.fetch(repo)
+        key = gitops.build_key(repo, gitops.fetch(repo))
         _info(repo, step="코드 색인 중")
         index.index_repo(repo)
         index.fill_embeddings()
-        if gitops.git(repo, "ls-tree", "--name-only", repo["branch"], "--", "pom.xml").strip():
+        if gitops.has_pom(repo, repo["branch"]):
             _info(repo, step="Maven 의존성 받는 중")
             try:
                 code, out = warm(repo)
@@ -364,7 +364,7 @@ def prepare(repo: dict) -> None:
             deps, error = "none", None
         # 처리하는 동안 주소나 브랜치를 바꿔 다시 요청한 경우에는 대기 상태 유지
         db.run("UPDATE repos SET sync='ready' WHERE id=%s AND sync='running'", repo["id"])
-        _info(repo, step=None, deps=deps, deps_error=error)
+        _info(repo, step=None, deps=deps, deps_error=error, deps_key=key)
         db.run("UPDATE repos SET sync_at=now() WHERE id=%s", repo["id"])
     except Exception as e:                       # 화면에 원인 표시. 다른 저장소의 처리는 계속
         log.warning("저장소 준비 실패 %s: %s", repo["name"], mask(str(e))[:500])
@@ -380,13 +380,28 @@ def tick(repo: dict) -> None:
     """10분마다 새 커밋 반영. 토큰 만료 등으로 실패하면 화면에 표시하고, 다시 되면 해제."""
     try:
         index.index_repo(repo)
-        if repo["sync"] == "failed":
+        if _parts_changed(repo):
+            db.run("UPDATE repos SET sync='queued' WHERE id=%s AND sync IN ('ready','failed')", repo["id"])
+            db.audit("scheduler", "repo.sync", repo["name"], reason="pom.xml")
+        elif repo["sync"] == "failed":
             _info(repo, "ready", step=None, error=None)
         else:
             db.run("UPDATE repos SET sync_at=now() WHERE id=%s", repo["id"])
     except Exception as e:
         log.warning("색인 실패 %s: %s", repo["name"], mask(str(e))[:500])
         failed(repo, e)
+
+
+def _parts_changed(repo: dict) -> bool:
+    """pom.xml 이 새로 생기거나 바뀐 저장소는 Maven 부품을 다시 받음. 사람이 push 한 내용만 대상이고, AI 가 작업 중에 쓴 pom.xml 은 해당 없음."""
+    if not load().sandbox.get("auto_deps", True):
+        return False
+    key, info = gitops.build_key(repo, repo["branch"]), repo["sync_info"]
+    if "deps_key" not in info:                  # 0.2.1.5 이하에서 등록. 이미 준비된 부품은 유지하고 지금 내용을 기준으로 기록
+        if info.get("deps") != "none" or not key:
+            _info(repo, deps_key=key)
+            return False
+    return key != info.get("deps_key", "")
 
 
 def warm(repo: dict) -> tuple[int, str]:

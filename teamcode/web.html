@@ -185,7 +185,7 @@ async function newTask(old){
   const who=select([]),pick=()=>{const p=who.value;who.replaceChildren(...select([["",T("서버 AI (기본 모델)")],...mem.filter(m=>m.repos.includes(repo.value)).map(m=>[m.name,`${m.name} · ${m.runner_name}${m.external?T(" · 외부 전송"):""}`])]).childNodes);who.value=[...who.options].some(o=>o.value===p)?p:""};
   if(old){repo.value=old.repo;kind.value=old.kind;text.value=old.instruction;target.value=old.target||""}
   for(const o of repo.options)o.disabled=!repos.find(r=>r.name===o.value).ready;if(!old)repo.value=(repos.find(r=>r.ready)||{}).name;
-  const about=()=>{const r=repos.find(r=>r.name===repo.value);rn.textContent=!r||!r.ready?T("소스를 받는 중인 저장소는 준비가 끝난 뒤 선택 가능. 진행 상태: 저장소 관리"):r.deps==="none"?T("Maven 을 쓰는 Java 저장소가 아님. 서버의 자동 검증을 통과할 수 없으므로 VS Code 의 AI 대화 사용 권장"):r.deps==="failed"?T("Maven 의존성을 받지 못한 저장소. 검증이 실패할 수 있음. 원인: 저장소 관리"):"";rn.hidden=!rn.textContent};
+  const about=()=>{const r=repos.find(r=>r.name===repo.value);rn.textContent=!r||!r.ready?T("소스를 받는 중인 저장소는 준비가 끝난 뒤 선택 가능. 진행 상태: 저장소 관리"):r.deps==="none"?T("아직 pom.xml 이 없는 저장소. AI 가 JUnit 기본 구성으로 새 Java 프로젝트를 만들 수 있음. Java 가 아니면 VS Code 의 AI 대화 사용 권장"):r.deps==="failed"?T("Maven 의존성을 받지 못한 저장소. 검증이 실패할 수 있음. 원인: 저장소 관리"):"";rn.hidden=!rn.textContent};
   repo.onchange=()=>{pick();about()};pick();about();if(old&&[...who.options].some(o=>o.value===old.assignee))who.value=old.assignee;
   tf.hidden=kind.value!=="testgen";kind.onchange=()=>tf.hidden=kind.value!=="testgen";
   v.replaceChildren(el("h2",T("새 작업")),field(T("저장소"),repo),rn,field(T("담당"),who),field(T("종류"),kind),tf,field(T("지시"),text),el("br"),
@@ -427,7 +427,7 @@ function gitClone(v,r,s){const own=/\/git\/teamcode\//.test(r.clone),t=el("table
   if(r.users.length){tr.head(T("팀원"),T("Git 계정"));for(const u of r.users)tr(u,gitUser(u,s));v.append(t)}}
 async function repoView(name,done){const s=await api("/api/manage/repos"),r=s.repos.find(r=>r.name===name),v=$("view"),st=el("div"),out=el("p");live=null;if(!r)return repoHome();
   const draw=r=>{const parts=[withChip(chip(rState(r),rTone(r)),[r.commit&&T("커밋 ")+r.commit,r.sync_at&&T("마지막 갱신 ")+new Date(r.sync_at).toLocaleString(LANG),T`노하우 ${r.memories}건 · 작업 ${r.tasks}건`].filter(Boolean).join(" · "))];
-    if(r.error)parts.push(el("p",r.error,"fail"));if(r.deps==="none")parts.push(el("p",T("Maven 을 쓰는 Java 저장소가 아님. 코드 질문과 VS Code 작업은 가능, 새 작업의 자동 검증은 불가"),"warn"));
+    if(r.error)parts.push(el("p",r.error,"fail"));if(r.deps==="none")parts.push(el("p",T("아직 pom.xml 이 없는 저장소. 코드 질문과 VS Code 작업 가능. 새 작업에서는 AI 가 JUnit 기본 구성으로 새 Java 프로젝트를 만들어 검증. 그 밖의 언어는 자동 검증 불가")));
     if(r.deps==="failed")parts.push(el("p",T("Maven 의존성을 받지 못함. 새 작업의 자동 검증이 실패할 수 있음"),"warn"));if(r.deps_error)parts.push(el("pre",r.deps_error));
     if(r.ready&&!r.archived)parts.push(button(T("이 저장소로 새 작업"),()=>newTask({repo:r.name,kind:"fix",instruction:""}),"main"));
     if(s.can_edit)parts.push(r.archived?button(T("다시 사용"),act(rBase(name)+"/restore",{}),"main"):button(T("지금 갱신"),act(rBase(name)+"/sync",{})));st.replaceChildren(...parts)};

@@ -15,8 +15,9 @@ import httpx
 from .config import data_path, load
 
 MAX_OUTPUT = 400_000
-# 읽기 전용 공용 Maven 저장소(/m2) + 임시 저장소(/tmp/m2) 연결. Maven 3.9 이상 필요
-MVN = "mvn -o -B -ntp -Dstyle.color=never -Dmaven.repo.local=/tmp/m2 -Dmaven.repo.local.tail=/m2"
+# 읽기 전용 저장소별 Maven 부품(/m2) + 이미지에 든 기본 부품(starter-pom.xml 용) + 임시 저장소(/tmp/m2) 연결. Maven 3.9 이상 필요
+MVN = "mvn -o -B -ntp -Dstyle.color=never -Dmaven.repo.local=/tmp/m2 -Dmaven.repo.local.tail=/m2,/opt/tools/m2"
+CLASSPATH = "org.apache.maven.plugins:maven-dependency-plugin:3.11.0:build-classpath"      # deploy/sandbox/starter.sh 와 같은 버전
 
 
 def run(workdir: Path, repo: dict, script: str, timeout: int | None = None) -> tuple[int, str]:
@@ -70,7 +71,7 @@ def warm(repo: str, jdk: int, timeout: int) -> tuple[int, str]:
     extra = os.environ.get("TEAMCODE_WARM_OPTS", "").split()
     return _docker([*_limits(), "-v", f"{_host('work', 'warm-' + repo, 'ws')}:/work", "-v", f"{_host('m2', repo)}:/m2", *settings, *extra], jdk,
                    f"mvn -B -ntp {'-s /settings.xml' if settings else ''} -Dmaven.repo.local=/m2 -Dmaven.test.failure.ignore=true "
-                   "test dependency:build-classpath -Dmdep.outputFile=/tmp/cp", timeout)
+                   f"test {CLASSPATH} -Dmdep.outputFile=/tmp/cp", timeout)
 
 
 def _docker(opts: list[str], jdk: int, script: str, timeout: int) -> tuple[int, str]:

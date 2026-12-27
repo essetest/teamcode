@@ -1020,5 +1020,7 @@
  "{0} 안의 폴더": "Folder in {0}",
  "새 저장소의 이름 (Enter: {0}): ": "Name of the new repository (Enter: {0}): ",
  "새 저장소의 이름 (영문·숫자·._-, Enter: 그만두기): ": "Name of the new repository (letters, digits, ._-; Enter: cancel): ",
- "사람 팀원의 내장 Git 계정 만들기 또는 연결": "Create or link the built-in Git account of a human teammate"
+ "사람 팀원의 내장 Git 계정 만들기 또는 연결": "Create or link the built-in Git account of a human teammate",
+ "검증 서버에 없는 Maven 부품: {0}": "Maven files missing on the check server: {0}",
+ "검증은 인터넷 없이 실행하므로 미리 받아 둔 부품만 사용 가능. 해결: 필요한 의존성을 넣은 pom.xml 을 저장소에 push → 웹의 저장소 관리에서 '지금 갱신' → 작업 다시 요청": "Checks run without internet access, so only files downloaded in advance can be used. To fix this: push a pom.xml with the dependencies you need, select 'Update now' in Repositories in the web interface, then request the task again"
 }

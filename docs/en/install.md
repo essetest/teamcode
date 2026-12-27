@@ -568,6 +568,7 @@ teamcode.sh restore /backup/teamcode/<date>    # replaces the database and built
 | Mac: model returns 404 | Compare `model.name` in `site.yaml` with the model folder name |
 | Mac: an image download hangs with no progress | Docker may be waiting for its login helper. Press `Ctrl+C`, download without a login using `DOCKER_CONFIG=$(mktemp -d) docker pull <the image>`, then run the command again |
 | Work stays in the queue | `teamcode.sh logs worker runner` |
+| A task stops with `Maven files missing on the check server` | Push a `pom.xml` with the dependencies you need, select `Update now` in `Repositories`, then request the task again |
 | Dependencies cannot be collected | Check the network or your Maven repository, then run `teamcode.sh admin repo-warm <repository>` |
 | OpenCode does not start | The built-in engine takes over. The Team Code output channel in VS Code shows the cause |
 

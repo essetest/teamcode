@@ -568,6 +568,7 @@ teamcode.sh restore /backup/teamcode/<日付>    # DB と内蔵 Git を置き換
 | Mac: モデルが 404 | `site.yaml` の `model.name` とモデルのフォルダー名を比べます |
 | Mac: イメージのダウンロードが進まない | Docker がログイン情報の取得を待っている可能性があります。`Ctrl+C` のあと `DOCKER_CONFIG=$(mktemp -d) docker pull <止まったイメージ>` でログインなしに取得し、もう一度実行します |
 | 作業が待機のまま進まない | `teamcode.sh logs worker runner` |
+| タスクが `検証サーバーにないMavenのファイル` で止まる | 必要な依存関係を書いた `pom.xml` を push し、Web 画面の `リポジトリ管理` で `今すぐ更新` を押してから、タスクをもう一度依頼します |
 | 依存ライブラリを取得できない | ネットワークまたは社内の Maven リポジトリを確認し、`teamcode.sh admin repo-warm <リポジトリ>` を実行します |
 | OpenCode が起動しない | 内蔵エンジンに自動で切り替わります。原因は VS Code の出力パネルの Team Code で確認できます |
 

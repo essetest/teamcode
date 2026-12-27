@@ -15,8 +15,11 @@ _stop = threading.Event()
 
 def claim() -> dict | None:
     """대기 작업 1건 확보. SKIP LOCKED 로 중복 처리 방지. VS Code·외부 AI 팀원의 작업은 제출한 뒤의 검증만 담당."""
+    # 소스나 Maven 부품을 받는 중인 저장소의 작업은 끝날 때까지 대기
     return db.row("""UPDATE tasks SET status = CASE WHEN source='manual' OR submitted THEN 'verifying' ELSE 'running' END, started_at=coalesce(CASE WHEN submitted THEN started_at END, now())
-        WHERE id = (SELECT id FROM tasks t WHERE status='queued' AND (submitted OR assignee_id IS NULL OR EXISTS
+        WHERE id = (SELECT id FROM tasks t WHERE status='queued'
+          AND NOT EXISTS (SELECT 1 FROM repos r WHERE r.id=t.repo_id AND r.sync IN ('queued','running') AND r.folder_key IS NULL AND NOT r.archived)
+          AND (submitted OR assignee_id IS NULL OR EXISTS
             (SELECT 1 FROM users a JOIN users s ON s.id=a.sponsor_id WHERE a.id=t.assignee_id AND a.runner='server' AND a.active AND s.active))
           ORDER BY created_at FOR UPDATE SKIP LOCKED LIMIT 1) RETURNING *""")
 
@@ -47,7 +50,7 @@ def _verify(task: dict, fn) -> None:
         fn(task)
     except Exception as e:                      # 검증 환경의 오류는 개발 노하우가 아니므로 기억에서 제외
         db.run("UPDATE tasks SET status='failed', grade='C', learn=false, error=%s, finished_at=now() WHERE id=%s",
-               mask(f"{type(e).__name__}: {e}")[:4000], task["id"])
+               db.clean(mask(f"{type(e).__name__}: {e}"))[:4000], task["id"])
 
 
 def recover() -> int:

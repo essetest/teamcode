@@ -4,6 +4,15 @@
 
 ## English
 
+### 0.2.1.6 (2026-12-27)
+
+- A task no longer fails with `InvalidTextRepresentation: invalid input syntax for type json` when the AI writes code that contains `\u0000`
+- Tasks work in a repository without a `pom.xml`. The files for JUnit 5.14.1 and 4.13.2 are included in the verification image, and the AI starts from that setup
+- If the AI uses Maven files that are not on the server, it is told what it can use. If the task still stops, the message says how to fix it
+- When a changed `pom.xml` is pushed to the base branch, dependencies are collected again automatically. New tasks for that repository wait until this finishes. To turn it off: `auto_deps: false` under `sandbox:` in `config/site.yaml`
+- A medium-level security warning from static analysis is shown for review and no longer fails the verification
+- The verification images change, so build them again (`scripts/pc-setup.sh` does this). No database change. The VS Code extension (0.2.3) is unchanged
+
 ### 0.2.1.5 (2026-12-27)
 
 - The installer checks for Git on the PC and offers to install it. On Windows it checks the Git in WSL and the Git on Windows separately. Options: `--install-git`, `teamcode.sh git install`
@@ -168,6 +177,15 @@ Security release. Upgrade from 0.1.1 is recommended.
 
 ## 日本語
 
+### 0.2.1.6 (2026-12-27)
+
+- AI が `\u0000` を含むコードを書くと、タスクが `InvalidTextRepresentation: invalid input syntax for type json` で失敗する問題を修正しました
+- `pom.xml` のないリポジトリでもタスクを実行できます。JUnit 5.14.1 と 4.13.2 に必要なファイルを検証用イメージに含め、AI はその構成から始めます
+- サーバーにない Maven のファイルを AI が使った場合は、使える構成を AI に知らせます。それでも止まった場合は、解決方法を表示します
+- 変更した `pom.xml` が基準ブランチに push されると、依存ライブラリを自動で取得し直します。その間、そのリポジトリの新しいタスクは待機します。無効にするには、`config/site.yaml` の `sandbox:` の下に `auto_deps: false` を追加します
+- 静的解析の中程度のセキュリティ警告は確認用の表示とし、検証を失敗にしないようにしました
+- 検証用イメージが変わるため、作り直しが必要です（`scripts/pc-setup.sh` が行います）。データベースの変更はありません。VS Code 拡張機能（0.2.3）に変更はありません
+
 ### 0.2.1.5 (2026-12-27)
 
 - インストーラーが PC の git を確認し、ない場合はインストールするか質問します。Windows では WSL の git と Windows の git を別々に確認します。オプション: `--install-git`、`teamcode.sh git install`
@@ -331,6 +349,15 @@ Security release. Upgrade from 0.1.1 is recommended.
 - AI メンバー: サーバー、VS Code、MCP 経由
 
 ## 한국어
+
+### 0.2.1.6 (2026-12-27)
+
+- AI가 `\u0000`이 들어간 코드를 쓰면 작업이 `InvalidTextRepresentation: invalid input syntax for type json`으로 실패하던 문제 수정
+- `pom.xml`이 없는 저장소에서도 작업 가능. JUnit 5.14.1과 4.13.2에 필요한 부품을 검증 이미지에 포함하고, AI가 그 구성으로 시작
+- 서버에 없는 Maven 부품을 AI가 쓰면 사용 가능한 구성을 AI에게 전달. 그래도 중단되면 해결 방법 표시
+- 바뀐 `pom.xml`을 기준 브랜치에 push하면 의존성을 자동으로 다시 수집. 그동안 그 저장소의 새 작업은 대기. 끄기: `config/site.yaml`의 `sandbox:` 아래에 `auto_deps: false`
+- 정적 분석의 보통 수준 보안 경고는 확인할 내용으로 표시하고, 검증을 실패로 처리하지 않음
+- 검증 이미지가 바뀌므로 다시 생성 필요(`scripts/pc-setup.sh`가 처리). DB 변경 없음. VS Code 확장(0.2.3)은 변경 없음
 
 ### 0.2.1.5 (2026-12-27)
 

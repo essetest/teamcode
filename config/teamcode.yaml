@@ -127,6 +127,7 @@ sandbox:
   pids: 1024
   tmp_size: 2g
   timeout_s: 900
+  auto_deps: true                    # 기준 브랜치의 pom.xml 이 바뀌면 Maven 부품을 자동으로 다시 받음. 받는 동안 저장소의 빌드 설정을 네트워크가 있는 격리 공간에서 실행. false: '지금 갱신' 때만
   concurrency: 4                     # 작업자(worker) 프로세스 내 동시 작업 수
 
 verify:

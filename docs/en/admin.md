@@ -48,6 +48,7 @@ Open `Repositories` → `Add repository` in the web interface (admin role). If t
 - TeamCode only reads existing repositories. It never commits or pushes to the original
 - Removing a repository keeps its know-how and tasks. `Enable again` brings it back. A repository without any records is deleted completely
 - Automatic verification in `New task` supports only Java repositories that use Maven. Other repositories can be used for questions and in VS Code
+- `New task` also works in an empty repository. The AI starts with a `pom.xml` for JUnit 5.14.1 (or JUnit 4.13.2). If you need other libraries, push a `pom.xml` with those dependencies first
 - Not supported: client certificates (mTLS), SSH through a proxy, and unencrypted `git://`
 - The same registration in a terminal: `teamcode.sh repo`. If you choose a new repository and there is no built-in Git, it installs the built-in Git first and continues
 
@@ -95,7 +96,8 @@ teamcode.sh admin module-set <repository> <module> --paths src/main/java/com/exa
 - If you gave `add-repo` a folder on the server, run `add-repo` again to pick up new commits
 - To use a private Git server with `add-repo`, add `https://<account>:<password>@<Git server>` to `config/git-credentials`
 - For an internal Maven repository, create `data/m2-settings.xml`
-- After you change dependencies in `pom.xml`, select `Update now` in the web interface or run `teamcode.sh admin repo-warm <repository>`
+- When you push a changed `pom.xml` to the base branch, Maven dependencies are collected again within 10 minutes. To do it now, select `Update now` in the web interface or run `teamcode.sh admin repo-warm <repository>`. New tasks for that repository wait until it finishes
+- Collecting dependencies runs the build settings and tests of the repository in an isolated container with network access. If you cannot trust everyone who can push, add `auto_deps: false` under `sandbox:` in `config/site.yaml`; dependencies are then collected only with `Update now`. A `pom.xml` that an AI writes during a task is never run with network access
 
 ## 3. Connect developers
 

@@ -55,6 +55,7 @@ None of this is stored in this repository. The build and setup scripts download 
 | Eclipse Temurin (OpenJDK) | Java runtime | GPL-2.0 with Classpath Exception |
 | JaCoCo | Test coverage | EPL-2.0 |
 | PIT, pitest-junit5-plugin | Mutation tests | Apache-2.0 |
+| JUnit 5, JUnit 4, Hamcrest, Maven plugins | Starter files for repositories without a `pom.xml` | EPL-2.0, EPL-1.0, BSD-3-Clause, Apache-2.0 |
 | SpotBugs | Static analysis | LGPL-2.1 |
 | Find Security Bugs (`findsecbugs-plugin`) | Security rules for SpotBugs | LGPL |
 | Ubuntu, Alpine and Debian packages in the base images | Operating system | Various, including GPL and LGPL |
