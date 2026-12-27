@@ -232,6 +232,12 @@ def relevant(m: dict, shared: int, total: int) -> bool:
         or shared >= max(min(2, total), total * 0.25, 1)
 
 
+def closeness(m: dict, shared: int, total: int) -> float:
+    """사례 순위 점수. 의미 유사도가 우선이고 겹치는 말은 보조: 긴 작업 기록은 지시문과 겹치는 말이 많아 짧은 결함 기록을 밀어내기 쉬움(search-eval 로 확인)."""
+    words = shared / max(1, total)
+    return words if m["similarity"] is None else m["similarity"] + 0.2 * words
+
+
 def search_memories(query: str, repo_ids: list[int], top_k: int = 3, weak: bool = True) -> list[dict]:
     """AI 의 노하우 검색 도구와 맡긴 작업의 참고 자료. 겹치는 말도 의미도 없는 사례는 자리가 남아도 제외.
     weak: 관련도 하한 미달이지만 단서가 있는 사례도 표시를 붙여 포함. 직접 찾는 검색에서는 놓치는 것보다 나음(search-eval 로 확인)."""
@@ -240,8 +246,10 @@ def search_memories(query: str, repo_ids: list[int], top_k: int = 3, weak: bool 
         shared = shared_words(want, h)
         ok = relevant(h, shared, len(want))
         if ok or weak and (shared or (h["similarity"] or 0) >= load().search.min_similarity - 0.1):
-            out.append({**{k: h[k] for k in keys}, "weak": not ok})
-    return out[:top_k]
+            out.append(({**{k: h[k] for k in keys}, "weak": not ok}, h["similarity"] is not None, closeness(h, shared, len(want))))
+    if any(known for _, known, _ in out):       # 의미 검색을 끈 경우 키워드 검색 순서 유지
+        out.sort(key=lambda x: -x[2])
+    return [m for m, _, _ in out[:top_k]]
 
 
 def memory_candidates(query: str, repo_ids: list[int], limit: int = 30) -> list[dict]:

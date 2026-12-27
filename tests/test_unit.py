@@ -5,7 +5,7 @@ import time
 
 import pytest
 
-from teamcode import dataset, gitops, index, llm, mask, sandbox, search, verifier
+from teamcode import dataset, gitops, index, llm, mask, sandbox, search, sessions, verifier
 from teamcode.config import Cfg
 
 DIFF = """diff --git a/src/main/java/A.java b/src/main/java/A.java
@@ -151,6 +151,20 @@ def test_symbol_words():
     m = {"title": "쿠폰 유효기간 검사", "lesson": None, "content": "", "similarity": None}
     assert index.relevant(m, index.shared_words(index.words("쿠폰"), m), 1)
     assert not index.relevant(m, 0, 0) and not index.relevant(m, 1, 6)
+
+
+def test_long_records_do_not_push_out_close_ones(monkeypatch):
+    """단어가 많이 겹치는 긴 작업 기록보다 뜻이 가까운 짧은 결함 기록을 먼저 제공."""
+    q = "박스 단위로 출고하는 기능 구현. outbound 패키지에 BoxIssueService 만들고 재고 줄이기"
+    base = {"repo_id": 1, "task_id": None, "outcome": "failure", "lesson": None, "ref": None, "author_kind": "human", "paths": [], "flags": []}
+    near = {**base, "id": 1, "kind": "incident", "title": "박스당 수량이 바뀐 뒤 재고 차이", "content": "입고 당시 수량으로 계산", "similarity": 0.72}
+    long = [{**base, "id": i, "kind": "work", "title": f"재고 옮기는 기능 구현 {i}", "content": "구역 단위로 옮기는 기능 구현. stock 패키지에 ZoneMoveService 만들고 재고 줄이기", "similarity": 0.6} for i in range(2, 9)]
+    monkeypatch.setattr(index, "memory_candidates", lambda *a: [*long, near])
+    monkeypatch.setattr(sessions.team, "modules", lambda ids: [])
+    assert index.search_memories(q, [1], 2, weak=False)[0]["id"] == 1 == sessions.find_knowledge(q, 1, [1])[0]["id"]
+    for m in (near, *long):
+        m["similarity"] = None                  # 의미 검색을 끈 경우 키워드 검색 순서 그대로
+    assert [m["id"] for m in index.search_memories(q, [1], 7)] == [m["id"] for m in long]
 
 
 def test_server_without_lora(monkeypatch):

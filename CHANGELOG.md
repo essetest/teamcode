@@ -4,6 +4,10 @@
 
 ## English
 
+### 0.3.0.6 (2026-12-28)
+
+- Improved: know-how closest in meaning now comes first. Before, long task records that shared many words with the request pushed out short incident records. The order is unchanged when semantic search is off
+
 ### 0.3.0.5 (2026-12-28)
 
 - Added: administrators can delete people and AI teammates. Access is blocked right away, while task records, conversations and know-how are kept and shown under `name #number`. The same name can be added again
@@ -218,6 +222,10 @@ Security release. Upgrade from 0.1.1 is recommended.
 
 ## 日本語
 
+### 0.3.0.6 (2026-12-28)
+
+- 改善: 意味が最も近いノウハウを先に表示します。以前は、依頼と同じ単語を多く含む長い作業記録が、短い障害記録を押し出していました。意味検索を使わない場合の順序は変わりません
+
 ### 0.3.0.5 (2026-12-28)
 
 - 追加: 管理者が人と AI メンバーを削除できます。接続はすぐに遮断され、作業記録、会話、ノウハウは `名前 #番号` の表示で残ります。同じ名前で再登録できます
@@ -431,6 +439,10 @@ Security release. Upgrade from 0.1.1 is recommended.
 - AI メンバー: サーバー、VS Code、MCP 経由
 
 ## 한국어
+
+### 0.3.0.6 (2026-12-28)
+
+- 개선: 뜻이 가장 가까운 노하우를 먼저 제공. 이전에는 요청과 같은 단어가 많은 긴 작업 기록이 짧은 장애 기록을 밀어냄. 의미 검색을 끈 경우 순서는 그대로
 
 ### 0.3.0.5 (2026-12-28)
 

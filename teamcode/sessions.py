@@ -56,7 +56,7 @@ def find_knowledge(query: str, repo_id: int, repo_ids: list[int], files: list[st
         same_module = bool(here) and any((x := team.module_of(mods, m["repo_id"], p)) and x["id"] in here for p in m["paths"])
         if not (index.relevant(m, shared, len(words)) or (same_file and shared)):
             continue
-        out.append({**m, "score": shared / max(1, len(words)) + (m["similarity"] or 0) + 0.3 * same_file + 0.2 * (m["repo_id"] == repo_id)
+        out.append({**m, "score": index.closeness(m, shared, len(words)) + 0.3 * same_file + 0.2 * (m["repo_id"] == repo_id)
                     + 0.1 * same_module - 0.2 * bool({"stale", "weak"} & set(m["flags"]))})
     out.sort(key=lambda m: (-m["score"], -m["id"]))
     seen = Counter()                            # 같은 지시 반복 기록이 자리를 다 차지하지 않도록 최근 2건만
