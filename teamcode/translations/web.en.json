@@ -707,7 +707,7 @@
  "검증 {0}회": "Checked {0} times",
  "중단됨": "Stopped",
  "진행 AI가 저장소를 읽고 계획을 만드는 중. 끝나면 이 화면에 표시": "The lead AI is reading the repository and writing a plan. It will appear here",
- "진행 AI에게 (답변 받기)": "Lead AI (get an answer)",
+ "진행 AI에게": "Lead AI",
  "결정": "Decision",
  " (사용 불가)": " (unavailable)",
  "진행 AI ": "Lead AI ",

@@ -101,15 +101,29 @@ def upstream_body(body: dict, version: dict) -> dict:
     return out
 
 
-def chat(messages: list[dict], version: dict, tools: list | None = None, ctx: dict | None = None, **options) -> dict:
-    """응답 message(dict) 반환. ctx: 외부 전송 기록용 사용자·작업 정보."""
+async def _watched(job, watch) -> dict:
+    """답변을 기다리는 동안 5초마다 watch 확인. 예외가 나면 모델 서버의 연결을 끊어 생성도 멈추게 함."""
+    job = asyncio.ensure_future(job)
+    while not (await asyncio.wait({job}, timeout=5))[0]:
+        try:
+            await asyncio.to_thread(watch)
+        except BaseException:
+            job.cancel()
+            await asyncio.gather(job, return_exceptions=True)
+            raise
+    return job.result()
+
+
+def chat(messages: list[dict], version: dict, tools: list | None = None, ctx: dict | None = None, watch=None, **options) -> dict:
+    """응답 message(dict) 반환. ctx: 외부 전송 기록용 사용자·작업 정보. watch: 기다릴 필요가 없어지면 예외를 내는 함수(연결로 등록한 AI 에만 적용)."""
     body = {"messages": messages, **options}
     if tools:
         body["tools"] = tools
     if version.get("provider", "local") != "local":
         if "max_tokens" in body:
             body["max_tokens"] += 8192          # 추론 과정이 답변 몫을 소진하는 상황 방지
-        data = asyncio.run(providers.collect(version, body, ctx or {}))
+        job = providers.collect(version, body, ctx or {})
+        data = asyncio.run(_watched(job, watch) if watch else job)
         return {**data["choices"][0]["message"], "_tokens": data["usage"].get("total_tokens", 0)}
     body["messages"] = providers.clean(messages)
     m = load().model

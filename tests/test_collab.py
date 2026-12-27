@@ -255,10 +255,17 @@ def test_pause_and_talk(room):
     r.work(1)
     c = r.get()
     assert c["paused"] and c["parts"][0]["diff"] and any("경계값 시험을 꼭 넣기" in m["content"] and m["role"] == "user" for m in step[-1])
+    said = lambda: [(m["kind"], m["part"], m["name"], m["text"]) for m in r.get()["msgs"]]               # noqa: E731
+    assert ("answer", 1, f"ai1-{r.tag}", "확인했습니다. 작업에 반영하겠습니다.") in said()                    # 부분에 보낸 글은 담당 AI 가 바로 답함
+    r.call("POST", f"/{r.id}/say", text="다들 수고했어요")                       # 모두에게: 부분마다 답함. 인사는 작업 자료에서 제외
+    assert {(p, n) for k, p, n, x in said() if k == "answer" and "고맙습니다" in x} == {(1, f"ai1-{r.tag}"), (2, f"ai2-{r.tag}")}
+    assert ("question", None, r.get()["user"], "다들 수고했어요") in said() and "수고했어요" not in collab.brief(collab.get(r.id)) and "경계값 시험" in collab.brief(collab.get(r.id))
     r.work()                                                                  # 멈춘 동안 대기 중이던 부분 2 도 시작하지 않음
     assert all(p["status"] != "done" for p in r.get()["parts"]) and not worker.claim()
     r.call("POST", f"/{r.id}/say", text="약속을 바꿔 주세요", to=0)            # 진행 AI 의 답변
     assert r.get()["msgs"][-1]["kind"] == "decision" and r.get()["msgs"][-1]["name"] == i18n.tr("서버 AI")
+    said = next(m[1]["content"] for m in reversed(r.asked) if "약속을 바꿔 주세요" in m[1]["content"])
+    assert "협업 단계: 부분별 작성 중 (잠시 멈춤)\n- 부분 1." in said and "검증 완료" not in said       # 실제 진행 상태를 함께 전달
     r.before = None
     r.call("POST", f"/{r.id}/set", action="resume")
     c = r.work()
@@ -331,3 +338,22 @@ def test_member_off_while_running(room):
     p = r.get()["parts"][t["collab_part"] - 1]
     assert p["status"] == "waiting" and p["name"] == f"ai2-{r.tag}" and not p["diff"]
     assert r.work()["status"] == "review"
+
+
+def test_watch_cancels_request(monkeypatch):
+    """기다릴 필요가 없어지면 모델 서버의 연결을 끊음."""
+    import asyncio
+    closed = []
+
+    async def slow(version, body, ctx):
+        try:
+            await asyncio.sleep(60)
+        finally:
+            closed.append(1)
+
+    def halt():
+        raise collab.Halt()
+    monkeypatch.setattr(llm.providers, "collect", slow)
+    with pytest.raises(collab.Halt):
+        llm.chat([], {"provider": "x"}, watch=halt)
+    assert closed == [1]

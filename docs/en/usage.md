@@ -187,7 +187,7 @@ Several AIs build parts of one larger goal, and the parts are merged. For small 
 
 - TeamCode refuses to save files outside an AI's scope. A plan with overlapping scopes cannot start. Only the lead AI changes `pom.xml` and the shared contract
 - When the shared contract changes, parts in progress get it at once and finished parts are verified again
-- You can write to everyone, the lead AI or one part. Your message overrides the lead AI. A running AI reads it on its next turn
+- You can write to everyone, the lead AI or one part. Your message overrides the lead AI. The AI that receives it answers in the conversation, and a running AI also gets your instruction. To change a finished part, send that part back. Only the approve button approves the result
 - `Decision needed` appears after three failed verifications, a third failed full test, three lost AI connections, a reached limit, or when the goal would have to change. You can change the assignee or the work, retry, raise the limit or stop
 - `Pause` keeps the code written so far. `Resume` continues from there
 - Know-how is collected once, at the end: one full record plus decisions, fixes and cautions. A stopped collaboration is saved as a failed case if code was written

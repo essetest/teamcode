@@ -268,6 +268,9 @@ def collab_calls(messages: list[dict]) -> list[tuple[str, dict]] | None:
 def collab_reply(messages: list[dict]) -> dict | None:
     """협업 요청이면 답변. 아니면 None."""
     system = str(messages[0]["content"])
+    if "협업의 담당 AI 한 명" in system:
+        said = messages[-1]["content"].rsplit("[사람의 글]\n", 1)[-1]
+        return {"role": "assistant", "content": json.dumps({"text": "확인했습니다. " + ("고맙습니다." if "수고" in said else "작업에 반영하겠습니다."), "instruction": "수고" not in said}, ensure_ascii=False)}
     if "협업의 진행 담당. 아래 요청" in system:
         change = "공통 약속 변경 요청]" in messages[-1]["content"] or "약속을 바꿔" in messages[-1]["content"].rsplit("[", 1)[-1]
         got = {"verdict": "change", "text": "예약 가능 여부를 공통 약속에 추가합니다.", "change": "StockStore 에 enough(sku, quantity) 추가"} if change else \

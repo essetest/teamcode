@@ -579,8 +579,7 @@ def collab_plan(cid: str, b: CollabPlanIn, u: dict = Depends(need("user", "revie
 @app.post("/api/collabs/{cid}/say")
 def collab_say(cid: str, b: CollabSayIn, bg: BackgroundTasks, u: dict = Depends(need("user", "reviewer", "admin"))):
     collab_for(u, cid)
-    if mid := _guard(collab.say, u, cid, b.text, b.to):
-        bg.add_task(collab.reply, cid, mid)
+    bg.add_task(collab.reply, cid, _guard(collab.say, u, cid, b.text, b.to))
     return {"ok": True}
 
 

@@ -4,6 +4,14 @@
 
 ## English
 
+### 0.3.0.3 (2026-12-27)
+
+- Fixed: messages to everyone or to one part got no visible answer. Each AI that receives a message now answers in the conversation right away, even while it is working or after its part is finished
+- Fixed: greetings and questions were passed on as work instructions and recorded in know-how. Only instructions are kept now
+- Fixed: the lead AI could say that unfinished work was finished. Answers now use the real progress. The conversation cannot approve, deploy or widen a part's scope
+- Fixed: when you paused a collaboration, reassigned a part or reached the time limit, the running model request continued. It is now cancelled
+- The default recipient of a message is now the lead AI
+
 ### 0.3.0.2 (2026-12-27)
 
 - Fixed: a plan could split work without a shared interface, so a part that needed another part's class could never build. The lead AI is now asked to check this before the plan is accepted
@@ -198,6 +206,14 @@ Security release. Upgrade from 0.1.1 is recommended.
 
 ## 日本語
 
+### 0.3.0.3 (2026-12-27)
+
+- 修正: 全員または特定のパートに送ったメッセージへの返答が表示されませんでした。受け取ったAIは、作業中でもパートの完了後でも、すぐに会話で返答します
+- 修正: 挨拶や質問が作業指示として渡され、ノウハウにも記録されていました。今後は指示だけを残します
+- 修正: 進行AIが、終わっていない作業を完了したと答えることがありました。実際の進行状態に基づいて答えます。会話での承認、デプロイ、パートの範囲の拡大はできません
+- 修正: 一時停止、担当の変更、時間の上限のあとも、実行中のモデル要求が続いていました。すぐに取り消します
+- メッセージの既定の宛先を進行AIに変更
+
 ### 0.3.0.2 (2026-12-27)
 
 - 修正: 共通のインターフェースがない計画では、ほかのパートのクラスが必要なパートをビルドできませんでした。計画を受け付ける前に進行 AI に確認させます
@@ -391,6 +407,14 @@ Security release. Upgrade from 0.1.1 is recommended.
 - AI メンバー: サーバー、VS Code、MCP 経由
 
 ## 한국어
+
+### 0.3.0.3 (2026-12-27)
+
+- 수정: 모두 또는 특정 부분에 보낸 글의 답이 화면에 나오지 않던 문제. 글을 받은 AI가 작업 중이거나 부분을 끝낸 뒤에도 대화에서 바로 답함
+- 수정: 인사와 질문이 작업 지시로 전달되고 노하우에도 기록되던 문제. 이제 지시만 남김
+- 수정: 진행 AI가 끝나지 않은 일을 끝났다고 답하던 문제. 실제 진행 상태로 답함. 대화로는 승인, 배포, 부분의 범위 확대 불가
+- 수정: 일시 중지, 담당 변경, 시간 한도 뒤에도 실행 중이던 모델 요청이 계속되던 문제. 바로 취소함
+- 글을 받는 쪽의 기본값을 진행 AI로 변경
 
 ### 0.3.0.2 (2026-12-27)
 

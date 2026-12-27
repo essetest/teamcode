@@ -133,6 +133,11 @@ class Agent:
     def allow(self, path: str, exists: bool) -> None:
         """쓰기를 막을 파일이면 ValueError. 협업의 파일 범위 제한에 사용."""
 
+    def watch(self) -> None:
+        """모델의 답변을 기다리는 동안 반복 확인. 더 기다릴 필요가 없으면 예외."""
+        if time.monotonic() > self.deadline:
+            raise Stop(f"제한 시간 {self.cfg.max_minutes}분 초과")
+
     def before_turn(self) -> None:
         """모델을 부르기 직전마다 실행. 협업의 중지·새 지시 확인에 사용."""
 
@@ -251,7 +256,7 @@ class Agent:
             self.before_turn()
             t0 = time.monotonic()
             with _slots():
-                reply = llm.chat(self.messages, self.version, tools=self.tools, ctx=self.ctx, max_tokens=8192)
+                reply = llm.chat(self.messages, self.version, tools=self.tools, ctx=self.ctx, watch=self.watch, max_tokens=8192)
             used = reply.get("_tokens", 0)
             calls = reply.get("tool_calls") or []
             msg = {"role": "assistant", "content": reply.get("content") or ""}

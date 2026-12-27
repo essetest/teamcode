@@ -1048,7 +1048,6 @@
  "지금은 부분을 바꿀 수 없는 상태": "Parts cannot be changed now",
  "끝난 부분을 되돌리려면 고칠 내용 필요": "To send back a finished part, enter what to fix",
  "끝난 협업에는 글을 쓸 수 없음": "You cannot post to a finished collaboration",
- "끝났거나 멈춘 부분은 '다시 시키기'로 고칠 내용을 전달": "For a finished or stuck part, send it back with what to fix",
  "이미 끝난 협업": "This collaboration has already ended",
  "담당 범위의 변경분 없음. 작성 후 finish 호출": "No changes in the assigned scope. Write them, then call finish",
  "공통 약속에서 수정할 수 없는 파일: {0}. 계획의 공통 약속 파일과 pom.xml, 어느 부분에도 속하지 않는 새 파일만 가능": "The shared contract cannot change this file: {0}. Only its planned files, pom.xml, and new files outside every part are allowed",
@@ -1102,5 +1101,7 @@
  "작성과 검증 완료": "Written and checked",
  "공통 약속 {0}판으로 다시 검증해 통과": "Checked again with shared contract version {0} and passed",
  "방금 상태가 바뀜. 화면을 확인한 뒤 다시 시도": "The state just changed. Check the screen and try again",
- "공통 약속에 .java 파일이 없음. 합치기 전에는 다른 부분의 코드가 보이지 않으므로, 한 부분이라도 다른 부분의 클래스를 쓰면 그 인터페이스를 contract.files 에 추가. 모든 부분이 서로의 코드를 전혀 쓰지 않으면 같은 계획을 다시 제출": "The shared contract has no .java file. Parts cannot see each other's code before merging. If any part uses a class from another part, add its interface to contract.files. If no part uses another part's code, submit the same plan again"
+ "공통 약속에 .java 파일이 없음. 합치기 전에는 다른 부분의 코드가 보이지 않으므로, 한 부분이라도 다른 부분의 클래스를 쓰면 그 인터페이스를 contract.files 에 추가. 모든 부분이 서로의 코드를 전혀 쓰지 않으면 같은 계획을 다시 제출": "The shared contract has no .java file. Parts cannot see each other's code before merging. If any part uses a class from another part, add its interface to contract.files. If no part uses another part's code, submit the same plan again",
+ "{0} 이(가) 답하지 못함: {1}: {2}": "{0} could not answer: {1}: {2}",
+ "답변을 만들지 못함": "Could not write an answer"
 }
