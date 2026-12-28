@@ -238,6 +238,13 @@ def closeness(m: dict, shared: int, total: int) -> float:
     return words if m["similarity"] is None else m["similarity"] + 0.2 * words
 
 
+def reason(m: dict) -> str:
+    """실패 기록의 맨 앞에 적힌 결과와 이유. 사람이 쓴 반려 사유가 그대로 들어 있으므로 모델이 쓴 요약보다 먼저 제공."""
+    if m["outcome"] != "failure" or not m["content"].startswith("결과:"):
+        return ""
+    return re.split(r"\n(?=지시:)" if "\n지시:" in m["content"] else r"\n", m["content"], maxsplit=1)[0][:600]
+
+
 def search_memories(query: str, repo_ids: list[int], top_k: int = 3, weak: bool = True) -> list[dict]:
     """AI 의 노하우 검색 도구와 맡긴 작업의 참고 자료. 겹치는 말도 의미도 없는 사례는 자리가 남아도 제외.
     weak: 관련도 하한 미달이지만 단서가 있는 사례도 표시를 붙여 포함. 직접 찾는 검색에서는 놓치는 것보다 나음(search-eval 로 확인)."""
@@ -291,7 +298,7 @@ def context_block(query: str, repo_ids: list[int], budget_tokens: int, used: lis
     for m in search_memories(query, repo_ids, 2, weak=False):
         ids.append(m["id"])
         kind = "과거 결함 조치" if m["kind"] == "incident" else "과거 성공 사례" if m["outcome"] == "success" else "과거 실패 사례, 반복 금지"
-        parts.append(f"[{kind} {m['task_id'] or m['id']}] {m['title']}\n{m['lesson'] or ''}\n{m['content'][:1500]}")
+        parts.append(f"[{kind} {m['task_id'] or m['id']}] {m['title']}\n" + (f"{reason(m)}\n{m['lesson']}".strip() if m["lesson"] else "") + f"\n{m['content'][:1500]}")
     for h in search(query, repo_ids):
         parts.append(f"[{h['path']}:{h['line_start']}-{h['line_end']}] {h['symbol'] or ''}\n{h['content'][:3000]}")
     out = []

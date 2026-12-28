@@ -158,5 +158,5 @@ def main() -> None:
             log.exception("[%s] 실패", repo["name"])
     log.info("노하우 정리: 병합 %(merged)d건, 충돌 %(conflict)d건, 대상 파일 없음 %(stale)d건, 효과 낮음 %(weak)d건, "
              "장기 미사용 %(unused)d건, 규칙 후보 %(candidate)d건", curate.main(db.rows("SELECT * FROM repos ORDER BY id")))
-    log.info("교훈 요약 %d건", sessions.distill_pending())
+    log.info("교훈 요약 %d건, 정정 %d건", sessions.distill_pending(), sessions.repair_lessons())
     log.info("스킬 초안 %d건, 폐기 %d건", draft_skills(), retire_skills())

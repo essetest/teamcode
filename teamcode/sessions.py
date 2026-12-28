@@ -75,7 +75,8 @@ def knowledge_text(items: list[dict]) -> str:
             head += " (같은 변경의 결과가 엇갈림. 현재 코드로 확인 필요)"
         if (m.get("ref") or "").startswith(("talk:", "chat:")):
             head += " (팀 대화에서 정리)"
-        body = f"교훈:\n{m['lesson']}\n상세:\n{m['content'][:900]}" if m["lesson"] else m["content"][:1800]
+        why = index.reason(m)
+        body = (f"{why}\n" if why else "") + f"교훈:\n{m['lesson']}\n상세:\n{m['content'][len(why):].lstrip()[:900]}" if m["lesson"] else m["content"][:1800]
         parts.append(f"[{head} #{m['id']}] {m['title']}\n{body}")
     return "\n\n".join(parts)
 
@@ -302,7 +303,10 @@ LESSON = """개발 작업 기록에서 다음 작업에 쓸 교훈을 뽑는 담
 상황: (어떤 요청이었는지)
 시도: (무엇을 했는지)
 결과: (성공 또는 실패와 이유)
-교훈: (다음에 그대로 할 일 또는 피할 일)"""
+교훈: (다음에 그대로 할 일 또는 피할 일)
+기록이 '결과: 실패'로 시작하면 빌드와 시험을 통과했더라도 실패한 작업임. 거기 적힌 반려 이유가 가장 중요하므로 교훈에 빠짐없이 옮김.
+하지 말 것만 적지 않고, 이유에 적힌 대신 할 일을 먼저 적음."""
+_RESULT = r"^(?:결과|Result|結果)[ \t]*[:：][ \t]*"        # 모델이 항목 이름까지 번역한 경우도 허용
 
 _distilling = threading.Lock()
 
@@ -311,6 +315,23 @@ def _lesson_lang() -> str:
     """교훈은 여러 사람이 함께 보므로 서버의 기본 언어로 작성. 항목 이름은 표시할 때 번역(i18n.record)."""
     lang = i18n.default()
     return "" if lang == "ko" else f"\n내용은 {i18n.answer(lang)} 작성. 줄 앞의 항목 이름(상황, 시도, 결과, 교훈)은 한국어 그대로 표시."
+
+
+def _agree(text: str, content: str) -> str:
+    """요약의 결과 줄을 기록에 맞춤. 시험을 통과한 뒤 반려된 작업을 모델이 '성공'으로 쓰면 다음 작업이 같은 잘못을 반복함."""
+    if not content.startswith("결과: 실패"):
+        return text
+    why = index.reason({"outcome": "failure", "content": content}).replace("\n", " ")[:300]
+    return re.sub(_RESULT + r"(?:성공|success|成功).*$", lambda _: why, text, count=1, flags=re.M | re.I)
+
+
+def repair_lessons() -> int:
+    """이전 버전이 결과를 거꾸로 요약한 교훈 정정. 사람이 고친 교훈은 유지."""
+    n = 0
+    for m in db.rows("SELECT id, content, lesson FROM memories WHERE lesson IS NOT NULL AND lesson_by IS NULL AND content LIKE '결과: 실패%%' AND lesson ~* '(결과|Result|結果)[ \t]*[:：][ \t]*(성공|success|成功)'"):
+        if (text := _agree(m["lesson"], m["content"])) != m["lesson"]:
+            n += db.run("UPDATE memories SET lesson=%s, tsv = tsv || to_tsvector('simple', %s) WHERE id=%s AND lesson=%s", text, " ".join(index.tokens(text)), m["id"], m["lesson"])
+    return n
 
 
 def distill(memory_id: int) -> bool:
@@ -331,7 +352,7 @@ def distill(memory_id: int) -> bool:
     except Exception as e:                      # 모델 서버 중단 시 야간 작업에서 재시도
         log.warning("교훈 요약 보류 #%s: %s", memory_id, e)
         return False
-    text = mask((msg.get("content") or "").strip()).replace("\0", "")[:1200]
+    text = _agree(mask((msg.get("content") or "").strip()).replace("\0", ""), m["content"])[:1200]
     if not text:
         log.warning("교훈 요약 보류 #%s: 모델이 답변을 완성하지 못함", memory_id)
         return False

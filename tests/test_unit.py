@@ -234,6 +234,28 @@ def test_lesson_retries_when_model_only_thinks(monkeypatch):
     assert sessions.distill(1) and asked == [600, 4000] and "교훈: 요약" in saved[0]
 
 
+def test_rejected_work_is_not_summarized_as_success(monkeypatch):
+    """시험을 통과한 뒤 반려된 작업을 모델이 성공으로 요약해도 기록의 결과와 반려 이유를 따름. 사람이 쓴 이유는 요약보다 먼저 제공."""
+    from teamcode import db, llm, sessions
+    content = "결과: 실패 (반려: RT 구역까지 막으면 안 됩니다.\nRT 구역만 음수를 허용해 주세요.)\n지시: 재고 조정 기능 추가\n조치: 부족하면 예외"
+    saved, asked = [], []
+    monkeypatch.setattr(db, "row", lambda *_: {"id": 1, "repo_id": 1, "content": content, "lesson": None})
+    monkeypatch.setattr(db, "run", lambda *a: saved.append(a[1]) or 1)
+    monkeypatch.setattr(llm, "for_knowhow", lambda *_: {"provider": "local"})
+    for reply in ("상황: 조정\n결과: 성공. 시험 31개 통과\n교훈: 부족은 예외 처리", "Result: Success, 31 tests passed\nLesson: throw"):
+        monkeypatch.setattr(llm, "chat", lambda m, *_a, r=reply, **_k: asked.append(m[0]["content"]) or {"content": r})
+        assert sessions.distill(1)
+        assert "성공" not in saved[-1] and "Success" not in saved[-1] and "결과: 실패 (반려: RT 구역까지" in saved[-1] and "음수를 허용" in saved[-1]
+    assert "반려 이유" in asked[0]
+    good = "상황: 조정\n결과: 실패. RT 구역을 막음\n교훈: RT 구역만 음수 허용"
+    assert sessions._agree(good, content) == good and sessions._agree("결과: 성공", "지시: 조정") == "결과: 성공"
+
+    m = {"id": 7, "title": "재고 조정", "kind": "work", "outcome": "failure", "content": content, "lesson": good, "flags": []}
+    text = sessions.knowledge_text([m])
+    assert text.index("음수를 허용해 주세요") < text.index("교훈:") < text.index("상세:\n지시: 재고 조정") and text.count("막으면 안 됩니다") == 1
+    assert sessions.knowledge_text([{**m, "lesson": None}]).count("막으면 안 됩니다") == 1
+
+
 # ── 보안 ──────────────────────────────────────────────
 @pytest.fixture
 def ws(tmp_path, monkeypatch):

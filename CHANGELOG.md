@@ -4,6 +4,11 @@
 
 ## English
 
+### 0.3.0.7 (2026-12-28)
+
+- Fixed: when work passed its tests but was rejected in review, the AI summary could say it succeeded. The result now always follows the record, and summaries written the wrong way round by earlier versions are corrected at night
+- Improved: AIs now see the reviewer's own words before the AI summary, including what to do instead
+
 ### 0.3.0.6 (2026-12-28)
 
 - Improved: know-how closest in meaning now comes first. Before, long task records that shared many words with the request pushed out short incident records. The order is unchanged when semantic search is off
@@ -222,6 +227,11 @@ Security release. Upgrade from 0.1.1 is recommended.
 
 ## 日本語
 
+### 0.3.0.7 (2026-12-28)
+
+- 修正: テストに合格した後レビューで却下された作業を、AI の要約が「成功」と書くことがありました。要約の結果は必ず記録に合わせ、以前のバージョンで逆に書かれた要約は夜間に訂正します
+- 改善: レビュー担当者が書いた却下理由を、代わりに行うことも含めて、AI の要約より先に提供します
+
 ### 0.3.0.6 (2026-12-28)
 
 - 改善: 意味が最も近いノウハウを先に表示します。以前は、依頼と同じ単語を多く含む長い作業記録が、短い障害記録を押し出していました。意味検索を使わない場合の順序は変わりません
@@ -439,6 +449,11 @@ Security release. Upgrade from 0.1.1 is recommended.
 - AI メンバー: サーバー、VS Code、MCP 経由
 
 ## 한국어
+
+### 0.3.0.7 (2026-12-28)
+
+- 수정: 시험은 통과했지만 검토에서 반려된 작업을 AI 요약이 "성공"으로 쓰는 경우가 있었음. 요약의 결과를 항상 기록에 맞추고, 이전 버전에서 거꾸로 쓴 요약은 야간에 정정
+- 개선: 검토자가 직접 쓴 반려 이유를 대신 할 일까지 포함해 AI 요약보다 먼저 제공
 
 ### 0.3.0.6 (2026-12-28)
 
