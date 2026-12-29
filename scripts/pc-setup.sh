@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # 개발 PC(Windows WSL, Mac) 설치: 이미지 생성 → 설정 → 이전 버전(aidev) 노하우 가져오기 → 시작 → 접속 확인. 여러 번 실행해도 안전
+# 더 낮은 버전이 설치되어 있으면 백업 후 교체하고, 실패하면 이전 버전으로 자동 복구. 소스 없이 업데이트: ~/teamcode/teamcode.sh update
 # 사용: scripts/pc-setup.sh [--lang ko|en|ja] [--rebuild] [--embed] [--git builtin|external|local:<폴더>|later] [--install-git]
 # 삭제: scripts/pc-setup.sh --uninstall [--all] [--backup <폴더>]      기본은 프로그램만 삭제, --all 은 노하우와 설정까지 모두 삭제
 # --git: 소스 저장소. builtin 내장 Git 설치, external 외부 Git 연결, local 이 PC 의 폴더, later 나중에. 생략하면 처음 한 번 질문
@@ -25,6 +26,10 @@ fi
 if ! docker info >/dev/null 2>&1; then
   if ((mac)); then say "Docker Desktop 실행 필요" "Start Docker Desktop first" "Docker Desktop を起動してください"; else say "Docker Desktop 실행과 WSL 연동 설정 필요 (Settings > Resources > WSL integration)" "Start Docker Desktop and turn on WSL integration (Settings > Resources > WSL integration)" "Docker Desktop の起動とWSL連携の設定が必要です (Settings > Resources > WSL integration)"; fi; exit 1
 fi
+was=""; [[ ! -f $H/.env || ! -s $H/key ]] || was=$(cat "$H/current/VERSION" 2>/dev/null || true)      # 설치된 버전
+if [[ -n $was && $was != "$v" && $(printf '%s\n' "$was" "$v" | sort -t. -k1,1n -k2,2n -k3,3n -k4,4n | tail -1) == "$was" ]]; then
+  say "이 소스($v)가 설치된 버전($was)보다 낮음. 바뀐 것 없음. 직전 버전으로 되돌리기: $H/teamcode.sh rollback" "This source ($v) is older than the installed version ($was). Nothing was changed. To go back to the previous version: $H/teamcode.sh rollback" "このソース ($v) はインストール済みのバージョン ($was) より古いです。変更はありません。直前のバージョンに戻す: $H/teamcode.sh rollback"; exit 1
+fi
 port=${TEAMCODE_PORT:-18000} old=${OLD_DB:-aidev-db-1}
 mine() { docker ps -q --filter "label=com.docker.compose.project=${TEAMCODE_PROJECT:-teamcode}" --filter label=com.docker.compose.service=proxy | grep -q .; }
 if ! mine && curl -s -o /dev/null --noproxy '*' "http://127.0.0.1:$port/"; then
@@ -32,6 +37,8 @@ if ! mine && curl -s -o /dev/null --noproxy '*' "http://127.0.0.1:$port/"; then
 fi
 missing=0; for i in teamcode-server:$v teamcode-proxy:$v teamcode-ide:$v teamcode-sandbox-java:21; do docker image inspect "$i" >/dev/null 2>&1 || missing=1; done
 if ((missing || rebuild)); then say "[1/4] 이미지 생성 (최초 1회, 인터넷 필요)" "[1/4] Building images (first time only, internet needed)" "[1/4] イメージの作成 (初回のみ、インターネットが必要)"; scripts/build-images.sh; else say "[1/4] 이미지 있음. 소스 변경 후에는 --rebuild" "[1/4] Images found. After changing the source, use --rebuild" "[1/4] イメージあり。ソース変更後は --rebuild"; fi
+
+if [[ -n $was && $was != "$v" ]]; then say "업데이트: $was → $v" "Update: $was → $v" "更新: $was → $v"; deploy/teamcode.sh upgrade "$root"; fi      # 백업 → 교체 → 실패 시 자동 복구
 
 say "[2/4] 설정" "[2/4] Settings" "[2/4] 設定"
 TEAMCODE_LLM_URL=${TEAMCODE_LLM_URL:-http://host.docker.internal:18080} deploy/teamcode.sh setup --pc ${L:+--lang "$L"} ${git:+--git "$git"} ${tool:+--install-git}

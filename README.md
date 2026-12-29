@@ -53,6 +53,7 @@ scripts/pc-setup.sh
 - The last step asks which AI to use. To change it later: `~/teamcode/teamcode.sh ai`
 - Open `http://127.0.0.1:18000`. Show your API key with `~/teamcode/teamcode.sh key`
 - Install `vscode-extension/team-code-<version>.vsix` in VS Code, press F1 and run `Team Code: Connect to server`
+- To update: `~/teamcode/teamcode.sh update`. It backs up first and goes back to the previous version if anything fails. From 0.3.0.7 or earlier, [the first update is different](docs/en/install.md#8-upgrade-and-roll-back)
 - To uninstall: `scripts/pc-setup.sh --uninstall`. Know-how and settings are kept. Add `--all` to remove everything. See [Uninstall](docs/en/install.md#11-uninstall)
 - To connect each kind of AI, see [section 6 of the installation manual](docs/en/install.md#6-connect-an-ai-required). For all steps, see the [installation manual](docs/en/install.md)
 

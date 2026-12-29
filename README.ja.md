@@ -53,6 +53,7 @@ scripts/pc-setup.sh
 - 最後に使用する AI を選びます。後から変更する場合は `~/teamcode/teamcode.sh ai` を実行します
 - ブラウザーで `http://127.0.0.1:18000` を開きます。API キーは `~/teamcode/teamcode.sh key` で確認できます
 - VS Code に `vscode-extension/team-code-<バージョン>.vsix` をインストールし、F1 → `Team Code: サーバー接続`を実行します
+- 更新: `~/teamcode/teamcode.sh update`。バックアップしてから切り替え、失敗すると以前のバージョンに戻ります。0.3.0.7 以前からは[最初の 1 回だけ方法が異なります](docs/ja/install.md#8-アップグレードと元に戻す方法)
 - アンインストール: `scripts/pc-setup.sh --uninstall`。ノウハウと設定は残ります。すべて削除するには `--all` を付けます。詳しくは[アンインストール](docs/ja/install.md#11-アンインストール)
 - AI ごとの接続方法は[インストールマニュアル 6 章](docs/ja/install.md#6-ai-の接続必須)、すべての手順は[インストールマニュアル](docs/ja/install.md)を参照してください
 

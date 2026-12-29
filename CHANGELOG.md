@@ -4,6 +4,12 @@
 
 ## English
 
+### 0.3.0.8 (2026-12-30)
+
+- Added: `teamcode.sh update` updates a PC with one command. It checks the latest release, downloads it, backs up, switches, and goes back to the previous version and database if anything fails. `--check` only checks. It connects to the internet only when you run it
+- Improved: running `scripts/pc-setup.sh` from a newer source now backs up first and restores automatically in the same way. It refuses a source older than the installed version
+- Fixed: `upgrade` could not back up while TeamCode was stopped, continued when part of the backup could not be copied, and left the server stopped when interrupted
+
 ### 0.3.0.7 (2026-12-28)
 
 - Fixed: when work passed its tests but was rejected in review, the AI summary could say it succeeded. The result now always follows the record, and summaries written the wrong way round by earlier versions are corrected at night
@@ -227,6 +233,12 @@ Security release. Upgrade from 0.1.1 is recommended.
 
 ## 日本語
 
+### 0.3.0.8 (2026-12-30)
+
+- 追加: `teamcode.sh update` 1 つで PC を更新できます。最新リリースの確認、ダウンロード、バックアップ、切り替えを行い、失敗すると以前のバージョンと DB に戻ります。`--check` は確認だけです。外部に接続するのはこのコマンドを実行したときだけです
+- 改善: 新しいソースで `scripts/pc-setup.sh` を実行した場合も、先にバックアップし、失敗すると自動で復旧します。インストール済みより古いソースでは実行を中止します
+- 修正: `upgrade` は、停止中はバックアップできず、バックアップの一部をコピーできなくても続行し、中断するとサーバーが停止したままになっていました
+
 ### 0.3.0.7 (2026-12-28)
 
 - 修正: テストに合格した後レビューで却下された作業を、AI の要約が「成功」と書くことがありました。要約の結果は必ず記録に合わせ、以前のバージョンで逆に書かれた要約は夜間に訂正します
@@ -449,6 +461,12 @@ Security release. Upgrade from 0.1.1 is recommended.
 - AI メンバー: サーバー、VS Code、MCP 経由
 
 ## 한국어
+
+### 0.3.0.8 (2026-12-30)
+
+- 추가: `teamcode.sh update` 명령 하나로 PC 업데이트. 최신 릴리스 확인, 내려받기, 백업, 교체를 하고 실패하면 이전 버전과 DB로 복구. `--check`는 확인만. 이 명령을 실행할 때만 외부에 접속
+- 개선: 새 소스에서 `scripts/pc-setup.sh`를 실행할 때도 먼저 백업하고, 실패하면 자동 복구. 설치된 버전보다 낮은 소스는 실행 중단
+- 수정: `upgrade`가 꺼진 상태에서는 백업하지 못하고, 백업 일부를 복사하지 못해도 계속 진행하고, 중간에 끊으면 서버가 멈춘 채로 남던 문제
 
 ### 0.3.0.7 (2026-12-28)
 

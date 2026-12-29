@@ -19,6 +19,7 @@
 #   ide-add <사용자> [SSH 공개키 파일] | ide-off <사용자>                           개발서버 VS Code 추가·중지 (홈 폴더 유지)
 #   backup [폴더] | restore <백업 폴더>                                           백업·복구
 #   import-old [이전 DB 컨테이너] [이전 데이터 폴더]                               0.0.2 이하(aidev)의 노하우 가져오기. 이전 자료는 그대로 유지
+#   update [--check] [--yes]                                                     PC 업데이트 (인터넷 필요): 새 버전 확인 → 내려받기 → 백업 → 교체, 실패 시 자동 복구. --check 는 확인만
 #   upgrade <새 묶음 폴더> | rollback [--restore-db]                              업그레이드·직전 버전 복구
 #   uninstall [--all] [--backup <폴더>]                                          삭제: 프로그램만 (노하우와 설정 유지). --all 은 노하우와 설정까지 모두
 # 설치 폴더: TEAMCODE_HOME (기본값 서버 /srv/teamcode, --pc 는 ~/teamcode)
@@ -543,29 +544,62 @@ restore() {
   if [[ -f $d/git.tar.gz ]]; then compose stop git >/dev/null 2>&1 || true; compose run --rm -T --no-deps --entrypoint tar git -C / -xzf - < "$d/git.tar.gz"; fi
   up; say "복구 완료. 설정 파일은 바꾸지 않음. 필요 시 $d 에서 직접 복사" "Restored. Settings files were not changed. Copy them from $d if needed" "復元完了。設定ファイルは変更していません。必要なら $d から直接コピーしてください"
 }
-confirm() { [[ ${TEAMCODE_YES:-} == 1 ]] && return; local a; read -rp "$(say "$1. 계속하려면 yes 입력" "$2. Type yes to continue" "${3}。続けるには yes と入力"): " a; [[ $a == yes ]] || die "취소" "Canceled" "取り消しました"; }
-upgrade() {
-  local b new old saved prev=""; b=$(realpath "${1:?$(say "새 묶음 폴더" "new bundle folder" "新しいバンドルのフォルダー")}"); new=$(cat "$b/VERSION"); old=$(cat "$(rel)/VERSION")
+confirm() { [[ ${TEAMCODE_YES:-} == 1 ]] && return; local a; read -rp "$(say "$1. 계속하려면 yes 입력" "$2. Type yes to continue" "${3}。続けるには yes と入力"): " a || a=""; [[ $a == yes ]] || die "취소" "Canceled" "取り消しました"; }
+update() {   # PC: GitHub 의 최신 릴리스를 내려받아 이미지를 만든 뒤 upgrade 와 같은 순서로 교체. 교체 전 단계에서 실패하면 바뀌는 것 없음
+  local base=${TEAMCODE_RELEASES:-https://github.com/essetest/teamcode/releases/latest/download} check=0 sums new old hash dir src x d
+  while (($#)); do case $1 in --check) check=1 ;; --yes) TEAMCODE_YES=1 ;; *) die "옵션 오류: $1" "Unknown option: $1" "オプションのエラー: $1" ;; esac; shift; done
+  old=$(cat "$(rel)/VERSION")
+  sums=$(curl -fsSL --retry 2 --connect-timeout 15 "$base/SHA256SUMS") || die "새 버전을 확인할 수 없음. 인터넷 연결 확인. 폐쇄망에서는 반입 묶음으로 upgrade 사용. 바뀐 것 없음" "Could not check for a new version. Check the internet connection. On an offline network, use upgrade with a bundle. Nothing was changed" "新バージョンを確認できません。インターネット接続を確認してください。閉域網ではバンドルで upgrade を使用してください。変更はありません"
+  read -r hash new <<< "$(sed -nE 's/^([0-9a-f]{64}) [ *]teamcode-([0-9]+(\.[0-9]+){2,3})\.tar\.gz$/\1 \2/p' <<< "$sums" | head -1)" || true
+  [[ -n $new ]] || die "릴리스에 TeamCode 소스 파일 정보가 없음: $base. 바뀐 것 없음" "The release does not list a TeamCode source file: $base. Nothing was changed" "リリースに TeamCode のソースファイル情報がありません: ${base}。変更はありません"
+  if ! older "$old" "$new"; then say "이미 최신 버전: $old (공개된 최신 릴리스 $new)" "Already up to date: $old (latest release $new)" "既に最新です: $old (公開中の最新リリース $new)"; return; fi
+  say "새 버전 있음: $old → $new" "New version available: $old → $new" "新バージョンがあります: $old → $new"
+  if [[ $base == https://github.com/*/latest/download ]]; then say "  바뀐 내용: ${base%/latest/download}/tag/v$new" "  What changed: ${base%/latest/download}/tag/v$new" "  変更内容: ${base%/latest/download}/tag/v$new"; fi
+  if ((check)); then say "  업데이트: $H/teamcode.sh update" "  To update: $H/teamcode.sh update" "  更新: $H/teamcode.sh update"; return; fi
+  docker info >/dev/null 2>&1 || die "Docker 에 연결할 수 없음. Docker 를 켠 뒤 다시 실행" "Cannot reach Docker. Start Docker and run this again" "Docker に接続できません。Docker を起動してから再実行してください"
+  confirm "준비가 끝나면 자동 백업 후 교체. 교체하는 동안 서버가 잠시 멈추고, 실패하면 $old 로 자동 복구" "When the new version is ready, it is switched in after an automatic backup. The server stops for a short time, and goes back to $old if anything fails" "準備ができたら自動バックアップ後に切り替えます。その間サーバーは一時停止し、失敗した場合は $old に自動復旧します"
+  dir=$H/source src=$dir/teamcode-$new; mkdir -p "$dir"; rm -rf "$src" "$dir/new.tar.gz"
+  say "소스 내려받기" "Downloading the source" "ソースのダウンロード"
+  curl -fL --retry 3 --connect-timeout 15 --progress-bar -o "$dir/new.tar.gz" "$base/teamcode-$new.tar.gz" || die "내려받기 실패. 바뀐 것 없음. 다시 실행" "Download failed. Nothing was changed. Run this again" "ダウンロードに失敗しました。変更はありません。再実行してください"
+  [[ $(sha256sum "$dir/new.tar.gz" | cut -d' ' -f1) == "$hash" ]] || { rm -f "$dir/new.tar.gz"; die "해시 불일치: 내려받은 파일이 릴리스와 다름. 바뀐 것 없음. 다시 실행" "Hash mismatch: the downloaded file differs from the release. Nothing was changed. Run this again" "ハッシュ不一致: ダウンロードしたファイルがリリースと異なります。変更はありません。再実行してください"; }
+  tar -xzf "$dir/new.tar.gz" -C "$dir" --no-same-owner && rm -f "$dir/new.tar.gz" && [[ $(cat "$src/VERSION") == "$new" ]] || die "압축 풀기 실패: $src. 바뀐 것 없음" "Could not unpack: $src. Nothing was changed" "展開に失敗: $src。変更はありません"
+  say "새 버전 이미지 생성 (몇 분 걸림, 지금 버전은 계속 사용 가능)" "Building the new images (takes several minutes; you can keep using the current version)" "新バージョンのイメージを作成 (数分かかります。現在のバージョンは引き続き使用できます)"
+  TEAMCODE_SHOW_LANG=${L:-ko} bash "$src/scripts/build-images.sh" || die "이미지 생성 실패. $old 를 그대로 사용 가능. 위 오류 확인 후 다시 실행" "Could not build the images. $old keeps working. Check the error above and run this again" "イメージの作成に失敗しました。$old はそのまま使用できます。上のエラーを確認して再実行してください"
+  TEAMCODE_SHOW_LANG=${L:-ko} bash "$src/deploy/teamcode.sh" upgrade "$src" || exit 1
+  for d in "$dir"/teamcode-*/; do [[ ${d%/} == "$src" ]] || rm -rf "$d"; done      # 이전에 이 명령이 받은 소스
+  rm -rf "$src"/deploy/sandbox/tools "$src"/deploy/images/{downloads/opencode,code-server.tar.gz,code-server.version,opencode.bin}      # 이미지에 이미 들어간 내려받은 파일
+  x=$(ls "$src"/vscode-extension/team-code-*.vsix 2>/dev/null | tail -1)
+  say "VS Code 확장: 설치된 확장의 버전이 다르면 새 파일로 다시 설치: $x" "VS Code extension: if your installed version differs, install this file: $x" "VS Code拡張機能: インストール済みのバージョンと異なる場合は、このファイルで再インストール: $x"
+  if grep -qi microsoft /proc/version 2>/dev/null; then say "Windows 켜기·끄기 도구: $src/scripts/windows 의 파일을 전에 복사한 Windows 폴더에 다시 복사 (settings.local.ps1 은 유지됨)" "Windows start and stop tools: copy the files in $src/scripts/windows over the Windows folder you copied before (settings.local.ps1 is kept)" "Windows の起動・停止ツール: $src/scripts/windows のファイルを、以前コピーした Windows フォルダーに上書きコピー (settings.local.ps1 は維持されます)"; fi
+}
+upgrade() {   # 새 묶음 폴더 또는 소스 폴더(이미지를 이미 만든 경우)
+  local b f new old saved prev="" stop=0; b=$(realpath "${1:?$(say "새 묶음 폴더" "new bundle folder" "新しいバンドルのフォルダー")}"); new=$(cat "$b/VERSION"); old=$(cat "$(rel)/VERSION")
+  f=$b; [[ -f $b/compose.yaml ]] || f=$b/deploy
   [[ $new != "$old" ]] || die "이미 같은 버전: $new" "Already this version: $new" "既に同じバージョンです: $new"
   if [[ -f $b/verify.sh ]]; then TEAMCODE_SHOW_LANG=${L:-ko} "$b/verify.sh" ${TEAMCODE_PUBKEY:+"$TEAMCODE_PUBKEY"}; fi
   say "[1/4] 이미지 등록" "[1/4] Loading images" "[1/4] イメージの登録"; load_images "$b"; have_image "$new"
-  say "[2/4] 백업" "[2/4] Backup" "[2/4] バックアップ"; saved=$(backup | tail -1); echo "  $saved"
+  say "[2/4] 백업" "[2/4] Backup" "[2/4] バックアップ"
+  compose up -d --wait db $(has_git && echo git) >/dev/null 2>&1 || die "백업을 위해 DB 를 켤 수 없음. 바뀐 것 없음" "Could not start the DB for the backup. Nothing was changed" "バックアップのためのDB起動に失敗しました。変更はありません"      # 꺼 둔 PC 에서도 백업
+  saved=$(bash "$here/teamcode.sh" backup | tail -1) && [[ -s $saved/db.dump && -s $saved/secrets.env ]] || die "백업 실패. 버전은 바뀌지 않음" "The backup failed. The version was not changed" "バックアップに失敗しました。バージョンは変更していません"
+  echo "  $saved"
   say "[3/4] 전환: $old → $new" "[3/4] Switching: $old → $new" "[3/4] 切り替え: $old → $new"
-  compose stop gateway worker scheduler messenger >/dev/null 2>&1
-  mkdir -p "$H/releases/$new"; cp "$b"/{compose.yaml,teamcode.sh,versions.env,VERSION} "$H/releases/$new/"
   [[ ! -L $H/previous ]] || prev=$(readlink "$H/previous")
-  ln -sfn "releases/$old" "$H/previous"; ln -sfn "releases/$new" "$H/current"
-  say "[4/4] 시작·확인" "[4/4] Starting and checking" "[4/4] 起動・確認"
-  if ! up; then
-    say "새 버전 시작 실패. 이전 버전과 DB로 자동 복구" "The new version failed to start. Going back to the previous version and DB" "新バージョンの起動に失敗。以前のバージョンとDBに自動復旧します" >&2
+  trap 'stop=1' INT TERM HUP      # 여기부터는 중간에 끊어도 이전 버전으로 복구한 뒤 종료
+  if ! { compose stop gateway worker scheduler messenger >/dev/null 2>&1; mkdir -p "$H/releases/$new" && cp "$f"/{compose.yaml,teamcode.sh,versions.env} "$b/VERSION" "$H/releases/$new/" \
+      && ln -sfn "releases/$old" "$H/previous" && ln -sfn "releases/$new" "$H/current" && ((!stop)) \
+      && say "[4/4] 시작·확인" "[4/4] Starting and checking" "[4/4] 起動・確認" && up && ((!stop)); }; then
+    trap '' INT TERM HUP
+    say "새 버전 시작 실패 또는 중단. 이전 버전과 DB로 자동 복구" "The new version failed to start or was interrupted. Going back to the previous version and DB" "新バージョンの起動に失敗、または中断されました。以前のバージョンとDBに自動復旧します" >&2
     compose logs --tail 30 migrate gateway worker >&2 || true
     ln -sfn "releases/$old" "$H/current"; rm -f "$H/previous"; [[ -z $prev ]] || ln -sfn "$prev" "$H/previous"
-    restore_db "$saved/db.dump"; up || die "이전 버전 시작도 실패. DB 백업: $saved" "The previous version failed to start too. DB backup: $saved" "以前のバージョンの起動にも失敗。DBバックアップ: $saved"; die "업그레이드 취소. $old 로 복구 완료" "Upgrade canceled. Back on $old" "アップグレードを中止。$old に復旧しました"
+    restore_db "$saved/db.dump" && up || die "이전 버전 시작도 실패. DB 백업: $saved" "The previous version failed to start too. DB backup: $saved" "以前のバージョンの起動にも失敗。DBバックアップ: $saved"; die "업그레이드 취소. $old 로 복구 완료" "Upgrade canceled. Back on $old" "アップグレードを中止。$old に復旧しました"
   fi
+  trap - INT TERM HUP
   echo "$saved" > "$H/previous-backup"
-  say "업그레이드 완료: $old → $new. 문제 발견 시 teamcode.sh rollback" "Upgraded: $old → $new. If you find a problem: teamcode.sh rollback" "アップグレード完了: $old → ${new}。問題があれば teamcode.sh rollback"
+  if [[ -d $H/mac && -d $b/scripts/mac ]]; then cp "$b"/scripts/mac/*.command "$H/mac/"; fi
+  say "업그레이드 완료: $old → $new. 문제 발견 시 $H/teamcode.sh rollback" "Upgraded: $old → $new. If you find a problem: $H/teamcode.sh rollback" "アップグレード完了: $old → ${new}。問題があれば $H/teamcode.sh rollback"
 }
-older() { [[ $1 != "$2" && $(printf '%s\n' "$1" "$2" | sort -t. -k1,1n -k2,2n -k3,3n | head -1) == "$1" ]]; }
+older() { [[ $1 != "$2" && $(printf '%s\n' "$1" "$2" | sort -t. -k1,1n -k2,2n -k3,3n -k4,4n | head -1) == "$1" ]]; }
 rollback() {
   [[ -L $H/previous ]] || die "직전 버전 없음" "No previous version" "直前のバージョンなし"; local old; old=$(cat "$H/previous/VERSION"); have_image "$old"
   if [[ ${1:-} == --restore-db ]]; then
@@ -629,7 +663,7 @@ uninstall() {   # 이 설치의 Docker 자원만 이름표(프로젝트 이름)�
     vols=$(docker volume ls -q --filter "label=com.docker.compose.project=$p")
     for v in $vols; do docker volume rm "$v" >/dev/null || left+=" volume:$v"; done
     cd /      # TeamCode 가 만든 항목만 삭제. 사용자가 넣은 다른 파일은 유지
-    for n in data config models tls downloads backups releases ide mac .git-next .env .env.new secrets.env key ide.yaml ide.yaml.new ide.yaml.off previous previous-backup rolled-back current teamcode.sh; do
+    for n in data config models tls downloads backups releases ide mac source .git-next .env .env.new secrets.env key ide.yaml ide.yaml.new ide.yaml.off previous previous-backup rolled-back current teamcode.sh; do
       [[ ! -e $real/$n && ! -L $real/$n ]] || rm -rf "${real:?}/$n" || left+=" $real/$n"; done
     rmdir "$real/repos" 2>/dev/null || true      # 사용자가 넣은 저장소가 있으면 유지
     if rmdir "$real" 2>/dev/null; then say "노하우와 설정 삭제 완료: $H" "Know-how and settings removed: $H" "ノウハウと設定を削除しました: $H"
@@ -666,6 +700,7 @@ usage() {
   ide-add <user> [SSH public key file] | ide-off <user>                         Add or stop VS Code on the server (the home folder is kept)
   backup [folder] | restore <backup folder>                                     Back up, restore
   import-old [old DB container] [old data folder]                               Bring know-how from 0.0.2 or earlier (aidev). The old data stays as it is
+  update [--check] [--yes]                                                      Update a PC (internet needed): check, download, back up, switch, and go back if it fails. --check only checks
   upgrade <new bundle folder> | rollback [--restore-db]                         Upgrade, go back to the previous version
   uninstall [--all] [--backup <folder>]                                         Remove the programs (know-how and settings are kept). --all removes everything
 EOF
@@ -689,6 +724,7 @@ EOF
   ide-add <ユーザー> [SSH公開鍵ファイル] | ide-off <ユーザー>                       サーバー上のVS Codeの追加・停止 (ホームフォルダーは維持)
   backup [フォルダー] | restore <バックアップフォルダー>                             バックアップ・復元
   import-old [以前のDBコンテナー] [以前のデータフォルダー]                           0.0.2以前 (aidev) のノウハウの取り込み。以前の資料はそのまま維持
+  update [--check] [--yes]                                                      PCの更新 (インターネットが必要): 新バージョンの確認 → ダウンロード → バックアップ → 切り替え、失敗時は自動復旧。--check は確認のみ
   upgrade <新しいバンドルのフォルダー> | rollback [--restore-db]                   アップグレード・直前バージョンへの復旧
   uninstall [--all] [--backup <フォルダー>]                                      削除: プログラムのみ (ノウハウと設定は維持)。--all はノウハウと設定もすべて
 EOF
@@ -697,7 +733,7 @@ EOF
 }
 c=${1:-}; [[ $# -gt 0 ]] && shift
 case $c in
-  setup|access|up|status|backup|restore|upgrade|rollback|admin|url|web|ai|external|lang|uninstall|repo) "$c" "$@" ;;
+  setup|access|up|status|backup|restore|update|upgrade|rollback|admin|url|web|ai|external|lang|uninstall|repo) "$c" "$@" ;;
   git) git_way "$@" ;;
   down) compose stop ;;                                 # 컨테이너만 중지. 데이터 유지
   logs) compose logs -f --tail 100 "$@" ;;

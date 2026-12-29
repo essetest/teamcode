@@ -528,12 +528,32 @@ sudo ./teamcode.sh setup --vpn 10.8.0.0/24 --bind 10.8.0.1 --name teamcode.inter
 
 ## 8. 업그레이드와 되돌리기
 
-PC
+PC (인터넷 필요, 0.3.0.8 이상)
 
 ```bash
-git pull
+~/teamcode/teamcode.sh update --check   # 새 버전이 있는지만 확인
+~/teamcode/teamcode.sh update           # 확인 → 내려받기 → 이미지 생성 → 백업 → 교체 → 상태 확인
+```
+
+- 소스를 `git clone`으로 받았든 압축 파일로 받았든 동일. 소스 폴더 불필요
+- `yes`를 입력해야 시작. 묻지 않게 하려면 `--yes`
+- 이미지를 만드는 몇 분 동안 지금 버전 계속 사용 가능. 서버가 멈추는 시간은 백업 뒤 교체하는 동안뿐
+- 교체 전에 실패하면 바뀌는 것 없음. 교체 중에 실패하거나 `Ctrl+C`로 끊으면 이전 버전과 DB로 자동 복구
+- 백업 위치: `~/teamcode/backups/<날짜>`. 비밀번호와 키 포함
+- 직전 버전으로 되돌리기: `~/teamcode/teamcode.sh rollback`
+- 꺼 둔 상태에서도 실행 가능. 끝나면 서버가 켜진 상태
+- 내려받은 파일은 릴리스의 `SHA256SUMS`와 비교. 손상은 확인하지만 서명 확인은 아님
+- 새 버전 확인은 이 명령을 실행할 때만. 자동으로 외부에 접속하지 않음
+- 새 소스 위치: `~/teamcode/source`. 이전에 받은 소스는 자동 삭제. 이전 버전의 이미지는 되돌리기용으로 유지되므로 필요 없으면 `docker image rm teamcode-server:<버전> teamcode-proxy:<버전> teamcode-ide:<버전>`
+
+0.3.0.7 이하에서 처음 올리는 경우: `update` 명령이 아직 없으므로 새 소스에서 한 번 실행. 같은 방식으로 백업과 자동 복구
+
+```bash
+git pull                 # 압축 파일로 받은 경우: 새 릴리스를 새 폴더에 풀고 그 폴더로 이동
 scripts/pc-setup.sh
 ```
+
+- 설치된 버전보다 낮은 소스에서 실행하면 바꾸지 않고 중단
 
 서버
 
@@ -545,7 +565,7 @@ teamcode.sh rollback --restore-db       # DB도 업그레이드 직전으로 교
 
 - 새 버전 시작 실패 시 이전 버전과 DB로 자동 복구
 - `.env`, `config/site.yaml` 유지. 0.1.0에서 올린 서버는 VPN 전용 접속 그대로 유지
-- VS Code 확장은 새 VSIX로 다시 설치
+- VS Code 확장은 버전이 바뀐 경우 새 VSIX로 다시 설치. `update`가 끝나면 파일 위치 표시
 - Windows: `scripts/windows`를 Windows 쪽 폴더에 다시 복사. `settings.local.ps1`은 그대로 유지
 - 0.1.5 이하에서 올린 직후: `teamcode.sh up` 1회 실행. AI 서비스 키 보관용 암호화 키 생성
 - 0.1.5 이하로 되돌리기 전: `teamcode.sh ai use main local`. 화면에서 등록한 AI 연결은 이전 버전에서 사용 불가

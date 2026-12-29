@@ -53,6 +53,7 @@ scripts/pc-setup.sh
 - 마지막 단계에서 사용할 AI를 묻습니다. 나중에 바꾸려면 `~/teamcode/teamcode.sh ai`를 실행합니다
 - `http://127.0.0.1:18000`을 엽니다. API 키는 `~/teamcode/teamcode.sh key`로 확인합니다
 - VS Code에 `vscode-extension/team-code-<버전>.vsix`를 설치하고, F1을 눌러 `Team Code: 서버 연결`을 실행합니다
+- 새 버전으로 업데이트하려면 `~/teamcode/teamcode.sh update`를 실행합니다. 백업한 뒤 교체하고, 실패하면 이전 버전으로 돌아갑니다. 0.3.0.7 이하에서는 [처음 한 번만 다른 방법](docs/ko/install.md#8-업그레이드와-되돌리기)을 씁니다
 - 삭제하려면 `scripts/pc-setup.sh --uninstall`을 실행합니다. 노하우와 설정은 남습니다. 모두 지우려면 `--all`을 추가합니다. 상세 내용은 [삭제](docs/ko/install.md#11-삭제)를 참고하세요
 - AI별 연결 방법은 [설치 매뉴얼 6장](docs/ko/install.md#6-ai-연결-필수)에, 전체 절차는 [설치 매뉴얼](docs/ko/install.md)에 있습니다
 

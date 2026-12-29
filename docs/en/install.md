@@ -529,12 +529,32 @@ sudo ./teamcode.sh setup --vpn 10.8.0.0/24 --bind 10.8.0.1 --name teamcode.inter
 
 ## 8. Upgrade and roll back
 
-PC
+PC (internet needed, 0.3.0.8 or later)
 
 ```bash
-git pull
+~/teamcode/teamcode.sh update --check   # only check for a new version
+~/teamcode/teamcode.sh update           # check, download, build images, back up, switch, check the result
+```
+
+- It works the same whether you got the source with `git clone` or as an archive. The source folder is not needed
+- It starts after you type `yes`. To skip the question, add `--yes`
+- Building the images takes several minutes, and you can keep using the current version meanwhile. The server stops only while the version is switched, after the backup
+- If something fails before the switch, nothing is changed. If the switch fails or you press `Ctrl+C` during it, the previous version and database are restored automatically
+- The backup is in `~/teamcode/backups/<date>`. It contains passwords and keys
+- To return to the previous version: `~/teamcode/teamcode.sh rollback`
+- It also works while TeamCode is stopped. The server is running when the update ends
+- The download is compared with `SHA256SUMS` from the release. This detects damaged files, but it is not a signature check
+- TeamCode looks for a new version only when you run this command. It never connects on its own
+- The new source is in `~/teamcode/source`, and sources downloaded earlier are removed. Images of older versions are kept for rollback. To remove ones you no longer need: `docker image rm teamcode-server:<version> teamcode-proxy:<version> teamcode-ide:<version>`
+
+Coming from 0.3.0.7 or earlier: the `update` command does not exist there yet, so run this once from the new source. It backs up and restores in the same way
+
+```bash
+git pull                 # with an archive: unpack the new release into a new folder and go there
 scripts/pc-setup.sh
 ```
+
+- If the source is older than the installed version, it stops without changing anything
 
 Server
 
@@ -546,7 +566,7 @@ teamcode.sh rollback --restore-db         # also restore the database from just 
 
 - If the new version fails to start, the previous version and database are restored automatically
 - `.env` and `config/site.yaml` are kept. A server upgraded from 0.1.0 stays in VPN-only mode
-- Install the new VSIX in VS Code
+- If the VS Code extension has a new version, install the new VSIX. `update` shows where the file is when it ends
 - On Windows, copy `scripts/windows` to the Windows side again. `settings.local.ps1` stays as it is
 - Right after upgrading from 0.1.5 or earlier, run `teamcode.sh up` once. It creates the encryption key for AI service keys
 - Before going back to 0.1.5 or earlier, run `teamcode.sh ai use main local`. Older versions cannot use connections registered in the menus
