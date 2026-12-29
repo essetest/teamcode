@@ -82,6 +82,7 @@ sudo deploy/teamcode.sh setup --access direct --name teamcode.example.com --allo
 | --- | --- |
 | [Installation](docs/en/install.md) | PC, Mac, server and offline installation, connection modes, models, upgrades, backups |
 | [Usage](docs/en/usage.md) | VS Code, web interface, assigning work, collaboration between AIs, know-how, messengers |
+| [Connect Telegram and Slack](docs/en/messengers.md) | Creating the bot or app, server settings, linking accounts, commands, troubleshooting |
 | [Administration](docs/en/admin.md) | Users, repositories, AI teammates, rules, measuring the effect, changing models, troubleshooting |
 | [Development](docs/en/development.md) | Source layout, development setup, tests, adding features |
 | [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) | |

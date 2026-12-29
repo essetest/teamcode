@@ -353,7 +353,7 @@ $H/teamcode.sh admin deploy $V --stage canary
 | Slack | Socket Mode app with the `chat:write` and `im:history` scopes and the `message.im` event → `SLACK_BOT_TOKEN`, `SLACK_APP_TOKEN` | Task number and status |
 | Mattermost | Bot account → `MATTERMOST_URL`, `MATTERMOST_TOKEN` | Also instruction summaries, lessons and rules |
 
-Enter the tokens in `secrets.env`, add this to `site.yaml` and run `teamcode.sh up`.
+For step-by-step instructions, see [Connect Telegram and Slack](messengers.md). In short: enter the tokens in `secrets.env`, add this to `site.yaml`, then run `teamcode.sh down` and `teamcode.sh up`.
 
 ```yaml
 messenger:

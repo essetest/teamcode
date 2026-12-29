@@ -82,6 +82,7 @@ sudo deploy/teamcode.sh setup --access direct --name teamcode.example.com --allo
 | --- | --- |
 | [インストール](docs/ja/install.md) | PC、Mac、サーバー、閉域網へのインストール、接続方式、モデル、アップグレード、バックアップ |
 | [使い方](docs/ja/usage.md) | VS Code、Web 画面、作業の依頼、複数の AI による協業、ノウハウ、メッセンジャー |
+| [Telegram・Slack との連携](docs/ja/messengers.md) | ボットとアプリの作成、サーバーの設定、アカウントの連携、コマンド、トラブルシューティング |
 | [管理](docs/ja/admin.md) | ユーザー、リポジトリ、AI メンバー、ルール、効果測定、モデル交換、障害対応 |
 | [開発](docs/ja/development.md) | ソース構成、開発環境、テスト、機能追加 |
 | [変更履歴](CHANGELOG.md) · [貢献方法](CONTRIBUTING.md) · [セキュリティ](SECURITY.md) | |

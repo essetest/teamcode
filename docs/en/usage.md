@@ -293,6 +293,8 @@ Open the light bulb on the underlined line (`Ctrl+.`, or `Cmd+.` on a Mac).
 
 ## 7. Messengers
 
+To set up Telegram or Slack for the first time, see [Connect Telegram and Slack](messengers.md).
+
 1. In the web interface, open `Messenger` and issue a link code
 2. Send it to the bot in a direct message. It is valid for 10 minutes
 

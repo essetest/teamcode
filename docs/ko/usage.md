@@ -291,6 +291,8 @@ git commit -m "<제목>" --trailer "AI-Task: <작업번호>"
 
 ## 7. 메신저
 
+Telegram이나 Slack을 처음 연결하는 방법은 [Telegram·Slack 연결](messengers.md) 참고
+
 1. 웹 화면 `메신저` → 연결 코드 발급
 2. 봇에게 1:1 대화로 전송 (10분 유효)
 

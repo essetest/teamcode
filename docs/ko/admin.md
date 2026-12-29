@@ -353,7 +353,7 @@ $H/teamcode.sh admin deploy $V --stage canary
 | Slack | Socket Mode 앱, 권한 `chat:write`, `im:history`, 이벤트 `message.im` → `SLACK_BOT_TOKEN`, `SLACK_APP_TOKEN` | 작업 번호와 상태 |
 | Mattermost | 봇 계정 → `MATTERMOST_URL`, `MATTERMOST_TOKEN` | 지시 요약·교훈·규칙 포함 |
 
-`secrets.env`에 토큰 입력, `site.yaml`에 아래 내용 추가 → `teamcode.sh up`
+단계별 방법은 [Telegram·Slack 연결](messengers.md) 참고. 요약: `secrets.env`에 토큰 입력, `site.yaml`에 아래 내용 추가 → `teamcode.sh down` → `teamcode.sh up`
 
 ```yaml
 messenger:

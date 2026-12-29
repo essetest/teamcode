@@ -82,6 +82,7 @@ sudo deploy/teamcode.sh setup --access direct --name teamcode.example.com --allo
 | --- | --- |
 | [설치](docs/ko/install.md) | PC, Mac, 서버, 오프라인 설치, 접속 방식, 모델, 업그레이드, 백업 |
 | [사용](docs/ko/usage.md) | VS Code, 웹 화면, 작업 맡기기, 여러 AI의 협업, 노하우, 메신저 |
+| [Telegram·Slack 연결](docs/ko/messengers.md) | 봇과 앱 만들기, 서버 설정, 계정 연결, 명령, 문제 해결 |
 | [관리](docs/ko/admin.md) | 사용자, 저장소, AI 팀원, 규칙, 효과 측정, 모델 교체, 문제 해결 |
 | [개발](docs/ko/development.md) | 소스 구조, 개발 환경, 테스트, 기능 추가 |
 | [변경 이력](CHANGELOG.md) · [기여 방법](CONTRIBUTING.md) · [보안](SECURITY.md) | |

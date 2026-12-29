@@ -353,7 +353,7 @@ $H/teamcode.sh admin deploy $V --stage canary
 | Slack | Socket Mode のアプリ、権限 `chat:write` と `im:history`、イベント `message.im` → `SLACK_BOT_TOKEN`、`SLACK_APP_TOKEN` | 作業番号と状態 |
 | Mattermost | ボットアカウント → `MATTERMOST_URL`、`MATTERMOST_TOKEN` | 指示の要約、教訓、ルールも含む |
 
-`secrets.env` にトークンを入力し、`site.yaml` に次の内容を追加して `teamcode.sh up` を実行します。
+詳しい手順は [Telegram・Slack との連携](messengers.md)を参照してください。概要: `secrets.env` にトークンを入力し、`site.yaml` に次の内容を追加してから、`teamcode.sh down` と `teamcode.sh up` を実行します。
 
 ```yaml
 messenger:
