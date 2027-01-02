@@ -70,6 +70,15 @@ test("변경분 형식", () => {
   assert.match(unified("n.txt", "x\n", null), /\+\+\+ \/dev\/null/);
 });
 
+test("변경분 형식: 한글 등이 든 파일 이름을 바꾸지 않음", () => {
+  for (const f of ["docs/할인 기준.md", "資料/割引.md", "a b.txt"]) {
+    assert.equal(unified(f, "a\n", "b\n"), `--- a/${f}\n+++ b/${f}\n@@ -1,1 +1,1 @@\n-a\n+b\n`);
+    assert.equal(unified(f, null, "b\n"), `--- /dev/null\n+++ b/${f}\n@@ -0,0 +1,1 @@\n+b\n`);
+    assert.equal(unified(f, "a\n", null), `--- a/${f}\n+++ /dev/null\n@@ -1,1 +0,0 @@\n-a\n`);
+    assert.equal(unified(f, "a\n", "a\n"), `--- a/${f}\n+++ b/${f}\n`);
+  }
+});
+
 test("스트리밍 합치기", () => {
   const c = new Collector();
   for (const d of [{ choices: [{ delta: { reasoning_content: "음" } }] }, { choices: [{ delta: { content: "답" } }] },
