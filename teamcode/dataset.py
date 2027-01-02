@@ -1,4 +1,4 @@
-"""학습 데이터 생성: A등급 작업 → SFT, 사람 수정 이력 → DPO."""
+"""학습 데이터 생성: A등급 작업과 해결한 업무 → SFT, 사람 수정 이력과 안 된 답 → DPO."""
 import hashlib
 import json
 import random
@@ -89,6 +89,42 @@ def _session_rows(s: dict) -> tuple[dict, list[dict]]:
     return sft, dpo
 
 
+JOB_SYSTEM = "당신은 전산 운영과 일반업무를 돕는 AI 팀의 담당입니다. 요청에 맞는 답을 정해진 JSON 모양으로 씁니다."
+
+
+def _jobs() -> list[dict]:
+    """해결로 마감했고, 마지막 답에서 '안 됨' 으로 나온 절차가 없는 업무. 점검 AI 까지 모두 사내 모델이었던 답만 사용."""
+    from . import jobs
+    out = []
+    for j in db.rows("""SELECT j.id, j.repo_id, j.user_id, j.kind, j.title, j.request, j.files, j.round, j.answer FROM jobs j JOIN repos r ON r.id=j.repo_id
+            WHERE j.outcome='solved' AND r.train_allowed AND j.answer IS NOT NULL AND NOT j.models && %s::text[] ORDER BY j.id""", _outside()):
+        ms = db.rows("SELECT round, kind, text, data FROM job_msgs WHERE job_id=%s AND kind IN ('answer','report') ORDER BY id", j["id"])
+        rounds = {m["round"] for m in ms if m["kind"] == "answer"}
+        j["round"] = max(rounds)                 # 다시 부탁한 답을 받지 못하고 마감했으면 그 앞의 답이 마지막 답
+        for m in ms:
+            m["round"] = jobs._round(rounds, m["round"])
+        last = {s["no"]: s["state"] for m in ms if m["kind"] == "report" and m["round"] == j["round"] for s in m["data"].get("steps") or []}
+        if j["answer"].get("plain") or "fail" in last.values():
+            continue
+        out.append({**j, "job": ms})
+    return out
+
+
+def _job_rows(j: dict) -> tuple[dict, list[dict]]:
+    """정답: 마지막 답. 비교: 실행해 보니 안 된 이전 답보다 해결된 마지막 답을 선호."""
+    from . import jobs
+    says = lambda a: [{"role": "assistant", "content": mask(json.dumps({k: a.get(k) for k in ("summary", "causes", "steps", "body", "ask")}, ensure_ascii=False))}]        # noqa: E731
+    files = "\n\n".join(f"[첨부: {f['name']}]\n{jobs.digest(f['text'], 6000)}" for f in j["files"])
+    base = f"{jobs.GUIDE[j['kind']]}\n\n제목: {j['title']}\n요청:\n{j['request']}" + (f"\n\n<첨부>\n{files}\n</첨부>" if files else "")
+    ask = lambda text: [{"role": "system", "content": JOB_SYSTEM}, {"role": "user", "content": mask(text)}]                  # noqa: E731
+    told = [f"{s['no']}번 절차 {jobs.STATE[s['state']]} {s['note']}".strip() for m in j["job"] if m["kind"] == "report" and m["round"] < j["round"] for s in m["data"].get("steps") or []]
+    told += [m["text"] for m in j["job"] if m["kind"] == "report" and m["round"] < j["round"] and m["text"]]
+    good = says(j["answer"])
+    dpo = [{"id": j["id"], "prompt": ask(base), "chosen": good, "rejected": says(m["data"])} for m in j["job"] if m["kind"] == "answer" and m["round"] < j["round"] and not m["data"].get("plain")
+           and any(r["round"] == m["round"] and any(s["state"] == "fail" for s in r["data"].get("steps") or []) for r in j["job"] if r["kind"] == "report")]
+    return {"id": j["id"], "messages": ask(base + ("\n\n지금까지 알게 된 내용:\n" + "\n".join(told) if told else "")) + good, "tools": []}, dpo[-1:]
+
+
 def export(out_dir: str, evals: str) -> dict:
     commits, files = _excluded(evals)
     tasks = db.rows("""SELECT t.id, t.repo_id, t.user_id, t.source, t.instruction, t.final_commit, p.ai_diff, p.final_diff
@@ -104,15 +140,16 @@ def export(out_dir: str, evals: str) -> dict:
         keep.append(t)
     n_tasks = len(tasks)
     found = _sessions(commits, files, seen)
-    keep += found
+    done = _jobs()
+    keep += found + done
     share = load().dataset.max_share
     random.Random(0).shuffle(keep)
     keep = _cap(_cap(keep, "repo_id", share), "user_id", share)
 
     sft, dpo = [], []
     for t in keep:
-        if "events" in t:
-            a, b = _session_rows(t)
+        if "events" in t or "job" in t:
+            a, b = _session_rows(t) if "events" in t else _job_rows(t)
             sft.append(a)
             dpo += b
             continue
@@ -134,7 +171,7 @@ def export(out_dir: str, evals: str) -> dict:
         text = "".join(json.dumps(x, ensure_ascii=False) + "\n" for x in data)
         (out / f"{name}.jsonl").write_text(text, encoding="utf-8")
         digest.update(text.encode())
-    info = {"후보": n_tasks + len(found), "sft": len(sft), "dpo": len(dpo), "hash": digest.hexdigest()[:16], "tasks": sorted(t["id"] for t in keep)}
+    info = {"후보": n_tasks + len(found) + len(done), "sft": len(sft), "dpo": len(dpo), "hash": digest.hexdigest()[:16], "tasks": sorted(t["id"] for t in keep)}
     (out / "manifest.json").write_text(json.dumps(info, ensure_ascii=False, indent=1), encoding="utf-8")
     return info
 

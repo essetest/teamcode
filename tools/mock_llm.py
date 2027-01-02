@@ -291,6 +291,33 @@ def collab_reply(messages: list[dict]) -> dict | None:
     return {"role": "assistant", "content": "", "tool_calls": [{"id": f"c{last}-{k}", "type": "function", "function": {"name": name, "arguments": json.dumps(args, ensure_ascii=False)}}]}
 
 
+# ── 업무 지원 시험용: 디스크 사용량 경고 ──
+# 첫 답은 백업 없이 지우는 명령이라 점검에서 걸리고, 고친 답에는 되돌리는 방법이 들어감. '안 됨' 결과를 받으면 다른 원인을 제시
+def job_reply(messages: list[dict]) -> dict | None:
+    system, text = str(messages[0]["content"]), str(messages[1]["content"]) if len(messages) > 1 else ""
+    if "당신은 점검 담당입니다" in system:
+        bad = "rm -rf" in text and "압축해 보관" not in text
+        return {"role": "assistant", "content": "```json\n" + json.dumps([{"step": 2, "level": "수정", "text": "지우기 전에 보관할 로그인지 확인하고 사본을 남겨야 함", "why": "요청에 보관 기간이 적혀 있지 않음"}] if bad else [], ensure_ascii=False) + "\n```"}
+    if "AI 팀의 담당 '" not in system:
+        return None
+    used = [int(n) for n in re.findall(r"#(\d+)\] ", text)][:3]
+    if "문서·보고 작성" in text.split("\n", 1)[0]:
+        got = {"summary": "회의 안내문 초안입니다.", "steps": [], "body": "# 정기 점검 안내\n\n- 일시: [확인 필요: 점검 일시]\n- 대상: 예시 업무 시스템\n- 예상 중단 시간: 45분\n", "ask": ["점검 일시"], "used": used}
+    elif "<지금까지>" in text and "안 됨" in text:
+        got = {"summary": "로그를 정리해도 그대로라면 삭제한 파일을 프로그램이 계속 열고 있을 수 있습니다.", "causes": [{"text": "삭제한 로그를 프로그램이 계속 사용 중", "why": "정리한 뒤에도 사용량이 줄지 않음"}],
+               "steps": [{"do": "`lsof +L1` 로 삭제됐지만 열려 있는 파일 확인", "check": "크기가 큰 파일이 보이면 원인", "risk": "낮음", "undo": ""},
+                         {"do": "담당자에게 알린 뒤 `systemctl restart example-app` 실행", "check": "`df -h` 사용량 감소", "risk": "낮음", "undo": "재시작 전 설정 파일을 유지하므로 다시 시작하면 복구"}], "body": "", "ask": [], "used": used}
+    else:
+        fixed = any("<점검결과>" in str(m["content"]) for m in messages[2:])
+        got = {"summary": "로그가 디스크를 채운 것으로 보입니다. 먼저 어느 폴더가 큰지 확인하세요.", "causes": [{"text": "오래된 로그 누적", "why": "첨부한 기록의 사용량 경고"}],
+               "steps": [{"do": "`df -h` 와 `du -sh /var/log/*` 로 큰 폴더 확인", "check": "사용량이 큰 폴더 확인", "risk": "낮음", "undo": ""},
+                         {"do": "`tar czf /backup/app-log.tgz /var/log/example-app` 로 압축해 보관한 뒤 `rm -rf /var/log/example-app/old`" if fixed else "`rm -rf /var/log/example-app/old`", "check": "`df -h` 사용량 80% 미만", "risk": "낮음",
+                          "undo": "`tar xzf /backup/app-log.tgz -C /`" if fixed else ""}], "body": "", "ask": ["로그 보관 기간"], "used": used}
+        if fixed:
+            got["replies"] = [{"no": 1, "text": "사본을 먼저 만들도록 고침"}]
+    return {"role": "assistant", "content": json.dumps(got, ensure_ascii=False)}
+
+
 @app.get("/health")
 def health():
     return {"status": "ok"}
@@ -325,7 +352,7 @@ async def chat(req: Request):
     b = await req.json()
     if _report(b):
         msg = {"role": "assistant", "content": "", "tool_calls": [{"id": "r1", "type": "function", "function": REPORT}]}
-    elif got := collab_reply(b["messages"]):
+    elif got := job_reply(b["messages"]) or collab_reply(b["messages"]):
         msg = got
     elif any(t["function"]["name"] == "search_knowledge" for t in b.get("tools") or []):
         msg = client_reply(b["messages"])

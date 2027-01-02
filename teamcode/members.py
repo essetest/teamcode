@@ -81,7 +81,7 @@ def repo_ids(u: dict) -> list[int]:
     if not is_ai(u):
         return [r["repo_id"] for r in db.rows("SELECT repo_id FROM repo_members WHERE user_id=%s", u["id"])]
     ids = [r["repo_id"] for r in db.rows("""SELECT m.repo_id FROM repo_members m JOIN repo_members s ON s.repo_id=m.repo_id AND s.user_id=%s
-        JOIN repos r ON r.id=m.repo_id WHERE m.user_id=%s AND r.folder_key IS NULL ORDER BY m.repo_id""", u["sponsor_id"], u["id"])]
+        JOIN repos r ON r.id=m.repo_id WHERE m.user_id=%s AND (r.folder_key IS NULL OR r.folder_key='desk') ORDER BY m.repo_id""", u["sponsor_id"], u["id"])]
     return providers.shareable(ids, provider_of(u))
 
 
@@ -164,7 +164,7 @@ def change(actor: str, user_id: int, action: str, model: str | None = None, abou
         if about is not None:
             db.run("UPDATE users SET about=%s WHERE id=%s", mask(about.strip())[:2000], user_id)
         if want is not None:
-            db.run("DELETE FROM repo_members WHERE user_id=%s AND repo_id <> ALL(%s)", user_id, want)
+            db.run("""DELETE FROM repo_members m USING repos r WHERE r.id=m.repo_id AND m.user_id=%s AND r.folder_key IS NULL AND r.id <> ALL(%s)""", user_id, want)      # 업무 공간의 권한은 그 화면에서 변경
             for r in want:
                 db.run("INSERT INTO repo_members VALUES (%s,%s) ON CONFLICT DO NOTHING", r, user_id)
     else:

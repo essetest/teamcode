@@ -24,7 +24,7 @@ from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import client, collab, connect, curate, db, duty, forge, gitauth, gitops, harvest, i18n, index, knowhow, llm, mcp, members, projects, providers, repos, secure, sessions, talk, team
+from . import client, collab, connect, curate, db, desks, duty, forge, gitauth, gitops, harvest, i18n, index, jobs, knowhow, llm, mcp, members, projects, providers, repos, secure, sessions, talk, team
 from . import __version__
 from .config import data_path, load, vpn_first
 from .i18n import record, tr, tr_keys
@@ -611,6 +611,202 @@ def collab_end(cid: str, b: CollabEndIn, bg: BackgroundTasks, u: dict = Depends(
     if _guard(collab.stop, u, cid, b.reason):
         bg.add_task(collab.learn_stopped, cid)
     return {"ok": True}
+
+
+# ── 업무 지원 ──────────────────────────────────────────
+class TextFile(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    text: str = Field(max_length=jobs.FILE_CHARS)
+
+
+class JobIn(BaseModel):
+    store_id: int
+    kind: Literal["incident", "routine", "change", "document", "other"] = "other"
+    title: str = Field(min_length=2, max_length=200)
+    request: str = Field(min_length=5, max_length=50_000)
+    files: list[TextFile] = Field(default_factory=list, max_length=jobs.FILES)
+    worker: int = 0                             # 담당 AI 의 번호. 0: 서버 AI
+    checkers: list[int] = Field(default_factory=list, max_length=8)
+
+
+class StepIn(BaseModel):
+    no: int = Field(ge=1, le=100)
+    state: Literal["done", "fail", "skip"]
+    note: str = Field("", max_length=1000)
+
+
+class JobReportIn(BaseModel):
+    text: str = Field("", max_length=20_000)
+    steps: list[StepIn] = Field(default_factory=list, max_length=100)
+    files: list[TextFile] = Field(default_factory=list, max_length=jobs.FILES)
+    again: bool = False                         # true: 결과를 반영한 다음 답 부탁
+
+
+class JobRetryIn(BaseModel):
+    worker: int = 0
+    checkers: list[int] = Field(default_factory=list, max_length=8)
+
+
+class JobCloseIn(BaseModel):
+    solved: bool
+    cause: str = Field("", max_length=3000)
+    fix: str = Field("", max_length=3000)       # 실제로 통한 방법, 또는 해결하지 못한 이유
+    steps: list[StepIn] = Field(default_factory=list, max_length=100)
+    learn: bool = True                          # false: 노하우로 저장하지 않음
+
+
+class SimilarIn(BaseModel):
+    store_id: int
+    title: str = Field("", max_length=200)
+    text: str = Field("", max_length=50_000)
+
+
+class DeskIn(BaseModel):
+    name: str = Field(min_length=2, max_length=60)
+    people: list[str] = Field(max_length=500)
+    ais: list[str] = Field(default_factory=list, max_length=100)
+    project: str | None = Field(None, max_length=60)
+    train: bool = False
+    archived: bool = False
+
+
+class DocIn(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    text: str = Field(min_length=10, max_length=desks.MAX_DOC)
+
+
+class LedgerIn(BaseModel):
+    data: str = Field(min_length=4, max_length=14_000_000)      # CSV 파일의 base64. 한국어 Excel 의 저장 형식은 글자로 바꿔 보낼 수 없음
+
+
+def job_for(u: dict, jid: str) -> dict:
+    """공간의 구성원은 모두 조회와 조작 가능. 교대 근무자가 이어받는 경우가 많으므로 만든 사람으로 제한하지 않음."""
+    j = _guard(jobs.get, jid)
+    if j["repo_id"] not in repo_ids(u):
+        raise HTTPException(404, "업무 없음 또는 접근 권한 없음")
+    return j
+
+
+@app.get("/api/jobs")
+def list_jobs(u: dict = Depends(user_of)):
+    return jobs.listing(repo_ids(u))
+
+
+@app.get("/api/jobs/places")
+def job_places(u: dict = Depends(user_of)):
+    return jobs.places(repo_ids(u))
+
+
+@app.get("/api/jobs/options")
+def job_options(store_id: int, u: dict = Depends(user_of)):
+    """담당과 점검을 맡을 수 있는 AI."""
+    _guard(jobs.place, repo_ids(u), store_id)
+    return {"ais": collab.candidates(u, store_id)}
+
+
+@app.post("/api/jobs/similar")
+def job_similar(b: SimilarIn, u: dict = Depends(need("user", "reviewer", "admin"))):
+    """AI 없이 비슷한 사례만 찾기."""
+    _guard(jobs.place, repo_ids(u), b.store_id)
+    found = jobs.cases(jobs.find(b.title, b.text, b.store_id, jobs.scope(b.store_id, u["id"])))
+    return [{**m, "lesson": record(m["lesson"])} for m in found]
+
+
+@app.post("/api/jobs", status_code=201)
+def create_job(b: JobIn, u: dict = Depends(need("user", "reviewer", "admin"))):
+    return {"id": _guard(jobs.create, u, repo_ids(u), b.store_id, b.kind, b.title, b.request, [f.model_dump() for f in b.files], b.worker, b.checkers)}
+
+
+@app.get("/api/jobs/{jid}")
+def get_job(jid: str, u: dict = Depends(user_of)):
+    job_for(u, jid)
+    out = jobs.view(u, jid)
+    for m in out["answer"]["cases"] if out["answer"] else []:
+        m["lesson"] = record(m["lesson"])
+    return out
+
+
+@app.get("/api/jobs/{jid}/files/{no}")
+def job_file(jid: str, no: int, u: dict = Depends(user_of)):
+    files = job_for(u, jid)["files"]
+    if not 0 <= no < len(files):
+        raise HTTPException(404, "첨부 없음")
+    return files[no]
+
+
+@app.post("/api/jobs/{jid}/report")
+def job_report(jid: str, b: JobReportIn, u: dict = Depends(need("user", "reviewer", "admin"))):
+    job_for(u, jid)
+    _guard(jobs.report, u, jid, b.text, [s.model_dump() for s in b.steps], [f.model_dump() for f in b.files], b.again)
+    return {"ok": True}
+
+
+@app.post("/api/jobs/{jid}/retry")
+def job_retry(jid: str, b: JobRetryIn, u: dict = Depends(need("user", "reviewer", "admin"))):
+    job_for(u, jid)
+    _guard(jobs.retry, u, jid, b.worker, b.checkers)
+    return {"ok": True}
+
+
+@app.post("/api/jobs/{jid}/close")
+def job_close(jid: str, b: JobCloseIn, bg: BackgroundTasks, u: dict = Depends(need("user", "reviewer", "admin"))):
+    job_for(u, jid)
+    mid = _guard(jobs.close, u, jid, b.solved, b.cause, b.fix, [s.model_dump() for s in b.steps], b.learn)
+    if mid:
+        bg.add_task(sessions.distill, mid)      # 응답 후 교훈 요약
+    return {"memory": mid}
+
+
+@app.post("/api/jobs/{jid}/{action}")
+def job_action(jid: str, action: Literal["stop", "reopen"], u: dict = Depends(need("user", "reviewer", "admin"))):
+    job_for(u, jid)
+    _guard({"stop": jobs.stop, "reopen": jobs.reopen}[action], u, jid)
+    return {"ok": True}
+
+
+@app.delete("/api/jobs/{jid}")
+def job_delete(jid: str, u: dict = Depends(need("user", "reviewer", "admin"))):
+    job_for(u, jid)
+    _guard(jobs.remove, u, jid)
+    return {"id": jid}
+
+
+@app.get("/api/desks")
+def list_desks(u: dict = Depends(user_of)):
+    return {"desks": desks.listing(repo_ids(u), u["role"] in ("admin", "auditor")), "can_edit": u["role"] == "admin"}
+
+
+@app.post("/api/desks", status_code=201)
+def add_desk(b: DeskIn, u: dict = Depends(need("admin"))):
+    return _guard(desks.save, u["name"], None, b.name, b.people, b.ais, b.project, b.train)
+
+
+@app.post("/api/desks/{did}")
+def edit_desk(did: int, b: DeskIn, u: dict = Depends(need("admin"))):
+    return _guard(desks.save, u["name"], did, b.name, b.people, b.ais, b.project, b.train, b.archived)
+
+
+@app.post("/api/desks/{did}/docs", status_code=201)
+def add_desk_doc(did: int, b: DocIn, u: dict = Depends(need("user", "reviewer", "admin"))):
+    _guard(jobs.place, repo_ids(u), did)
+    return _guard(desks.add_doc, u["name"], did, b.name, b.text)
+
+
+@app.delete("/api/desks/{did}/docs/{doc}")
+def delete_desk_doc(did: int, doc: int, u: dict = Depends(need("user", "reviewer", "admin"))):
+    _guard(jobs.place, repo_ids(u), did)
+    return _guard(desks.remove_doc, u, did, doc)
+
+
+@app.post("/api/desks/{did}/ledger", status_code=201)
+def add_ledger(did: int, b: LedgerIn, u: dict = Depends(need("reviewer", "admin"))):
+    """장애·업무 대장 CSV → 노하우. 한 번에 많은 사례가 들어가므로 검토자와 관리자만."""
+    _guard(jobs.place, repo_ids(u), did)
+    try:
+        raw = base64.b64decode(b.data, validate=True)
+    except ValueError as e:
+        raise HTTPException(422, "CSV 형식 오류") from e
+    return _guard(desks.ledger, u["name"], did, raw)
 
 
 # ── 검색·로그 ──────────────────────────────────────────

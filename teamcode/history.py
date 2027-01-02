@@ -9,13 +9,14 @@ FIX = r"(?i)\b(fix|bug|hotfix|defect|resolve[sd]?)\b|결함|오류|버그|장애
 REVERT = re.compile(r"This reverts commit ([0-9a-f]{7,40})")
 
 
-def _save(repo_id: int, kind: str, ref: str, title: str, content: str, outcome: str, paths: list[str], lesson: str | None, when) -> int:
+def _save(repo_id: int, kind: str, ref: str, title: str, content: str, outcome: str, paths: list[str], lesson: str | None, when, embed: bool = True) -> int:
+    """embed=False: 의미 검색용 벡터는 주기 작업(index.fill_embeddings)에서 계산. 화면에서 많은 줄을 등록할 때 기다리지 않도록."""
     title, content = mask(title)[:200], mask(content).replace("\0", "")
     lesson = mask(lesson) if lesson else None
     return db.run("""INSERT INTO memories(repo_id,kind,ref,title,content,outcome,paths,lesson,source_model,created_at,tsv,embedding)
         VALUES (%s,%s,%s,%s,%s,%s,%s,%s,NULL,coalesce(%s::timestamptz, now()),to_tsvector('simple',%s),%s::vector) ON CONFLICT DO NOTHING""",
                   repo_id, kind, ref, title, content, outcome, paths, lesson, when,
-                  " ".join(index.tokens(f"{title} {content} {lesson or ''}")), db.vec(llm.embed([f"{title}\n{content}"])[0]))
+                  " ".join(index.tokens(f"{title} {content} {lesson or ''}")), db.vec(llm.embed([f"{title}\n{content}"])[0]) if embed else None)
 
 
 def git_history(repo: dict, since: str, limit: int, pattern: str = FIX) -> dict:
@@ -49,7 +50,11 @@ HEADERS = {"번호": ("number", "番号"), "제목": ("title", "タイトル"), 
 
 def incidents(repo: dict, file: str) -> int:
     """결함·장애 대장 CSV 등록. 첫 줄: 번호,제목,증상,원인,조치,파일,일자 (번호·제목·조치 필수, 파일은 ; 구분). 영어·일본어 열 이름도 가능(HEADERS)."""
-    raw = open(file, "rb").read()
+    return ledger(repo["id"], open(file, "rb").read())
+
+
+def ledger(repo_id: int, raw: bytes, limit: int | None = None) -> int:
+    """대장의 내용 등록. limit: 화면에서 등록할 때의 최대 건수. 넘으면 아무것도 저장하지 않음."""
     korean = {name: ko for ko, names in HEADERS.items() for name in (ko, *names)}
     for code in ("utf-8-sig", "cp949", "cp932"):          # 뒤의 2개는 한국어·일본어 Excel 의 기본 저장 형식
         text = raw.decode(code, errors="replace")
@@ -59,13 +64,15 @@ def incidents(repo: dict, file: str) -> int:
             break
     if missing := {"번호", "제목", "조치"} - set(reader.fieldnames or []):
         raise ValueError(f"CSV 열 없음: {', '.join(sorted(missing))}")
-    n = 0
-    for row in reader:
+    rows, n = list(reader), 0
+    if limit and len(rows) > limit:
+        raise ValueError(f"한 번에 {limit}건까지 등록 가능. 나눠서 등록")
+    for row in rows:
         r = {v: (row.get(k) or "").strip() for k, v in COLUMNS.items()}
         if not r["ref"] or not r["title"] or not r["action"]:
             continue
         paths = [p.strip() for p in re.split(r"[;\n]", r["files"]) if p.strip()]
         lesson = f"상황: {r['symptom'] or r['title']}\n시도: {r['action']}\n결과: 원인 {r['cause'] or '미확인'}\n교훈: {r['action']}"
-        n += _save(repo["id"], "incident", r["ref"], r["title"], f"결함·장애 번호: {r['ref']}\n증상: {r['symptom']}\n원인: {r['cause']}\n조치: {r['action']}"
-                   + (f"\n변경 파일: {', '.join(paths)}" if paths else ""), "success", paths, lesson[:1200], r["when"] or None)
+        n += _save(repo_id, "incident", r["ref"], r["title"], f"결함·장애 번호: {r['ref']}\n증상: {r['symptom']}\n원인: {r['cause']}\n조치: {r['action']}"
+                   + (f"\n변경 파일: {', '.join(paths)}" if paths else ""), "success", paths, lesson[:1200], r["when"] or None, limit is None)
     return n

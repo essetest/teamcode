@@ -34,7 +34,7 @@
 ```bash
 scripts/build-images.sh sandbox     # 검증용 이미지
 scripts/dev.sh setup                # 가상환경, 시험용 DB, 예제 저장소
-scripts/dev.sh test                 # 서버 시험 약 340개, 약 4분. 모델 불필요
+scripts/dev.sh test                 # 서버 시험 약 400개, 약 4분. 모델 불필요
 scripts/dev.sh test tests/test_team.py
 scripts/dev.sh gateway              # 시험용 서버 http://127.0.0.1:8000
 scripts/dev.sh stop
@@ -75,6 +75,7 @@ TEAMCODE_TEST_ENGINE=builtin node test/run.mjs <VS Code 실행 파일> chat
 | VS Code 대화 지시문·도구 | `client.py`의 `SYSTEM`, `TOOLS`. 새 도구는 확장의 `tools.ts`도 추가 | `test_sessions.py` |
 | 위임 작업 지시문·도구 | `agent.py` | `test_flow.py` |
 | 협업: 단계 순서, 지시문, 범위 제한 | `collab.py`. 단계마다 `tasks` 1건으로 실행하며 순서는 `kick`이 결정 | `test_collab.py` |
+| 업무 지원: 지시문, 점검, 노하우 저장 | `jobs.py`. 위험한 명령 형식은 `_DANGER`, `_CAUTION`. 업무 공간과 매뉴얼은 `desks.py` | `test_jobs.py` |
 | 팀 대화, AI의 답 | `talk.py`. 화면은 확장의 `talk.ts`, `media/chat.js` | `test_talk.py`, 확장 `talk` |
 | 노하우 대화, 대화 자동 정리 | `knowhow.py`, `harvest.py` | `test_knowhow.py`, 확장 `chat`, `talk` |
 | 확장의 작업 방식, 첨부, 지난 대화 | `agent.ts`, `attach.ts`, `history.ts` | 확장 `chat` |
