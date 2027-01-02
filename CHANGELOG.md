@@ -4,7 +4,7 @@
 
 ## English
 
-### Unreleased
+### 0.3.1.0 (2027-01-02)
 
 - Added: Work support. The AI team helps with system maintenance and office work such as incidents, routine checks, changes and documents. One AI writes the steps from your know-how and manuals, the program and the other AIs look for mistakes, and people carry out the steps. The AIs never connect to your systems
 - When a job is closed, the cause, what worked and what did not are saved as know-how. They are used in similar jobs, in the know-how search of VS Code, in draft procedures and, if you allow it, in training data
@@ -240,7 +240,7 @@ Security release. Upgrade from 0.1.1 is recommended.
 
 ## 日本語
 
-### 未リリース
+### 0.3.1.0 (2027-01-02)
 
 - 追加: 業務支援。障害、定期点検、変更作業、文書作成など、システムの保守や一般業務を AI チームが支援します。1 つの AI がノウハウとマニュアルを根拠に手順を書き、プログラムとほかの AI が誤りを探し、人が実行します。AI がシステムに接続することはありません
 - 業務を完了すると、原因、効いた方法、効かなかった方法をノウハウとして保存します。似た業務、VS Code のノウハウ検索、手順書の下書きに使い、許可した場合は学習データにも使います
@@ -476,7 +476,7 @@ Security release. Upgrade from 0.1.1 is recommended.
 
 ## 한국어
 
-### 출시 전
+### 0.3.1.0 (2027-01-02)
 
 - 추가: 업무 지원. 장애, 정기 점검, 변경 작업, 문서 작성 같은 전산시스템 유지보수와 일반업무를 AI 팀이 지원. 한 AI가 노하우와 매뉴얼을 근거로 할 일을 쓰고, 프로그램과 다른 AI가 틀린 곳을 찾고, 사람이 실행. AI는 시스템에 접속하지 않음
 - 업무를 마감하면 원인, 통한 방법, 통하지 않은 방법을 노하우로 저장. 비슷한 업무, VS Code의 노하우 검색, 절차서 초안에 사용하고, 허용한 경우 학습 데이터에도 사용
