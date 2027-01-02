@@ -1938,7 +1938,7 @@
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
-    "@types/vscode": "1.106.0",
+    "@types/vscode": "1.150.0",
     "@vscode/vsce": "^4.1.1",
     "diff": "^10.0.1",
     "esbuild": "^0.28.2",
