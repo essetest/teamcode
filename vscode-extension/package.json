@@ -3,7 +3,7 @@
   "displayName": "Team Code",
   "description": "%description%",
   "publisher": "teamcode",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "private": true,
   "engines": {
     "vscode": "^1.106.0"

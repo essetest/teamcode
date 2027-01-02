@@ -10,6 +10,8 @@
 - When a job is closed, the cause, what worked and what did not are saved as know-how. They are used in similar jobs, in the know-how search of VS Code, in draft procedures and, if you allow it, in training data
 - Added: work spaces for teams without source code, with manuals and import of an existing incident or work log (CSV)
 - Exported know-how files and training data are now ignored by Git in this repository
+- Fixed: in VS Code, changes to files with Korean, Japanese or other non-ASCII names could be counted as not kept, because the diff wrote the names as codes (extension 0.2.4)
+- Not yet tested with a real model: the quality of work support answers. Review each answer before you act on it
 
 ### 0.3.0.8 (2026-12-30)
 
@@ -246,6 +248,8 @@ Security release. Upgrade from 0.1.1 is recommended.
 - 業務を完了すると、原因、効いた方法、効かなかった方法をノウハウとして保存します。似た業務、VS Code のノウハウ検索、手順書の下書きに使い、許可した場合は学習データにも使います
 - 追加: ソースコードのないチームのための業務スペース。マニュアルの登録と、既存の障害・業務台帳 (CSV) の取り込みができます
 - 書き出したノウハウのファイルと学習データを、このリポジトリの Git の対象から外しました
+- 修正: VS Code で、日本語や韓国語などの名前のファイルの変更が、差分で名前が記号に変わるため、採用されなかったと数えられることがありました (拡張機能 0.2.4)
+- 業務支援の回答の品質は、実際のモデルではまだテストしていません。実行する前に回答を確認してください
 
 ### 0.3.0.8 (2026-12-30)
 
@@ -482,6 +486,8 @@ Security release. Upgrade from 0.1.1 is recommended.
 - 업무를 마감하면 원인, 통한 방법, 통하지 않은 방법을 노하우로 저장. 비슷한 업무, VS Code의 노하우 검색, 절차서 초안에 사용하고, 허용한 경우 학습 데이터에도 사용
 - 추가: 소스 코드가 없는 팀을 위한 업무 공간. 매뉴얼 등록, 기존 장애·업무 대장(CSV) 등록 가능
 - 내보낸 노하우 파일과 학습 데이터를 이 저장소의 Git 대상에서 제외
+- 수정: VS Code에서 한글, 일본어 등의 이름을 가진 파일의 변경이, 변경 내역에서 이름이 기호로 바뀌어 채택되지 않은 것으로 집계될 수 있던 문제 (확장 0.2.4)
+- 업무 지원 답의 품질은 실제 모델로 아직 시험하지 않음. 실행하기 전에 답을 직접 확인
 
 ### 0.3.0.8 (2026-12-30)
 
