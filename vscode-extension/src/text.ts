@@ -1,12 +1,14 @@
 // 글 처리 공용 함수. VS Code API 미사용(단위 시험 대상)
-import { createTwoFilesPatch } from "diff";
+import { createTwoFilesPatch, OMIT_HEADERS } from "diff";
 import { T } from "./i18n";
 
 export const lf = (s: string) => s.replace(/\r\n?/g, "\n");
 
+/** 머리글은 직접 작성. diff 9 이상은 한글 등이 든 파일 이름을 "\355..." 로 바꾸는데, 서버는 이름 그대로 파일을 찾음(git 의 core.quotePath=false 와 같은 형식). */
 export function unified(rel: string, before: string | null, after: string | null): string {
-  const text = createTwoFilesPatch(before === null ? "/dev/null" : `a/${rel}`, after === null ? "/dev/null" : `b/${rel}`, before ?? "", after ?? "", undefined, undefined, { context: 3 });
-  return text.replace(/^=+\n/, "").replace(/\t(?=\n)/g, "");
+  const from = before === null ? "/dev/null" : `a/${rel}`, to = after === null ? "/dev/null" : `b/${rel}`;
+  const body = createTwoFilesPatch(from, to, before ?? "", after ?? "", undefined, undefined, { context: 3, headerOptions: OMIT_HEADERS });
+  return `--- ${from}\n+++ ${to}\n${body.startsWith("@@") ? body : ""}`;
 }
 
 export function countLines(diff: string): { add: number; del: number } {
