@@ -8,7 +8,7 @@ from . import db, members, team
 
 NAME = re.compile(r"[^\W_][\w .\-]{0,59}")
 _FULL = """SELECT p.id, p.name, p.allow_external,
-    array(SELECT r.name FROM repos r WHERE r.project_id=p.id AND NOT r.archived AND (%(all)s OR r.id = ANY(%(ids)s)) ORDER BY r.name) AS repos
+    array(SELECT r.name FROM repos r WHERE r.project_id=p.id AND NOT r.archived AND r.folder_key IS NULL AND (%(all)s OR r.id = ANY(%(ids)s)) ORDER BY r.name) AS repos
     FROM projects p WHERE %(all)s OR EXISTS (SELECT 1 FROM repos r WHERE r.project_id=p.id AND NOT r.archived AND r.id = ANY(%(ids)s)) ORDER BY p.name"""
 
 
@@ -63,7 +63,7 @@ def save(actor: str, project_id: int | None, name: str, repos: list[str], people
             project_id = c.execute("INSERT INTO projects(name) VALUES (%s) RETURNING id", (name,)).fetchone()["id"]
         elif not c.execute("UPDATE projects SET name=%s WHERE id=%s RETURNING id", (name, project_id)).fetchone():
             raise LookupError("프로젝트 없음")
-        c.execute("UPDATE repos SET project_id=NULL WHERE project_id=%s AND NOT archived AND id <> ALL(%s)", (project_id, want))
+        c.execute("UPDATE repos SET project_id=NULL WHERE project_id=%s AND NOT archived AND folder_key IS NULL AND id <> ALL(%s)", (project_id, want))
         c.execute("UPDATE repos SET project_id=%s WHERE id = ANY(%s)", (project_id, want))
         c.execute("INSERT INTO repo_members SELECT r, u FROM unnest(%s::int[]) r, unnest(%s::int[]) u ON CONFLICT DO NOTHING", (want, humans + [a["id"] for a in ais]))
         c.execute("DELETE FROM repo_members WHERE repo_id = ANY(%s) AND user_id = ANY(%s)", (want, away))

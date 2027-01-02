@@ -5,7 +5,7 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 
-from . import agent, collab, db, duty, verifier
+from . import agent, collab, db, duty, jobs, verifier
 from .config import load
 from .mask import mask
 
@@ -69,7 +69,7 @@ def main() -> None:
     for s in (signal.SIGTERM, signal.SIGINT):
         signal.signal(s, lambda *_: _stop.set())
     size = load().sandbox.concurrency
-    log.info("시작: 동시 작업 %d, 재대기 %d건", size, recover())
+    log.info("시작: 동시 작업 %d, 재대기 %d건, 업무 %d건", size, recover(), jobs.recover())
     free = threading.Semaphore(size)
     seen = 0.0
     with ThreadPoolExecutor(size) as pool:
@@ -80,7 +80,9 @@ def main() -> None:
                 if time.monotonic() - seen > 10:
                     seen = time.monotonic()
                     collab.sweep()
-                task = claim()
+                task, run = claim(), process
+                if not task:
+                    task, run = jobs.claim(), jobs.process
             except Exception as e:              # DB 중단 시 재시도
                 log.warning("DB 접속 실패, 5초 후 재시도: %s", e)
                 free.release()
@@ -91,7 +93,7 @@ def main() -> None:
                 _stop.wait(2)
                 continue
             log.info("처리 시작 %s", task["id"])
-            pool.submit(process, task).add_done_callback(lambda _f, t=task["id"]: (free.release(), log.info("처리 종료 %s", t)))
+            pool.submit(run, task).add_done_callback(lambda _f, t=task["id"]: (free.release(), log.info("처리 종료 %s", t)))
         log.info("종료 요청: 진행 중 작업 완료 대기")
 
 

@@ -103,7 +103,7 @@ def status(u: dict) -> dict:
     rows = {r["name"]: r for r in db.rows("SELECT * FROM ai_connections ORDER BY created_at")}
     conf = load().get("providers") or {}
     names = [LOCAL, *(n for n, p in conf.items() if n in rows or p.get("api_key") or not p.get("external", True)), *(n for n in rows if n not in conf)]
-    projects = db.rows("SELECT p.id, p.name, p.allow_external, array(SELECT name FROM repos WHERE project_id=p.id ORDER BY name) AS repos FROM projects p ORDER BY p.name") if full else []
+    projects = db.rows("SELECT p.id, p.name, p.allow_external, array(SELECT coalesce(label, name) FROM repos WHERE project_id=p.id ORDER BY 1) AS repos FROM projects p ORDER BY p.name") if full else []
     versions = db.rows("SELECT * FROM model_versions WHERE status<>'retired' OR provider='local' ORDER BY id")
     out = []
     for n in names:

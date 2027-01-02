@@ -15,7 +15,25 @@ def cfg(key: str, default):
 
 def _words(m: dict) -> set:
     # 사람이 쓴 지시와 변경 내용만 비교. 당시 모델의 설명 문구 차이는 무시
-    return set(index.tokens(f"{m['title']}\n{_changes(m['content'])}"))
+    # 업무는 변경 코드가 없으므로 기록 전체를 비교. 제목만 같고 원인이 다른 장애를 하나로 합치지 않도록
+    return set(index.tokens(f"{m['title']}\n{m['content'] if _job(m) else _changes(m['content'])}"))
+
+
+def _job(m: dict) -> bool:
+    return (m["ref"] or "").startswith("job:")
+
+
+def _lines(m: dict) -> set:
+    """결과가 엇갈리는지 비교할 내용. 코드: 추가한 줄, 업무: 시도한 방법(통했는지는 제외)."""
+    if _job(m):
+        out, on = set(), False
+        for s in m["content"].splitlines():
+            if not s.startswith("- "):
+                on = s.startswith(("통한 방법:", "통하지 않은 방법:"))
+            elif on:
+                out.add(re.sub(r"\s*\([^()]*\)$", "", s[2:]).strip())       # 끝의 괄호는 사람이 적은 메모
+        return out
+    return {s[1:].strip() for s in _changes(m["content"]).splitlines() if s[0] == "+" and len(s.strip("+ \t{}();")) >= 4}
 
 
 def _changes(content: str) -> str:
@@ -29,7 +47,7 @@ def _same(a: set, b: set) -> float:
 def scan(repo: dict) -> dict:
     """새 사례를 기존 사례와 비교. 같은 결과·같은 내용: 최신 1건으로 병합. 같은 변경의 결과가 다르면 충돌 표시."""
     n = {"merged": 0, "conflict": 0}
-    ms = db.rows("""SELECT id, title, content, outcome, kind, paths, lesson_by, reviewed_at, curated_at, created_at, used,
+    ms = db.rows("""SELECT id, title, content, outcome, kind, ref, paths, lesson_by, reviewed_at, curated_at, created_at, used,
         EXISTS (SELECT 1 FROM rules WHERE memory_id=m.id AND status='active') AS ruled
         FROM memories m WHERE repo_id=%s AND NOT retired ORDER BY id""", repo["id"])
     where: dict[str, set] = {}                  # 파일 → 사례. 같은 파일을 다룬 사례끼리만 비교(다른 파일의 비슷한 작업은 별개)
@@ -38,7 +56,7 @@ def scan(repo: dict) -> dict:
             where.setdefault(p, set()).add(m["id"])
     by_id = {m["id"]: m for m in ms}
     words = {m["id"]: _words(m) for m in ms}
-    lines = {m["id"]: {s[1:].strip() for s in _changes(m["content"]).splitlines() if s[0] == "+" and len(s.strip("+ \t{}();")) >= 4} for m in ms}
+    lines = {m["id"]: _lines(m) for m in ms}
     gone = set()
     for new in [m for m in ms if m["curated_at"] is None]:
         for i in sorted(set().union(*(where[p] for p in new["paths"] or [""]))):
@@ -75,11 +93,12 @@ def stale(repo: dict) -> int:
                   if not now & set(m["paths"])], "stale")
 
 
-# 노하우를 제공한 작업 전체. 사람: VS Code 대화, AI: 맡은 작업(AI 의 대화는 작업 1건으로 계산)
+# 노하우를 제공한 작업 전체. 사람: VS Code 대화와 업무(사람이 실행하고 마감), AI: 맡은 작업(AI 의 대화는 작업 1건으로 계산)
 _USES = """SELECT s.repo_id, s.created_at, s.memory_ids, false AS ai, s.user_id AS person, s.outcome IN ('success','failure') AS done, coalesce(s.outcome='success', false) AS ok
       FROM sessions s WHERE s.task_id IS NULL AND s.memory_ids <> '{}'
     UNION ALL SELECT t.repo_id, t.created_at, t.memory_ids, true, NULL, t.status IN ('approved','rejected') OR t.status='failed' AND t.learn, t.status='approved'
-      FROM tasks t WHERE t.source='agent' AND t.collab_id IS NULL AND t.memory_ids <> '{}'"""
+      FROM tasks t WHERE t.source='agent' AND t.collab_id IS NULL AND t.memory_ids <> '{}'
+    UNION ALL SELECT j.repo_id, j.created_at, j.memory_ids, false, j.closed_by, j.outcome IS NOT NULL, coalesce(j.outcome='solved', false) FROM jobs j WHERE j.memory_ids <> '{}'"""
 # 사례별 참고 결과. 판정 없는 질문은 제외. people: 도움을 받은 사람 수(AI 제외)
 HELP = f"""SELECT x.id, count(*) FILTER (WHERE w.ok) AS ok, count(*) AS n, count(DISTINCT w.person) FILTER (WHERE w.ok) AS people
     FROM ({_USES}) w CROSS JOIN LATERAL unnest(w.memory_ids) AS x(id) WHERE w.done AND x.id = ANY(%s) GROUP BY x.id"""

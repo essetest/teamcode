@@ -18,3 +18,10 @@ deploy/images/opencode.bin
 deploy/images/code-server.version
 scripts/windows/settings.local.ps1
 scripts/windows/state/
+# 내보낸 노하우, 학습 데이터, 장애·업무 대장: 업무 내용이 들어 있으므로 커밋 금지
+/data/
+knowledge*.jsonl
+sft.jsonl
+dpo.jsonl
+incidents*.csv
+*.dump

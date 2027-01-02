@@ -103,27 +103,29 @@ def remember(tid: str) -> int | None:
 
 
 def draft_skills() -> int:
-    """같은 유형의 유사 A등급 작업이 min_tasks 건 이상이면 절차 문서 초안 작성. 적용은 담당자 승인 후."""
+    """같은 유형의 유사 A등급 작업, 또는 같은 공간에서 해결한 비슷한 업무가 min_tasks 건 이상이면 절차 문서 초안 작성. 적용은 담당자 승인 후."""
     cfg, n = load().skills, 0
-    left = db.rows("""SELECT t.id, t.kind, t.repo_id, m.content, m.embedding FROM tasks t JOIN memories m ON m.task_id=t.id
+    left = db.rows("""SELECT t.id, t.kind, t.repo_id, m.id AS memory_id, m.content, m.embedding FROM tasks t JOIN memories m ON m.task_id=t.id
         WHERE t.grade='A' AND m.embedding IS NOT NULL AND NOT EXISTS (SELECT 1 FROM skills s WHERE t.id = ANY(s.source_tasks))
         ORDER BY t.created_at""")
+    left += db.rows("""SELECT j.id, 'job:' || j.kind AS kind, j.repo_id, m.id AS memory_id, m.content, m.embedding FROM jobs j JOIN memories m ON m.repo_id=j.repo_id AND m.ref='job:' || j.id AND NOT m.retired
+        WHERE j.outcome='solved' AND m.embedding IS NOT NULL AND NOT EXISTS (SELECT 1 FROM skills s WHERE j.id = ANY(s.source_tasks)) ORDER BY j.created_at""")
     while left:
         seed = left.pop(0)
-        near = {r["task_id"] for r in db.rows("""SELECT task_id FROM memories WHERE task_id = ANY(%s)
-            AND 1 - (embedding <=> %s::vector) >= %s""", [t["id"] for t in left if t["kind"] == seed["kind"]],
+        near = {r["id"] for r in db.rows("""SELECT id FROM memories WHERE id = ANY(%s)
+            AND 1 - (embedding <=> %s::vector) >= %s""", [t["memory_id"] for t in left if t["kind"] == seed["kind"] and (t["repo_id"] == seed["repo_id"] or not seed["kind"].startswith("job:"))],
             seed["embedding"], cfg.similarity)}
-        group = [seed] + [t for t in left if t["id"] in near]
+        group = [seed] + [t for t in left if t["memory_id"] in near]
         if len(group) < cfg.min_tasks:
             continue
-        left = [t for t in left if t["id"] not in near]
+        left = [t for t in left if t["memory_id"] not in near]
         cases = "\n\n".join(f"[작업 {t['id']}]\n{t['content'][:3000]}" for t in group[:6])
         try:
             version = llm.for_knowhow(list({t["repo_id"] for t in group}))
         except PermissionError as e:
             log.warning("스킬 초안 보류: %s", e)
             continue
-        msg = llm.chat([{"role": "system", "content": "검증 완료 작업에서 재사용 절차를 추출하는 담당. 첫 줄은 '# 짧은 제목'. "
+        msg = llm.chat([{"role": "system", "content": ("해결한 업무 기록에서 다음에도 쓸 절차서를 만드는 담당. 통하지 않은 방법은 주의점에 씀. " if seed["kind"].startswith("job:") else "검증 완료 작업에서 재사용 절차를 추출하는 담당. ") + "첫 줄은 '# 짧은 제목'. "
                          "이후 ## 적용 조건, ## 절차, ## 주의점, ## 확인 방법 순서. 사례에 없는 내용은 쓰지 않음. " + ("한국어 명사형 종결." if default() == "ko" else f"{answer(default())} 작성.")},
                         {"role": "user", "content": cases}], version, max_tokens=1500, ctx={"purpose": "스킬 초안"})
         text = mask(msg["content"].strip())

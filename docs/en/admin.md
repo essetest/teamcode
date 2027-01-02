@@ -271,6 +271,29 @@ chat_notes:
   quiet_minutes: 10    # minutes to wait after the last message
 ```
 
+### Work spaces
+
+A work space keeps the people, AIs, manuals and know-how of maintenance and office work together. For a system with source code, its registered repository can be used as the space. How to use them: [user manual](usage.md#work-support-maintenance-and-office-work).
+
+1. In the web interface, open `Work support` → `Work spaces` → `Create a work space` (admin role)
+2. Enter a name and choose the people and the AI teammates. Only teammates that run on the server can be chosen, together with their owners. If you choose none, only the server AI is used
+3. Open the space and add manuals. Upload a CSV under `Your existing incident or work log` to save each row as know-how (reviewer or admin, up to 3,000 rows at a time)
+
+- For the AIs to check each other, add two or more AI teammates that use different models
+- An external AI can be used only when sending is allowed for the project of the space. A space without a project cannot send anything outside
+- Training data: excluded by default. `export-dataset` includes only spaces with `Include solved jobs in the LoRA training data` selected. Requests and parts of attachments go into the data, so check their content first
+- To stop using a space, select `Change` → `Not in use`. Records and know-how are kept
+- A `knowledge-export` file also holds jobs and the full text of manuals. Do not commit it to a repository or share it outside
+
+Add to `config/site.yaml`, then run `teamcode.sh up`:
+
+```yaml
+jobs:
+  revisions: 1         # times the answer is rewritten when the check finds something to fix. 0: only show the problems
+  max_lost: 3          # maximum number of attempts after connection errors
+  retry_seconds: 30    # seconds to wait before another attempt
+```
+
 ## 6. Measuring the effect
 
 Method A (recommended): run the same tasks with and without know-how. Use 30 to 50 tasks.
@@ -422,3 +445,4 @@ secure:
 - Malicious code could manipulate test results. A person must review every change
 - TeamCode runs on one server. There is no single sign-on. Git permissions are linked only for repositories TeamCode created on the built-in Git
 - In a collaboration, scopes are files and folders. Messengers do not report collaboration progress
+- Work support: web interface only. VS Code offers only know-how search. Attachments must be text files

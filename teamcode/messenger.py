@@ -180,6 +180,10 @@ def notices(platform: str, detail: bool) -> list[tuple[int, str, str, str]]:
         for t in db.rows("""SELECT t.id, t.status, t.instruction, r.name AS repo FROM tasks t JOIN repos r ON r.id=t.repo_id
                             WHERE t.user_id=%s AND t.source='agent' AND t.collab_id IS NULL AND t.status IN ('review','failed') AND t.created_at > %s""", u["id"], l["created_at"]):
             items.append((f"task:{t['id']}:{t['status']}", _line(t, detail) + (tr(f"\n{vpn_first()}변경 내용 확인과 승인") if t["status"] == "review" else "")))
+        for j in db.rows("""SELECT j.id, j.title, j.round, j.error, coalesce(r.label, r.name) AS place FROM jobs j JOIN repos r ON r.id=j.repo_id
+                            WHERE j.user_id=%s AND j.status='review' AND j.created_at > %s""", u["id"], l["created_at"]):
+            items.append((f"job:{j['id']}:{j['round']}:{'x' if j['error'] else 'a'}", f"{j['id']} {tr('AI 가 답하지 못한 업무' if j['error'] else 'AI 의 답이 준비된 업무')}" + (f" · {j['place']} · {hidden(j['title'], 80)}" if detail else "")
+                          + tr(f"\n{vpn_first()}웹 화면의 업무 지원에서 확인")))
         for r in _drafts(u, repo_ids(u)):
             if r["created_at"] > l["created_at"] and r["created_by"] != u["name"]:
                 items.append((f"rule:{r['id']}", tr(f"규칙 승인 요청 #{r['id']} ({team.SCOPE[r['scope']]}) 제안 {r['created_by']}")

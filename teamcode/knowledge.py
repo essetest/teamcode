@@ -4,13 +4,14 @@
 """
 import json
 import re
+import secrets
 from pathlib import Path
 
-from . import dataset, db, gate, index, llm, team
+from . import dataset, db, desks, gate, index, llm, team
 from .mask import mask_obj
 
-FORMAT = 2                                      # 2: 프로젝트·모듈·규칙·정리 상태 추가. 1(0.0.2)도 등록 가능
-KINDS = ("project", "repo", "module", "session", "memory", "rule", "skill")
+FORMAT = 3                                      # 2: 프로젝트·모듈·규칙·정리 상태 추가, 3: 업무 공간·매뉴얼·업무 추가. 1(0.0.2)과 2도 등록 가능
+KINDS = ("project", "repo", "module", "session", "memory", "rule", "skill", "doc", "job")
 
 
 def export(file: str) -> dict:
@@ -45,6 +46,12 @@ def export(file: str) -> dict:
         for s in db.rows("""SELECT s.name, s.kind AS task_kind, s.content, s.status, s.source_tasks, s.used, s.passed, s.approved_by, s.created_at,
                 array(SELECT r.name FROM skill_repos x JOIN repos r ON r.id=x.repo_id WHERE x.skill_id=s.id) AS repos FROM skills s ORDER BY s.id"""):
             put("skill", s)
+        for x in db.rows("SELECT r.name AS repo, d.name, d.text, d.added_by FROM desk_docs d JOIN repos r ON r.id=d.repo_id ORDER BY d.id"):
+            put("doc", x)
+        for x in db.rows("""SELECT j.*, j.kind AS job_kind, r.name AS repo, u.name AS "user", c.name AS closer FROM jobs j JOIN repos r ON r.id=j.repo_id
+                JOIN users u ON u.id=j.user_id LEFT JOIN users c ON c.id=j.closed_by ORDER BY j.created_at"""):
+            x["msgs"] = db.rows("""SELECT m.round, m.kind, m.text, m.data, m.created_at, u.name AS who, coalesce(u.kind='human', false) AS human FROM job_msgs m LEFT JOIN users u ON u.id=m.user_id WHERE m.job_id=%s ORDER BY m.id""", x["id"])
+            put("job", {k: v for k, v in x.items() if k not in ("repo_id", "user_id", "closed_by", "worker", "checkers", "memory_ids", "rule_ids", "skill_ids", "stage", "lost", "not_before", "error")})
     return n
 
 
@@ -59,7 +66,7 @@ def load_file(file: str, fallback_user: str) -> dict:
     repos: dict[str, int] = {}
     with open(file, encoding="utf-8") as f:
         head = json.loads(f.readline() or "{}")
-        if head.get("kind") != "header" or head.get("format") not in (1, FORMAT):
+        if head.get("kind") != "header" or head.get("format") not in (1, 2, FORMAT):
             raise ValueError("노하우 파일 형식 아님")
         for line in f:
             d = mask_obj(json.loads(line))      # 가림 규칙이 적던 이전 판의 파일도 현재 규칙으로 처리
@@ -80,13 +87,45 @@ def load_file(file: str, fallback_user: str) -> dict:
                 n["memory"] += _memory(d, repos[d["repo"]])
             elif d["kind"] == "skill":
                 n["skill"] += _skill(d, repos)
+            elif d["kind"] == "doc":
+                if not db.row("SELECT 1 FROM desk_docs WHERE repo_id=%s AND name=%s", repos[d["repo"]], d["name"]):
+                    desks.add_doc(d["added_by"], repos[d["repo"]], d["name"], d["text"])
+                    n["doc"] += 1
+            elif d["kind"] == "job":
+                n["job"] += _job(d, repos[d["repo"]], uid)
             else:
                 raise ValueError(f"알 수 없는 항목: {d['kind']}")
     index.fill_embeddings()
     return n
 
 
+def _job(d: dict, repo_id: int, uid) -> int:
+    """지난 업무의 기록. 새 서버의 AI 를 지정할 수 없으므로 끝나지 않은 업무는 사람의 차례로 둠."""
+    n = db.run("""INSERT INTO jobs(id,user_id,repo_id,kind,title,request,files,status,round,answer,models,outcome,cause,fix,closed_by,created_at,finished_at)
+                  VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING""",
+               d["id"], uid(d["user"]), repo_id, d["job_kind"], d["title"], d["request"], db.j(d["files"]), d["status"] if d["status"] in ("closed", "stopped") else "review", d["round"],
+               d["answer"] and db.j({**d["answer"], "checked": [], "issues": [{**i, "by": i["by"] and 0} for i in d["answer"]["issues"]]}), d["models"], d["outcome"], d["cause"], d["fix"],
+               uid(d["closer"]) if d["closer"] else None, d["created_at"], d["finished_at"])
+    for m in d["msgs"] if n else []:
+        db.run("INSERT INTO job_msgs(job_id,user_id,round,kind,text,data,created_at) VALUES (%s,%s,%s,%s,%s,%s,%s)",
+               d["id"], uid(m["who"]) if m["human"] else 0 if m["kind"] in ("check", "answer") else None, m["round"], m["kind"], m["text"], db.j(m["data"]), m["created_at"])
+    return n
+
+
+def _desk(d: dict, uid) -> tuple[int, bool]:
+    """업무 공간은 이름이 같으면 같은 곳. 사용할 사람은 새 서버에 있는 사람만."""
+    r = db.row("SELECT id FROM repos WHERE folder_key=%s AND label=%s", desks.KEY, d["label"])
+    if r:
+        return r["id"], False
+    rid = db.row("INSERT INTO repos(name,git_url,folder_key,label,train_allowed,project_id) VALUES (%s,'',%s,%s,%s,(SELECT id FROM projects WHERE name=%s)) RETURNING id",
+                 f"desk-{secrets.token_hex(5)}", desks.KEY, d["label"], d["train_allowed"], d.get("project"))["id"]
+    db.run("INSERT INTO repo_members SELECT %s, id FROM users WHERE kind='human' AND name = ANY(%s)", rid, d["members"])
+    return rid, True
+
+
 def _repo(d: dict, uid) -> tuple[int, bool]:
+    if d["folder_key"] == desks.KEY:
+        return _desk(d, uid)
     owner = uid(d["owner"]) if d["folder_key"] else None
     r = db.row("SELECT id FROM repos WHERE owner_id=%s AND folder_key=%s", owner, d["folder_key"]) if owner \
         else db.row("SELECT id FROM repos WHERE name=%s AND folder_key IS NULL", d["name"])
@@ -171,7 +210,7 @@ def _skill(d: dict, repos: dict[str, int]) -> int:
 
 def link(folder_id: int, repo_name: str) -> int:
     """개인 폴더에 쌓인 기록·노하우를 등록 저장소로 이동. 이후 저장소 권한 보유자 전체에 공유."""
-    src = db.row("SELECT id FROM repos WHERE id=%s AND folder_key IS NOT NULL", folder_id)
+    src = db.row("SELECT id FROM repos WHERE id=%s AND folder_key IS NOT NULL AND folder_key<>%s", folder_id, desks.KEY)
     dst = db.row("SELECT id FROM repos WHERE name=%s AND folder_key IS NULL", repo_name)
     if not src or not dst:
         raise ValueError("폴더 번호 또는 저장소 이름 확인 필요")

@@ -125,6 +125,7 @@ You need to open a repository that is registered on the server. The members are 
 | Home | Main AI status, tasks to review, collaborations that need a decision, know-how to check, recent tasks |
 | `New collaboration`, `Collaboration` | Several AIs build one goal in parts. Approve the plan and the final result |
 | `Tasks` | Give work to one AI with `New task`, see verification results, approve or reject |
+| `Work support` | Ask the AI team for help with maintenance and office work, record the results, manage work spaces and manuals |
 | `Ask` | Questions answered from the registered repositories |
 | `Know-how` | Search cases, correct lessons, handle entries that need review, add and approve rules |
 | `Members` | People and AI teammates. Add people and AI teammates, suspend or delete them, reissue keys, create built-in Git accounts |
@@ -198,6 +199,37 @@ Several AIs build parts of one larger goal, and the parts are merged. For small 
 - All members of the repository can watch. The creator, reviewers and administrators can control it
 - Passing the full test does not prove the code is correct. Before the final approval, check cases the AIs may have missed, such as zero, minimum values and rounding
 - Results are not guaranteed to be better than with one AI. Splitting closely linked work makes it harder
+
+### Work support: maintenance and office work
+
+For incidents and questions, checks and routine work, changes and installations, documents and reports, and other work. No source code is needed.
+
+1. Open `Work support` → `New job`, choose the space and the type, enter a title and the situation, and attach logs or settings files
+2. `Find similar cases` looks in the know-how right away, before you ask an AI
+3. Choose the writer AI and the checker AIs, then select `Give it to the AI team`
+4. Read the answer: possible causes, steps with how to check and undo each one, the check result, and the know-how and documents it is based on
+5. Carry out the steps yourself and mark each one `Worked`, `Did not work` or `Skipped`
+6. If it is not finished, select `Report and ask again`. The next answer takes into account what did not work
+7. When it is over, write the cause and what worked, then select `Solved` or `Not solved`
+
+- The AIs never connect to your systems or run commands. Only people carry out the steps and close jobs
+- The AIs do not discuss. Checkers only look for mistakes in the writer's answer, and the writer revises it once if something must be fixed
+- The program checks too: it marks commands that delete or stop something as `Danger` or `Caution`, asks for a fix when there is no way to undo them, and points out numbers in a document that are not in the material
+- If only one AI is available, it checks its own answer in a fresh conversation, and the screen says so
+- Passing the check does not guarantee that the answer is right. Review steps marked `Danger` yourself before you act
+- Everyone in the space can see and work on a job, so the next shift can take over. Only its creator and administrators can delete it
+- Attachments must be text files (txt, log, csv, md and so on). For Word and PDF files, copy and paste the text
+
+Know-how saved when you close a job
+
+| Content | Used in |
+| --- | --- |
+| The situation, the cause, what worked, what did not, and what was learned along the way | Answers to similar jobs, `Find similar cases`, know-how search in VS Code |
+| When three or more similar jobs are solved | A draft procedure is written automatically. Once approved in `Skills`, it is supplied to jobs of the same type |
+
+- Attachments are not copied into know-how. To keep a job out of know-how, clear `Save as know-how` when you close it
+- Know-how from another space is used only when everyone in this space can see it
+- To add manuals, open `Work spaces`, choose the space and select `Add the document`. Every member can do this
 
 ## 4. Know-how
 

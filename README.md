@@ -19,6 +19,7 @@ An AI development environment that keeps your team's know-how, even when you cha
 | Know-how | Created automatically from accepts, rejections, reverts, test results and key points in chats. Past failures in a file are supplied just before the AI edits it |
 | Team rules | Rules approved by their owner are supplied to all work in that module, repository or project |
 | Collaboration | Several AIs each write part of one goal and can change only their own files. TeamCode merges the parts and tests the whole. You approve the plan and the final result |
+| Work support | The AI team helps with system maintenance and office work. One AI writes what to do from your team's know-how and manuals, and the others look for mistakes. People carry out the steps, and what worked and what did not is kept as know-how. The AIs never connect to your systems |
 | AI teammates | The server, a VS Code window or an external AI program (Claude Code, Codex, OpenCode) can work as a team member. Verification and human approval are required |
 | Secure Coding advice | Points out security weaknesses and how to fix them while people and AI write code. Works without the internet or a model. High-level weaknesses from AI are stopped at submission |
 | Isolated verification | Build, tests, mutation testing and static analysis in containers without network access (Java with Maven) |
@@ -96,6 +97,7 @@ TeamCode is an early version (0.x). Test it yourself before relying on it in pro
 - Automatic verification on the server supports Java with Maven only. Chat work in VS Code has no language restriction
 - The connection to Ollama was tested with a small model on a CPU
 - Collaboration was tested only on small examples with local models. On a Mac, one two-part example ran to the end with Qwen4-35B. Collaboration with external AIs is untested. Automatic verification has missed a defect, so read the code before you approve the final result
+- Work support was tested only with a mock model server and made-up examples. The quality of answers from real models has not been measured. An answer that passed the check can still be wrong, so review it before you act
 - LM Studio, vLLM, OpenRouter, OpenAI, Anthropic, Gemini, Telegram, Slack, Mattermost, Claude Code and Codex have been tested against mock servers or the protocol only, not the real services
 - The effect of know-how has been confirmed only on a small sample repository. Use the [measurement tools](docs/en/admin.md#6-measuring-the-effect) to check it on your own work
 - Secure Coding advice only finds weaknesses that rules can detect. It does not replace an official assessment or human review

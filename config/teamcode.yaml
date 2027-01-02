@@ -92,6 +92,11 @@ collab:                              # 협업방: 여러 AI 가 한 목표를 �
   max_tokens: 2000000                # 협업 1건의 외부 AI 사용 한도 기본값(입력+출력). 새 협업 화면에서 변경 가능
   max_minutes: 120                   # 협업 1건의 작업 시간 한도 기본값(분). 사람을 기다린 시간은 제외
 
+jobs:                                # 업무 지원: 전산시스템 유지보수와 일반업무를 AI 팀이 돕기
+  revisions: 1                       # 점검에서 나온 문제를 담당 AI 가 고치는 횟수. 0: 점검 결과만 표시. 늘리면 답이 늦어짐
+  max_lost: 3                        # AI 연결에 이 횟수만큼 실패하면 사람에게 이유 표시
+  retry_seconds: 30                  # 연결에 실패한 뒤 다시 시도할 때까지의 시간. 반복되면 그만큼 늘어남
+
 embed:
   enabled: true                      # false: 키워드 검색만 사용
   base_url: ${TEAMCODE_EMBED_URL}
